@@ -13,6 +13,8 @@ from datetime import datetime, date
 
 from . import api_bp
 from app.modules.auth import verify_password  # noqa: F401 — Playbook G5
+from app.core.permissions import require_permission, require_module
+from app.core.date_helpers import format_date
 
 
 def get_engine():
@@ -65,11 +67,15 @@ def portfolio_data():
     end_date = request.args.get('end_date_key', '')
     project_id = request.args.get('project_id', 'All')
     industry = _current_industry()
+    tenant_id = session.get('tenant_id', 1)
 
     try:
         with engine.connect() as conn:
-            conditions = [_industry_filter('p.DemoIndustryCode')]
-            params = {'industry': industry}
+            conditions = [
+                _industry_filter('p.DemoIndustryCode'),
+                "(p.TenantID = :tenant_id OR :tenant_id = 0)",
+            ]
+            params = {'industry': industry, 'tenant_id': tenant_id}
 
             if status:
                 conditions.append("p.Status = :status")
@@ -80,7 +86,7 @@ def portfolio_data():
             if project_type:
                 conditions.append("p.ProjectType = :ptype")
                 params['ptype'] = project_type
-            # D2=a — Win/Lost is defined by Status, not WinLossReason
+            # Win/Lost is defined by Status, not WinLossReason.
             if won_lost == 'won':
                 conditions.append("p.Status = 'Won'")
             elif won_lost == 'lost':
@@ -95,7 +101,7 @@ def portfolio_data():
                 conditions.append("p.ProjectID = :proj_id")
                 params['proj_id'] = project_id
 
-            where_sql = " AND ".join(conditions) if conditions else "1=1"
+            where_sql = " AND ".join(conditions)
 
             rows = conn.execute(text(f"""
                 SELECT
@@ -107,35 +113,64 @@ def portfolio_data():
                     p.PercentComplete,
                     p.ProjectManager,
                     p.ProjectType,
-                    ISNULL(CAST((
-                        SELECT TOP 1 CommittedCost 
-                        FROM t_ProjectFinancials pf 
-                        WHERE pf.ProjectID = p.ProjectID
-                    ) AS DECIMAL(18,4)), 0) as Value,
+                    ISNULL(CAST(fin.CommittedCost AS DECIMAL(18,4)), 0) as Value,
+                    ISNULL(NULLIF(LTRIM(RTRIM(fin.Currency)), ''), 'IRR') as Currency,
                     u.FullName as CreatedByName
                 FROM t_Project p
                 LEFT JOIN t_Users u ON p.CreatedByUserID = u.UserID
+                OUTER APPLY (
+                    SELECT TOP 1 pf.CommittedCost, pf.Currency
+                    FROM t_ProjectFinancials pf
+                    WHERE pf.ProjectID = p.ProjectID
+                ) fin
                 WHERE {where_sql}
                 ORDER BY p.ProjectID
             """), params).fetchall()
 
+            # KPI queries use the same tenant scope as the portfolio list.
             if project_id and project_id != 'All':
-                active = conn.execute(text("SELECT COUNT(*) FROM t_Project WHERE Status = 'Active' AND ProjectID = :pid"), {'pid': project_id}).scalar() or 0
-                on_hold = conn.execute(text("SELECT COUNT(*) FROM t_Project WHERE Status = 'On Hold' AND ProjectID = :pid"), {'pid': project_id}).scalar() or 0
-                completed = conn.execute(text("SELECT COUNT(*) FROM t_Project WHERE Status = 'Completed' AND ProjectID = :pid"), {'pid': project_id}).scalar() or 0
-                total_value = conn.execute(text("SELECT ISNULL(SUM(CAST(CommittedCost AS DECIMAL(18,4))),0) FROM t_ProjectFinancials WHERE ProjectID = :pid"), {'pid': project_id}).scalar() or 0
-                lost_count = conn.execute(text("SELECT COUNT(*) FROM t_Project WHERE Status = 'Lost' AND ProjectID = :pid"), {'pid': project_id}).scalar() or 0
+                scoped_project = "ProjectID = :pid AND (TenantID = :tenant_id OR :tenant_id = 0)"
+                kpi_params = {'pid': project_id, 'tenant_id': tenant_id}
+                active = conn.execute(text(
+                    f"SELECT COUNT(*) FROM t_Project WHERE Status = 'Active' AND {scoped_project}"
+                ), kpi_params).scalar() or 0
+                on_hold = conn.execute(text(
+                    f"SELECT COUNT(*) FROM t_Project WHERE Status = 'On Hold' AND {scoped_project}"
+                ), kpi_params).scalar() or 0
+                completed = conn.execute(text(
+                    f"SELECT COUNT(*) FROM t_Project WHERE Status = 'Completed' AND {scoped_project}"
+                ), kpi_params).scalar() or 0
+                lost_count = conn.execute(text(
+                    f"SELECT COUNT(*) FROM t_Project WHERE Status = 'Lost' AND {scoped_project}"
+                ), kpi_params).scalar() or 0
+                total_value = conn.execute(text("""
+                    SELECT ISNULL(SUM(CAST(pf.CommittedCost AS DECIMAL(18,4))), 0)
+                    FROM t_ProjectFinancials pf
+                    JOIN t_Project p ON pf.ProjectID = p.ProjectID
+                    WHERE p.ProjectID = :pid
+                      AND (p.TenantID = :tenant_id OR :tenant_id = 0)
+                """), kpi_params).scalar() or 0
             else:
-                active = conn.execute(text(f"SELECT COUNT(*) FROM t_Project WHERE Status = 'Active' AND {_industry_filter()}"), {'industry': industry}).scalar() or 0
-                on_hold = conn.execute(text(f"SELECT COUNT(*) FROM t_Project WHERE Status = 'On Hold' AND {_industry_filter()}"), {'industry': industry}).scalar() or 0
-                completed = conn.execute(text(f"SELECT COUNT(*) FROM t_Project WHERE Status = 'Completed' AND {_industry_filter()}"), {'industry': industry}).scalar() or 0
+                tenant_filter = "(TenantID = :tenant_id OR :tenant_id = 0)"
+                active = conn.execute(text(
+                    f"SELECT COUNT(*) FROM t_Project WHERE Status = 'Active' AND {_industry_filter()} AND {tenant_filter}"
+                ), params).scalar() or 0
+                on_hold = conn.execute(text(
+                    f"SELECT COUNT(*) FROM t_Project WHERE Status = 'On Hold' AND {_industry_filter()} AND {tenant_filter}"
+                ), params).scalar() or 0
+                completed = conn.execute(text(
+                    f"SELECT COUNT(*) FROM t_Project WHERE Status = 'Completed' AND {_industry_filter()} AND {tenant_filter}"
+                ), params).scalar() or 0
+                lost_count = conn.execute(text(
+                    f"SELECT COUNT(*) FROM t_Project WHERE Status = 'Lost' AND {_industry_filter()} AND {tenant_filter}"
+                ), params).scalar() or 0
                 total_value = conn.execute(text(f"""
-                    SELECT ISNULL(SUM(CAST(pf.CommittedCost AS DECIMAL(18,4))),0)
+                    SELECT ISNULL(SUM(CAST(pf.CommittedCost AS DECIMAL(18,4))), 0)
                     FROM t_ProjectFinancials pf
                     JOIN t_Project p ON pf.ProjectID = p.ProjectID
                     WHERE {_industry_filter('p.DemoIndustryCode')}
-                """), {'industry': industry}).scalar() or 0
-                lost_count = conn.execute(text(f"SELECT COUNT(*) FROM t_Project WHERE Status = 'Lost' AND {_industry_filter()}"), {'industry': industry}).scalar() or 0
+                      AND (p.TenantID = :tenant_id OR :tenant_id = 0)
+                """), params).scalar() or 0
 
             projects = []
             for row in rows:
@@ -150,6 +185,7 @@ def portfolio_data():
                     'project_manager': m['ProjectManager'] or '',
                     'project_type': m['ProjectType'] or '',
                     'value': float(m['Value'] or 0),
+                    'currency': m['Currency'] or 'IRR',
                     'created_by': m['CreatedByName'] or ''
                 })
 
@@ -403,7 +439,9 @@ def dashboard_data(project_id):
                     'winloss_reason': pm['WinLossReason'] or '',
                     'additional_attrs': pm['AdditionalAttributes'] or '{}',
                     'start_date': pm['StartDateKey'],
+                    'start_date_formatted': format_date(pm['StartDateKey']) if pm['StartDateKey'] else '',
                     'end_date': pm['EndDateKey'],
+                    'end_date_formatted': format_date(pm['EndDateKey']) if pm['EndDateKey'] else '',
                     'company_id': pm['CompanyID'] or '',
                     'customer_id': pm['CustomerCompanyID'] or ''
                 },
@@ -429,6 +467,15 @@ def dashboard_data(project_id):
 
 
 # ==================== MILESTONES ====================
+def _milestone_completion(status):
+    value = (status or '').strip().lower().replace(' ', '')
+    if value in ('completed', 'complete', 'done'):
+        return 100
+    if value in ('inprogress', 'in-progress'):
+        return 50
+    return 0
+
+
 @api_bp.route('/milestones/<string:project_id>')
 @login_required
 def get_milestones(project_id):
@@ -442,7 +489,10 @@ def get_milestones(project_id):
         'id': r._mapping['MilestoneID'],
         'name': r._mapping['MilestoneName'],
         'planned_date': r._mapping['DueDateKey'],
+        'planned_date_formatted': format_date(r._mapping['DueDateKey']) if r._mapping['DueDateKey'] else '',
         'actual_date': r._mapping['CompletionDateKey'],
+        'actual_date_formatted': format_date(r._mapping['CompletionDateKey']) if r._mapping['CompletionDateKey'] else '',
+        'completion': _milestone_completion(r._mapping['Status']),
         'status': r._mapping['Status']
     } for r in rows])
 
@@ -585,7 +635,8 @@ def get_quality(project_id):
         'id': r._mapping['ProjectQualityPlanID'],
         'name': r._mapping['PlanName'],
         'status': r._mapping['PlanStatus'],
-        'due_date': r._mapping['EffectiveDateKey']
+        'due_date': r._mapping['EffectiveDateKey'],
+        'due_date_formatted': format_date(r._mapping['EffectiveDateKey']) if r._mapping['EffectiveDateKey'] else ''
     } for r in rows])
 
 
@@ -623,6 +674,7 @@ def get_service_orders(project_id):
             'id': r._mapping['OrderID'],
             'number': r._mapping['OrderNumber'],
             'date': r._mapping['OrderDateKey'],
+            'date_formatted': format_date(r._mapping['OrderDateKey']) if r._mapping['OrderDateKey'] else '',
             'status': r._mapping['Status'],
             'amount': float(r._mapping['TotalAmount'] or 0)
         } for r in rows])
@@ -645,6 +697,7 @@ def get_reminders(project_id):
         'id': r._mapping['ReminderID'],
         'title': r._mapping['Title'],
         'due_date': r._mapping['DueDateKey'],
+        'due_date_formatted': format_date(r._mapping['DueDateKey']) if r._mapping['DueDateKey'] else '',
         'status': r._mapping['Status'],
         'assigned_to': r._mapping['AssignedTo']
     } for r in rows])
@@ -1234,44 +1287,68 @@ def assign_resource():
 # ==================== PROJECTS LIST ====================
 @api_bp.route('/projects_list')
 @login_required
+@require_module('projects')
+@require_permission('PROJECTS_VIEW')
 def get_all_internal_projects():
+    tenant_id = session.get('tenant_id', 1)
     engine = get_engine()
     with engine.connect() as conn:
-        rows = conn.execute(text("SELECT ProjectID, ProjectName FROM t_Project ORDER BY ProjectID")).fetchall()
+        rows = conn.execute(text("""
+            SELECT ProjectID, ProjectName FROM t_Project
+            WHERE (TenantID = :tid OR :tid = 0)
+            ORDER BY ProjectID
+        """), {'tid': tenant_id}).fetchall()
     return jsonify([{'id': r._mapping['ProjectID'], 'name': r._mapping['ProjectName']} for r in rows])
 
 
 @api_bp.route('/internal_projects')
 @login_required
+@require_module('projects')
+@require_permission('PROJECTS_VIEW')
 def get_internal_projects():
+    tenant_id = session.get('tenant_id', 1)
     engine = get_engine()
     with engine.connect() as conn:
-        rows = conn.execute(text("SELECT ProjectID, ProjectName FROM t_Project ORDER BY ProjectID")).fetchall()
+        rows = conn.execute(text("""
+            SELECT ProjectID, ProjectName FROM t_Project
+            WHERE (TenantID = :tid OR :tid = 0)
+            ORDER BY ProjectID
+        """), {'tid': tenant_id}).fetchall()
     return jsonify([{'id': r._mapping['ProjectID'], 'name': r._mapping['ProjectName']} for r in rows])
 
 
 # ==================== DOCUMENT TYPES ====================
 @api_bp.route('/document_types')
 @login_required
+@require_module('projects')
+@require_permission('PROJECTS_VIEW')
 def get_document_types():
+    tenant_id = session.get('tenant_id', 1)
     engine = get_engine()
     with engine.connect() as conn:
         rows = conn.execute(text("""
             SELECT DocumentTypeID, Name FROM t_DocumentType
-            WHERE IsActive = '1' ORDER BY Name
-        """)).fetchall()
+            WHERE IsActive = '1'
+              AND (TenantID = :tid OR :tid = 0)
+            ORDER BY Name
+        """), {'tid': tenant_id}).fetchall()
     return jsonify([{'id': r._mapping['DocumentTypeID'], 'name': r._mapping['Name']} for r in rows])
 
 
 @api_bp.route('/document_types_list')
 @login_required
+@require_module('projects')
+@require_permission('PROJECTS_VIEW')
 def list_document_types():
+    tenant_id = session.get('tenant_id', 1)
     engine = get_engine()
     with engine.connect() as conn:
         rows = conn.execute(text("""
             SELECT DocumentTypeID, Name FROM t_DocumentType
-            WHERE IsActive = '1' ORDER BY Name
-        """)).fetchall()
+            WHERE IsActive = '1'
+              AND (TenantID = :tid OR :tid = 0)
+            ORDER BY Name
+        """), {'tid': tenant_id}).fetchall()
     return jsonify([{'id': r._mapping['DocumentTypeID'], 'name': r._mapping['Name']} for r in rows])
 
 
@@ -1299,19 +1376,34 @@ def get_project_required_documents(project_id):
 # ==================== PRODUCT TREE ====================
 @api_bp.route('/<string:project_id>/products')
 @login_required
+@require_module('projects')
+@require_permission('PROJECTS_VIEW')
 def get_project_products_tree(project_id):
+    tenant_id = session.get('tenant_id', 1)
     engine = get_engine()
     try:
         with engine.connect() as conn:
-            rows = conn.execute(text("""
-                SELECT pp.ProjectProductID, pp.ProductID, p.descEnglish, pp.RequiredQuantity,
+            if project_id == 'All':
+                pp_where = (
+                    "pp.ProjectID IN (SELECT ProjectID FROM t_Project "
+                    "WHERE (TenantID = :tid OR :tid = 0))"
+                )
+                params = {'tid': tenant_id}
+            else:
+                pp_where = "pp.ProjectID = :pid AND (pj.TenantID = :tid OR :tid = 0)"
+                params = {'pid': project_id, 'tid': tenant_id}
+
+            rows = conn.execute(text(f"""
+                SELECT pp.ProjectProductID, pp.ProjectID, pp.ProductID,
+                       p.descEnglish, pp.RequiredQuantity,
                        pp.DeliveryDateKey, pp.Status, pp.UnitPrice, pp.Notes,
-                       pp.InstallationSequence, pp.SiteLocation, pp.Responsible, pp.IsCustom,
-                       pp.AlternativeComponent, pp.CustomSpec
+                       pp.InstallationSequence, pp.SiteLocation, pp.Responsible,
+                       pp.IsCustom, pp.AlternativeComponent, pp.CustomSpec
                 FROM t_ProjectProducts pp
-                JOIN t_Product p ON pp.ProductID = p.ProductId
-                WHERE pp.ProjectID = :pid
-            """), {'pid': project_id}).fetchall()
+                JOIN t_Project pj ON pp.ProjectID = pj.ProjectID
+                LEFT JOIN t_Product p ON pp.ProductID = p.ProductId
+                WHERE {pp_where}
+            """), params).fetchall()
 
             def build_bom_tree(root_product_id):
                 all_relations = []
@@ -1328,7 +1420,8 @@ def get_project_products_tree(project_id):
                         FROM t_BOM b
                         JOIN t_Product p ON b.ComponentProductID = p.ProductId
                         WHERE b.ParentProductID = :pid
-                          AND (b.ObsoleteDateKey IS NULL OR TRY_CAST(b.ObsoleteDateKey AS INT) > CAST(GETDATE() AS INT))
+                          AND (b.ObsoleteDateKey IS NULL
+                               OR TRY_CAST(b.ObsoleteDateKey AS INT) > CAST(GETDATE() AS INT))
                     """), {'pid': parent}).fetchall()
                     for child in children:
                         all_relations.append((parent, child))
@@ -1336,8 +1429,7 @@ def get_project_products_tree(project_id):
 
                 node_map = {}
                 for parent, child in all_relations:
-                    if parent not in node_map:
-                        node_map[parent] = []
+                    node_map.setdefault(parent, [])
                     cm = child._mapping
                     node_map[parent].append({
                         'component_id': cm['ComponentProductID'],
@@ -1348,11 +1440,13 @@ def get_project_products_tree(project_id):
                         'obsolete_date': cm['ObsoleteDateKey'],
                         'children': []
                     })
+
                 def build_subtree(pid):
                     kids = node_map.get(pid, [])
                     for kid in kids:
                         kid['children'] = build_subtree(kid['component_id'])
                     return kids
+
                 return build_subtree(root_product_id)
 
             products = []
@@ -1360,8 +1454,9 @@ def get_project_products_tree(project_id):
                 m = row._mapping
                 products.append({
                     'project_product_id': m['ProjectProductID'],
+                    'project_id': m['ProjectID'],
                     'product_id': m['ProductID'],
-                    'product_name': m['descEnglish'],
+                    'product_name': m['descEnglish'] or m['ProductID'],
                     'required_quantity': float(m['RequiredQuantity']) if m['RequiredQuantity'] else 0,
                     'delivery_date': m['DeliveryDateKey'],
                     'status': m['Status'],
@@ -1380,7 +1475,6 @@ def get_project_products_tree(project_id):
         print("Error in get_project_products_tree:", e)
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
-
 
 # ==================== BOQ ====================
 @api_bp.route('/<string:project_id>/boq')
@@ -1546,7 +1640,9 @@ def get_certificates(project_id):
         'id': r._mapping['CertificateID'],
         'number': r._mapping['CertificateNumber'],
         'start': r._mapping['PeriodStartDateKey'],
+        'start_formatted': format_date(r._mapping['PeriodStartDateKey']) if r._mapping['PeriodStartDateKey'] else '',
         'end': r._mapping['PeriodEndDateKey'],
+        'end_formatted': format_date(r._mapping['PeriodEndDateKey']) if r._mapping['PeriodEndDateKey'] else '',
         'status': r._mapping['Status'],
         'total': float(r._mapping['TotalCompletedAmount'] or 0),
         'net': float(r._mapping['NetPayable'] or 0)

@@ -76,6 +76,7 @@
                     <th>{{ get_translation('project.portfolio.col.project_id', 'Project ID') }}</th>
                     <th>{{ get_translation('project.portfolio.col.customer', 'Customer') }}</th>
                     <th>{{ get_translation('project.portfolio.col.value', 'Value') }}</th>
+                    <th>{{ get_translation('project.portfolio.col.currency', 'Currency') }}</th>
                     <th>{{ get_translation('project.portfolio.col.percent', '% Complete') }}</th>
                     <th>{{ get_translation('project.portfolio.col.status', 'Status') }}</th>
                     <th>{{ get_translation('project.portfolio.col.winloss', 'Win/Loss Reason') }}</th>
@@ -154,6 +155,13 @@ var trans = {
 // Current project from session (rendered by Jinja)
 var currentProjectId = "{{ session.get('current_project_id', 'All') }}";
 
+// Group thousands with commas, keep decimals only when present
+function formatNumber(value) {
+    var num = Number(value || 0);
+    if (!isFinite(num)) num = 0;
+    return num.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 4 });
+}
+
 // ============================================================
 // Data loading
 // ============================================================
@@ -174,7 +182,7 @@ function loadPortfolio() {
             document.getElementById('kpi-active').innerText = data.kpis.active;
             document.getElementById('kpi-onhold').innerText = data.kpis.on_hold;
             document.getElementById('kpi-completed').innerText = data.kpis.completed;
-            document.getElementById('kpi-value').innerText = Number(data.kpis.total_value).toLocaleString();
+            document.getElementById('kpi-value').innerText = formatNumber(data.kpis.total_value);
             document.getElementById('kpi-lost').innerText = data.kpis.lost_count;
 
             // Table rows
@@ -182,7 +190,7 @@ function loadPortfolio() {
             tbody.innerHTML = '';
 
             if (!data.projects || data.projects.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted">' + trans.no_data + '</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted">' + trans.no_data + '</td></tr>';
                 return;
             }
 
@@ -195,14 +203,15 @@ function loadPortfolio() {
                 // Project ID link to dashboard
                 row.insertCell(0).innerHTML = '<a href="/project/dashboard/' + p.project_id + '">' + p.project_id + '</a>';
                 row.insertCell(1).innerText = p.customer || '-';
-                row.insertCell(2).innerText = Number(p.value || 0).toLocaleString();
-                row.insertCell(3).innerHTML = '<div class="progress" style="height:20px;">' +
+                row.insertCell(2).innerText = formatNumber(p.value);
+                row.insertCell(3).innerText = p.currency || 'IRR';
+                row.insertCell(4).innerHTML = '<div class="progress" style="height:20px;">' +
                     '<div class="progress-bar" style="width:' + percent + '%;background-color:#007bff;color:white;line-height:20px;">' +
                     percent + '%</div></div>';
-                row.insertCell(4).innerText = p.status || '-';
-                row.insertCell(5).innerText = p.winloss_reason || '-';
-                row.insertCell(6).innerText = p.created_by || '-';
-                row.insertCell(7).innerHTML = '<button class="btn btn-sm btn-primary edit-project" data-id="' + p.project_id + '">' + trans.edit + '</button>';
+                row.insertCell(5).innerText = p.status || '-';
+                row.insertCell(6).innerText = p.winloss_reason || '-';
+                row.insertCell(7).innerText = p.created_by || '-';
+                row.insertCell(8).innerHTML = '<button class="btn btn-sm btn-primary edit-project" data-id="' + p.project_id + '">' + trans.edit + '</button>';
             });
         })
         .catch(function(err) {
@@ -263,7 +272,7 @@ function saveNewProject() {
         budget: document.getElementById('new-budget').value || 0,
         actual_cost: 0,
         committed_cost: 0,
-        currency: 'USD',
+        currency: 'IRR',
         required_documents: [],
         additional_attrs: {}
     };

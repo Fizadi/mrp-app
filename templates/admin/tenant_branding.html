@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}{{ get_translation('admin.tenant_branding.title', 'Tenant branding') }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2 class="page-title">{{ get_translation('admin.tenant_branding.title', 'Tenant branding') }}</h2>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button class="btn-close" data-bs-dismiss="alert" type="button"></button>
+        </div>
+    {% endfor %}
+{% endwith %}
+
+<p class="text-muted">
+    {{ get_translation('admin.tenant_branding.intro', 'The logo, name and colour set here are shown to every user of that tenant. Only the platform owner can change them.') }}
+</p>
+
+<div class="table-responsive">
+    <table class="table table-striped table-hover align-middle">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>{{ get_translation('admin.tenant_branding.logo', 'Logo') }}</th>
+                <th>{{ get_translation('admin.tenant_branding.company_name', 'Company name') }}</th>
+                <th>{{ get_translation('admin.tenant_branding.color', 'Colour') }}</th>
+                <th class="text-end">{{ get_translation('global.actions', 'Actions') }}</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for t in tenants %}
+            <tr>
+                <td>{{ t.TenantID }}</td>
+                <td>
+                    {% if t.LogoURL %}
+                        <img class="brand-logo" src="{{ t.LogoURL }}" alt="">
+                    {% else %}
+                        <span class="text-muted">&mdash;</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {{ t.CompanyName }}
+                    {% if t.CompanyNameLocal %}
+                        <div class="small text-muted" dir="rtl">{{ t.CompanyNameLocal }}</div>
+                    {% endif %}
+                    {% if t.WebsiteURL %}
+                        <div class="small text-muted" dir="ltr">{{ t.WebsiteURL }}</div>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if t.PrimaryColorSafe %}
+                        <span class="brand-swatch" style="background: {{ t.PrimaryColorSafe }};"></span>
+                        <code>{{ t.PrimaryColorSafe }}</code>
+                    {% else %}
+                        <span class="text-muted">{{ get_translation('admin.tenant_branding.default', 'Default') }}</span>
+                    {% endif %}
+                </td>
+                <td class="text-end">
+                    <a class="btn btn-sm btn-primary"
+                       href="{{ url_for('admin.tenant_branding_edit', tenant_id=t.TenantID) }}">
+                        {{ get_translation('global.edit', 'Edit') }}
+                    </a>
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

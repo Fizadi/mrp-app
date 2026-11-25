@@ -49,6 +49,11 @@
         <div class="text-white mb-2">
             <i class="fas fa-building"></i>
             <small>{{ tenant_company_name | default('Unknown') }}</small>
+            {% if tenant_website_url %}
+            <div>
+                <a class="brand-website-sidebar" href="{{ tenant_website_url }}" target="_blank" rel="noopener noreferrer">{{ tenant_website_label }}</a>
+            </div>
+            {% endif %}
         </div>
         {% if session.user_id == '1' %}
         {# Only show the back-link for the Super Admin impersonating a tenant #}
@@ -336,6 +341,10 @@
           <li><a class="nav-link {% if request.path == '/admin/system-config' %}active{% endif %}" href="/admin/system-config">{{ get_translation('sidebar.admin.system_config', 'System Configuration') }}</a></li>
           <li><a class="nav-link {% if request.path == '/admin/audit-log' %}active{% endif %}" href="/admin/audit-log">{{ get_translation('sidebar.admin.audit_log', 'Audit Log') }}</a></li>
           <li><a class="nav-link {% if request.path == '/admin/document-types' %}active{% endif %}" href="/admin/document-types">{{ get_translation('sidebar.admin.document_types', 'Document Types') }}</a></li>
+          {# Platform owner only: checks the user's home tenant, so it stays visible while switched into a tenant #}
+          {% if current_user.is_authenticated and current_user.tenant_id == 0 %}
+          <li><a class="nav-link {% if request.path.startswith('/admin/tenant-branding') %}active{% endif %}" href="/admin/tenant-branding">{{ get_translation('sidebar.admin.tenant_branding', 'Tenant Branding') }}</a></li>
+          {% endif %}
         </ul>
       </li>
 

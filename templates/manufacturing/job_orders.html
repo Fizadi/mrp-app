@@ -1333,6 +1333,29 @@ function filterAndRenderOrders() {
         })
         .then(function(orders) {
             console.log('📦 Orders received:', orders ? orders.length : 0);
+            // Client-side search: this API endpoint does not support a ?q= parameter.
+            var searchEl = getEl('filterSearch');
+            var searchTerm = searchEl ? searchEl.value.trim().toLowerCase() : '';
+            if (searchTerm) {
+                orders = (Array.isArray(orders) ? orders : []).filter(function(o) {
+                    // These keys are confirmed in list_job_orders() response.
+                    var searchableValues = [
+                        o.id,
+                        o.productId,
+                        o.productName,
+                        o.projectName,
+                        o.customerReference,
+                        o.salesOrderId,
+                        o.companyProjectId
+                    ];
+                    return searchableValues.some(function(value) {
+                        return value !== null && value !== undefined &&
+                            String(value).toLowerCase().indexOf(searchTerm) !== -1;
+                    });
+                });
+                console.log('🔍 Filtered to', orders.length, 'orders matching "' + searchTerm + '"');
+            }
+
             // Log the first order's workflow data for debugging
             if (orders && orders.length > 0) {
                 var firstWithWorkflow = orders.find(function(o) { return o.workflowId; });
@@ -2317,7 +2340,7 @@ function showWorkflowActions(workflow) {
 function approveWorkflowStep(orderId, workflowId, comment) {
     return new Promise(function(resolve, reject) {
         var data = {
-            user_id: {{ current_user.id if current_user else 1 }},
+            user_id: {{ (current_user.id if current_user else 1) | tojson }},
             comment: comment || '',
             entity_type: 'ProductionOrder',
             entity_id: orderId
@@ -2348,7 +2371,7 @@ function approveWorkflowStep(orderId, workflowId, comment) {
 function rejectWorkflowStep(orderId, workflowId, comment) {
     return new Promise(function(resolve, reject) {
         var data = {
-            user_id: {{ current_user.id if current_user else 1 }},
+            user_id: {{ (current_user.id if current_user else 1) | tojson }},
             comment: comment || '',
             entity_type: 'ProductionOrder',
             entity_id: orderId

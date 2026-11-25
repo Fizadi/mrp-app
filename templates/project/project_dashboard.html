@@ -195,6 +195,13 @@
 const projectId = "{{ project_id }}";
 let financialChart = null;
 
+// Group thousands with commas, keep decimals only when present
+function formatNumber(value) {
+    var num = Number(value || 0);
+    if (!isFinite(num)) num = 0;
+    return num.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 4 });
+}
+
 // Server-injected translations for JS
 var trans = {
     no_milestones:      {{ get_translation('project.dashboard.msg.no_milestones', 'No milestones found')|tojson }},
@@ -221,8 +228,8 @@ function loadOverview() {
         $('#kpi-complete').text(data.kpis.percent_complete + '%');
         $('#kpi-budget').text(data.kpis.budget_utilisation + '%');
         $('#kpi-milestone').text(data.kpis.milestone_progress + '%');
-        $('#kpi-service').text(data.kpis.active_service_orders);
-        $('#kpi-reminder').text(data.kpis.pending_reminders);
+        $('#kpi-service').text(formatNumber(data.kpis.active_service_orders));
+        $('#kpi-reminder').text(formatNumber(data.kpis.pending_reminders));
         if(data.kpis.warranty_expiry_warning) {
             $('#kpi-warranty').text(trans.warranty_expired);
             $('#warranty-card').addClass('bg-danger').removeClass('bg-secondary');
@@ -235,11 +242,11 @@ function loadOverview() {
             data.project.manager || '{{ get_translation("project.dashboard.not_assigned", "Not assigned") }}'
         );
         $('#overview-winloss').text(data.project.winloss_reason || '-');
-        $('#overview-start').text(data.project.start_date || '-');
-        $('#overview-end').text(data.project.end_date || '-');
-        $('#fin-budget').text(data.financial.currency + ' ' + Number(data.financial.budget).toLocaleString());
-        $('#fin-actual').text(data.financial.currency + ' ' + Number(data.financial.actual_cost).toLocaleString());
-        $('#fin-committed').text(data.financial.currency + ' ' + Number(data.financial.committed_cost).toLocaleString());
+        $('#overview-start').text(data.project.start_date_formatted || data.project.start_date || '-');
+        $('#overview-end').text(data.project.end_date_formatted || data.project.end_date || '-');
+        $('#fin-budget').text(data.financial.currency + ' ' + formatNumber(data.financial.budget));
+        $('#fin-actual').text(data.financial.currency + ' ' + formatNumber(data.financial.actual_cost));
+        $('#fin-committed').text(data.financial.currency + ' ' + formatNumber(data.financial.committed_cost));
 
         if (financialChart) financialChart.destroy();
         const ctx = document.getElementById('financialChart');
@@ -263,7 +270,7 @@ function loadMilestones() {
     $.get(`/api/project/milestones/${projectId}`).done(function(data) {
         let html = '';
         if (data.length === 0) html = '<tr><td colspan="5" class="text-muted">' + trans.no_milestones + '</td></tr>';
-        else data.forEach(m => { html += `<tr><td>${m.name}</td><td>${m.planned_date}</td><td>${m.actual_date||'-'}</td><td>${m.completion}%</td><td>${m.status}</td></tr>`; });
+        else data.forEach(m => { html += `<tr><td>${m.name}</td><td>${m.planned_date_formatted || m.planned_date || '-'}</td><td>${m.actual_date_formatted || m.actual_date || '-'}</td><td>${Number(m.completion || 0)}%</td><td>${m.status}</td></tr>`; });
         $('#milestones-table').html(html);
     }).fail(() => console.warn('Milestones failed'));
 }
@@ -272,7 +279,7 @@ function loadProducts() {
     $.get(`/api/project/products/${projectId}`).done(function(data) {
         let html = '';
         if (data.length === 0) html = '<tr><td colspan="4" class="text-muted">' + trans.no_products + '</td></tr>';
-        else data.forEach(p => { html += `<tr><td>${p.id}</td><td>${p.qty}</td><td>${p.unit_price}</td><td>${p.total}</td></tr>`; });
+        else data.forEach(p => { html += `<tr><td>${p.id}</td><td>${formatNumber(p.qty)}</td><td>${formatNumber(p.unit_price)}</td><td>${formatNumber(p.total)}</td></tr>`; });
         $('#products-table').html(html);
     }).fail(() => console.warn('Products failed'));
 }
@@ -281,7 +288,7 @@ function loadQuality() {
     $.get(`/api/project/quality/${projectId}`).done(function(data) {
         let html = '';
         if (!data || data.length === 0) html = '<tr><td colspan="4" class="text-muted">' + trans.no_quality_plans + '</td></tr>';
-        else data.forEach(q => { html += `<tr><td>${q.name || '-'}</td><td>${q.standard || '-'}</td><td>${q.status || '-'}</td><td>${q.due_date || '-'}</td></tr>`; });
+        else data.forEach(q => { html += `<tr><td>${q.name || '-'}</td><td>${q.standard || '-'}</td><td>${q.status || '-'}</td><td>${q.due_date_formatted || q.due_date || '-'}</td></tr>`; });
         $('#quality-table').html(html);
     }).fail(() => console.warn('Quality failed'));
 }
@@ -299,7 +306,7 @@ function loadServiceOrders() {
     $.get(`/api/project/service_orders/${projectId}`).done(function(data) {
         let html = '';
         if (data.length === 0) html = '<tr><td colspan="4" class="text-muted">' + trans.no_service_orders + '</td></tr>';
-        else data.forEach(o => { html += `<tr><td>${o.number}</td><td>${o.date}</td><td>${o.status}</td><td>${o.amount}</td></tr>`; });
+        else data.forEach(o => { html += `<tr><td>${o.number}</td><td>${o.date_formatted || o.date || '-'}</td><td>${o.status}</td><td>${formatNumber(o.amount)}</td></tr>`; });
         $('#so-table').html(html);
     }).fail(() => console.warn('Service orders failed'));
 }
@@ -308,7 +315,7 @@ function loadReminders() {
     $.get(`/api/project/reminders/${projectId}`).done(function(data) {
         let html = '';
         if (data.length === 0) html = '<tr><td colspan="4" class="text-muted">' + trans.no_reminders + '</td></tr>';
-        else data.forEach(r => { html += `<tr><td>${r.title}</td><td>${r.due_date}</td><td>${r.status}</td><td>${r.assigned_to||'-'}</td></tr>`; });
+        else data.forEach(r => { html += `<tr><td>${r.title}</td><td>${r.due_date_formatted || r.due_date || '-'}</td><td>${r.status}</td><td>${r.assigned_to||'-'}</td></tr>`; });
         $('#reminders-table').html(html);
     }).fail(() => console.warn('Reminders failed'));
 }
@@ -321,10 +328,10 @@ function loadCertificates() {
             const statusClass = c.status === 'Approved' ? 'success' : (c.status === 'Draft' ? 'secondary' : 'warning');
             html += `<tr>
                         <td><a href="/project/certificate/${c.id}">${c.number}</a></td>
-                        <td>${c.start} to ${c.end}</td>
+                        <td>${c.start_formatted || c.start} to ${c.end_formatted || c.end}</td>
                         <td><span class="badge bg-${statusClass}">${c.status}</span></td>
-                        <td>${Number(c.total).toLocaleString()}</td>
-                        <td>${Number(c.net).toLocaleString()}</td>
+                        <td>${formatNumber(c.total)}</td>
+                        <td>${formatNumber(c.net)}</td>
                         <td><a href="/project/certificate/${c.id}" class="btn btn-sm btn-primary">${trans.view}</a></td>
                      </tr>`;
         });

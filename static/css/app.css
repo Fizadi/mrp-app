@@ -43,12 +43,12 @@
 
 /* ===== SIDEBAR ===== */
 .sidebar {
-    background: linear-gradient(180deg, #1a237e 0%, #283593 100%);
-    height: calc(100vh - 56px);
+    background: linear-gradient(180deg, var(--brand-dark, #1a237e) 0%, var(--brand-darker, #283593) 100%);
+    height: calc(100vh - var(--navbar-height, 64px));
     width: 280px;
     position: fixed;
     left: 0;
-    top: 56px;
+    top: var(--navbar-height, 64px);
     overflow-y: auto;
     z-index: 1000;
     box-shadow: 2px 0 10px rgba(0,0,0,0.1);
@@ -318,7 +318,7 @@
 }
 .modal-header {
     border-bottom: 1px solid #dee2e6;
-    background: linear-gradient(135deg, #2c3e50, #34495e);
+    background: linear-gradient(135deg, var(--brand-dark, #2c3e50), var(--brand-darker, #34495e));
     color: white;
     border-radius: 0.3rem 0.3rem 0 0;
     padding: 1rem;
@@ -856,3 +856,136 @@ body:not(.has-fixed-navbar) .table-sticky thead th {
         top: 9px;
     }
 }
+
+/* ===== TENANT BRANDING =====
+   Variables (--brand-color, --brand-on-color, --brand-dark, --brand-darker)
+   are set per request in base.html :root from the tenant's PrimaryColor.
+   --brand-dark / --brand-darker always keep white text at WCAG AA contrast
+   (sidebar, card and modal headers); --brand-color + --brand-on-color are for
+   primary buttons, where the text colour flips to dark on light brands. */
+.brand-logo {
+    height: 32px;
+    max-width: 160px;
+    width: auto;
+    object-fit: contain;
+    vertical-align: middle;
+}
+
+.brand-swatch {
+    display: inline-block;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 4px;
+    border: 1px solid rgba(0, 0, 0, 0.15);
+    vertical-align: middle;
+    margin-inline-end: 0.35rem;
+}
+
+.btn-primary,
+.btn-primary:disabled {
+    background-color: var(--brand-color, #0d6efd);
+    border-color: var(--brand-color, #0d6efd);
+    color: var(--brand-on-color, #fff);
+}
+.btn-primary:hover,
+.btn-primary:focus,
+.btn-primary:active,
+.btn-primary.active {
+    background-color: var(--brand-dark, #0b5ed7);
+    border-color: var(--brand-dark, #0b5ed7);
+    color: #fff;
+}
+
+.bg-primary {
+    background-color: var(--brand-dark, #0d6efd) !important;
+}
+
+/* Admin > Tenant branding preview */
+.brand-preview {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.9rem 1rem;
+    border-radius: 6px;
+    margin-bottom: 0.75rem;
+    min-height: 3.5rem;
+}
+.brand-preview-light {
+    background: #fff;
+    border: 1px solid #dee2e6;
+    color: #212529;
+}
+.brand-preview-dark {
+    background: var(--brand-dark, #2c3e50);
+    color: #fff;
+}
+.brand-preview .preview-name {
+    font-weight: 600;
+}
+
+/* Header bar follows the tenant brand (replaces Bootstrap's bg-dark).
+   Height comes from --navbar-height (base.html); the body offset and the
+   sidebar position use the same variable, so change it in one place only. */
+.navbar-branded {
+    background-color: var(--brand-dark, #212529);
+    height: var(--navbar-height, 64px);
+    padding-top: 0;
+    padding-bottom: 0;
+}
+.navbar-branded .navbar-brand {
+    font-size: 1.4rem;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+}
+.navbar-branded .navbar-text,
+.navbar-branded .btn {
+    font-size: 1rem;
+}
+
+/* White plate so any logo stays legible on the coloured header */
+.brand-logo-plate {
+    display: inline-flex;
+    align-items: center;
+    background: #fff;
+    border-radius: 6px;
+    padding: 4px 10px;
+}
+.brand-logo-plate .brand-logo {
+    height: 36px;
+}
+
+.brand-website,
+.brand-website-sidebar {
+    color: rgba(255, 255, 255, 0.75);
+    font-size: 0.95rem;
+    text-decoration: none;
+}
+.brand-website:hover,
+.brand-website-sidebar:hover {
+    color: #fff;
+    text-decoration: underline;
+}
+.brand-website-sidebar {
+    font-size: 0.85rem;
+}
+.sidebar-company-name {
+    font-size: 1.05rem;
+    font-weight: 600;
+}
+
+/* Small screens: keep long company names from pushing the buttons off the bar */
+@media (max-width: 576px) {
+    .navbar-branded .navbar-brand {
+        font-size: 1.1rem;
+    }
+    .navbar-branded .brand-name {
+        max-width: 42vw;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .brand-logo-plate .brand-logo {
+        height: 28px;
+    }
+}
+

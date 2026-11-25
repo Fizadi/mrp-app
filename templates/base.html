@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}MRP System{% endblock %}</title>
+    <title>{% block title %}MRP System{% endblock %} | {{ tenant_company_name }}</title>
     <!-- Bootstrap 5 CSS -->
     <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
     <!-- Bootstrap Icons -->
@@ -31,7 +31,7 @@
         window.currentLanguage = "{{ session.get('lang', 'en') }}";
         window.currentCalendar = "{{ session.get('calendar', 'gregorian') }}";
         window.currentTenantId = {{ tenant_id | default(1) }};
-        window.currentCompanyName = "{{ tenant_company_name | default('Unknown Company') }}";
+        window.currentCompanyName = {{ tenant_company_name | default('Unknown Company') | tojson }};
         console.log('🌐 [HEAD] Language:', window.currentLanguage,
                     '| Calendar:', window.currentCalendar,
                     '| Tenant:', window.currentTenantId);
@@ -45,12 +45,18 @@
             --warning-color: #f39c12;
             --danger-color: #e74c3c;
             --project-purple: #6f42c1;
-            --tenant-primary-color: {{ tenant_primary_color | default('#2c3e50') }};
+            /* Tenant brand (values are validated hex colours from context_processors.py) */
+            --navbar-height: 64px;
+            --brand-color: {{ tenant_primary_color | default('#2c3e50') }};
+            --brand-on-color: {{ tenant_on_primary_color | default('#ffffff') }};
+            --brand-dark: {{ tenant_primary_dark | default('#2c3e50') }};
+            --brand-darker: {{ tenant_primary_darker | default('#233140') }};
+            --tenant-primary-color: var(--brand-color);
         }
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             background-color: #f8f9fa;
-            padding-top: 56px;
+            padding-top: var(--navbar-height);
         }
         .main-content {
             margin-left: 280px;
@@ -67,7 +73,7 @@
             transform: translateY(-2px);
         }
         .card-header {
-            background: linear-gradient(135deg, var(--primary-color), #34495e);
+            background: linear-gradient(135deg, var(--brand-dark), var(--brand-darker));
             color: white;
             border-radius: 10px 10px 0 0 !important;
             padding: 15px 20px;
@@ -166,6 +172,7 @@
 
 <script src="{{ url_for('static', filename='js/jquery-3.6.0.min.js') }}"></script>
 <script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/select-search.js') }}"></script>
 
 <!-- Gregorian picker -->
 <script src="{{ url_for('static', filename='js/flatpickr.min.js') }}"></script>

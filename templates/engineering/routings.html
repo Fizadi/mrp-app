@@ -42,12 +42,12 @@
 
     <!-- Filters & Actions -->
     <div class="row mb-3 g-2">
-        <div class="col-md-3">
+        <div class="col-md-4">
             <label>{{ get_translation('engineering.routings.filter.product', 'Product') }}</label>
-            <select class="form-select" id="filterProduct">
+            <select class="form-select" id="sharedProductSelector">
                 <option value="">{{ get_translation('auto.86a89a2a', 'All') }}</option>
                 {% for p in products %}
-                <option value="{{ p.ProductId }}">{{ p.ProductId }} - {{ p.descEnglish }}</option>
+                <option value="{{ p.ProductId }}">{{ p.ProductId }} - {{ p.DisplayName }}</option>
                 {% endfor %}
             </select>
         </div>
@@ -127,28 +127,20 @@
             <div class="card">
                 <div class="card-header">
                     <div class="row align-items-center">
-                        <div class="col-md-4">
-                            <label>{{ get_translation('engineering.routings.gantt.product', 'Select Product') }}</label>
-                            <select class="form-select" id="ganttProduct">
-                                <option value="">{{ get_translation('auto.7794ce67', 'Select a product...') }}</option>
-                                {% for p in products %}
-                                <option value="{{ p.ProductId }}">{{ p.ProductId }} - {{ p.descEnglish }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-md-2">
-                            <label>&nbsp;</label>
-                            <button class="btn btn-primary w-100" id="loadGanttBtn">{{ get_translation('auto.133f99ab', 'Load Gantt') }}</button>
-                        </div>
-                        <div class="col-md-6 text-end">
+                        <div class="col-md-8">
                             <span class="badge bg-info">{{ get_translation('engineering.routings.gantt.hint', 'Sequential timeline view (read-only)') }}</span>
+                        </div>
+                        <div class="col-md-4 text-end">
+                            <button class="btn btn-outline-secondary btn-sm" id="ganttRefreshBtn">
+                                <i class="fas fa-sync-alt"></i> {{ get_translation('auto.e5e3f9c2', 'Refresh') }}
+                            </button>
                         </div>
                     </div>
                 </div>
                 <div class="card-body" style="overflow-x: auto;">
                     <div id="ganttChart" style="min-height: 400px;">
                         <p class="text-muted text-center" id="ganttPlaceholder">
-                            {{ get_translation('engineering.routings.gantt.placeholder', 'Select a product and click "Load Gantt" to view the routing timeline.') }}
+                            {{ get_translation('engineering.routings.gantt.placeholder', 'Select a product from the shared selector to view the routing timeline.') }}
                         </p>
                     </div>
                 </div>
@@ -160,22 +152,14 @@
             <div class="card">
                 <div class="card-header">
                     <div class="row align-items-center">
-                        <div class="col-md-3">
-                            <label>{{ get_translation('engineering.routings.gantt.product', 'Select Product') }}</label>
-                            <select class="form-select" id="flowProduct">
-                                <option value="">{{ get_translation('auto.7794ce67', 'Select a product...') }}</option>
-                                {% for p in products %}
-                                <option value="{{ p.ProductId }}">{{ p.ProductId }} - {{ p.descEnglish }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-md-2">
-                            <label>&nbsp;</label>
-                            <button class="btn btn-primary w-100" id="loadFlowBtn">{{ get_translation('auto.133f99ab', 'Load Flow') }}</button>
-                        </div>
-                        <div class="col-md-7 text-end">
+                        <div class="col-md-8">
                             <span class="badge bg-info me-2">{{ get_translation('engineering.routings.flow.hint', 'Multi-product process flow') }}</span>
                             <span class="badge bg-secondary">{{ get_translation('engineering.routings.flow.showing', 'Showing products at each workstation') }}</span>
+                        </div>
+                        <div class="col-md-4 text-end">
+                            <button class="btn btn-outline-secondary btn-sm" id="flowRefreshBtn">
+                                <i class="fas fa-sync-alt"></i> {{ get_translation('auto.e5e3f9c2', 'Refresh') }}
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -192,22 +176,14 @@
             <div class="card">
                 <div class="card-header">
                     <div class="row align-items-center">
-                        <div class="col-md-3">
-                            <label>{{ get_translation('engineering.routings.gantt.product', 'Select Product') }}</label>
-                            <select class="form-select" id="joinMapProduct">
-                                <option value="">{{ get_translation('auto.7794ce67', 'Select a product...') }}</option>
-                                {% for p in products %}
-                                <option value="{{ p.ProductId }}">{{ p.ProductId }} - {{ p.descEnglish }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-md-2">
-                            <label>&nbsp;</label>
-                            <button class="btn btn-primary w-100" id="loadJoinMapBtn">{{ get_translation('auto.133f99ab', 'Load Map') }}</button>
-                        </div>
-                        <div class="col-md-7 text-end">
+                        <div class="col-md-8">
                             <span class="badge bg-info me-2">{{ get_translation('engineering.routings.joinmap.hint', 'Component join map') }}</span>
                             <span class="badge bg-secondary">{{ get_translation('engineering.routings.joinmap.showing', 'Showing where parts meet') }}</span>
+                        </div>
+                        <div class="col-md-4 text-end">
+                            <button class="btn btn-outline-secondary btn-sm" id="joinMapRefreshBtn">
+                                <i class="fas fa-sync-alt"></i> {{ get_translation('auto.e5e3f9c2', 'Refresh') }}
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -241,7 +217,7 @@
                         <select class="form-select" id="routingProduct">
                             <option value="">{{ get_translation('auto.7794ce67', 'Select a product...') }}</option>
                             {% for p in products %}
-                            <option value="{{ p.ProductId }}">{{ p.ProductId }} - {{ p.descEnglish }}</option>
+                            <option value="{{ p.ProductId }}">{{ p.ProductId }} - {{ p.DisplayName }}</option>
                             {% endfor %}
                         </select>
                     </div>
@@ -250,7 +226,7 @@
                         <select class="form-select" id="routingWorkCenter">
                             <option value="">{{ get_translation('auto.7794ce67', 'Select a work center...') }}</option>
                             {% for wc in work_centers %}
-                            <option value="{{ wc.WorkCenterID }}">{{ wc.Name }}</option>
+                            <option value="{{ wc.WorkCenterID }}">{{ wc.DisplayName }}</option>
                             {% endfor %}
                         </select>
                     </div>
@@ -404,6 +380,16 @@
 {% block scripts %}
 <script>
 $(document).ready(function() {
+    function isFa() {
+        return (document.documentElement.getAttribute('lang') || 'en').toLowerCase() === 'fa';
+    }
+
+    function locName(row, field) {
+        return isFa() && row[field + 'Local']
+            ? row[field + 'Local']
+            : (row[field] || row[field + 'Id'] || '');
+    }
+
     var editingRoutingId = null;
     var editingInstructionId = null;
     var currentRoutingId = null;
@@ -443,6 +429,30 @@ $(document).ready(function() {
     }
 
     // ================================================================
+    // SHARED PRODUCT SELECTOR — drives table, Gantt, Flow, Join Map
+    // ================================================================
+    function onSharedProductChange() {
+        var pid = $('#sharedProductSelector').val() || '';
+
+        // Refresh the routing table using the selected product.
+        loadRoutings();
+
+        // Load all product-specific views, or clear them for "All".
+        if (pid) {
+            loadGantt();
+            loadProcessFlow();
+            loadJoinMap();
+        } else {
+            var empty = '<p class="text-muted text-center">'
+                + getTranslation('engineering.routings.gantt.select_product', 'Please select a product.')
+                + '</p>';
+            $('#ganttChart').html(empty);
+            $('#flowChart').html(empty);
+            $('#joinMapChart').html(empty);
+        }
+    }
+
+    // ================================================================
     // LOAD ROUTINGS (TABLE VIEW)
     // ================================================================
     function loadRoutings() {
@@ -451,7 +461,7 @@ $(document).ready(function() {
         if (projectId && projectId !== 'All' && projectId !== '') {
             params.project_id = projectId;
         }
-        var productId = $('#filterProduct').val();
+        var productId = $('#sharedProductSelector').val();
         if (productId) params.product_id = productId;
         var status = $('#filterStatus').val();
         if (status) params.status = status;
@@ -471,8 +481,8 @@ $(document).ready(function() {
                     var sourcingBadge = getSourcingBadge(r.sourcingType);
                     var row = '<tr>' +
                         '<td>' + (i+1) + '</td>' +
-                        '<td><a href="#" class="view-routing" data-id="' + r.routingId + '">' + escapeHtml(r.productName || r.productId) + '</a></td>' +
-                        '<td>' + escapeHtml(r.workCenterName || r.workCenterId) + '</td>' +
+                        '<td><a href="#" class="view-routing" data-id="' + r.routingId + '">' + escapeHtml(locName(r, 'productName')) + '</a></td>' +
+                        '<td>' + escapeHtml(locName(r, 'workCenterName')) + '</td>' +
                         '<td>' + r.operationSequence + '</td>' +
                         '<td>' + r.setupTimeHours.toFixed(2) + '</td>' +
                         '<td>' + r.runTimeHoursPerUnit.toFixed(2) + '</td>' +
@@ -535,7 +545,7 @@ $(document).ready(function() {
                 .fail(function() { alert(getTranslation('auto.9d8f9f5b', 'Error loading routing details')); });
         } else {
             $('#editRoutingId').val('');
-            $('#routingProduct').val('');
+            $('#routingProduct').val($('#sharedProductSelector').val() || '');
             $('#routingWorkCenter').val('');
             $('#routingSequence').val('10');
             $('#routingSetup').val('0');
@@ -737,7 +747,7 @@ $(document).ready(function() {
     // GANTT VIEW - GROUPED BY SEQUENCE WITH PARALLEL OPERATIONS
     // ================================================================
     function loadGantt() {
-        var productId = $('#ganttProduct').val();
+        var productId = $('#sharedProductSelector').val();
         if (!productId) {
             $('#ganttChart').html('<p class="text-warning text-center">' + getTranslation('engineering.routings.gantt.select_product', 'Please select a product.') + '</p>');
             return;
@@ -769,7 +779,7 @@ $(document).ready(function() {
                     var duration = r.setupTimeHours + r.runTimeHoursPerUnit + r.queueTimeHours + r.moveTimeHours;
                     if (duration === 0) duration = 0.5;
                     sequenceGroups[seq].push({
-                        name: r.workCenterName || r.workCenterId,
+                        name: locName(r, 'workCenterName'),
                         sequence: seq,
                         duration: duration,
                         setup: r.setupTimeHours,
@@ -902,7 +912,7 @@ $(document).ready(function() {
     // RESPONSIVE PROCESS FLOW DIAGRAM (Multi-Product View)
     // ================================================================
     function loadProcessFlow() {
-        var productId = $('#flowProduct').val();
+        var productId = $('#sharedProductSelector').val();
         if (!productId) {
             $('#flowChart').html('<p class="text-warning text-center">' + getTranslation('engineering.routings.gantt.select_product', 'Please select a product.') + '</p>');
             return;
@@ -962,7 +972,7 @@ $(document).ready(function() {
                     var color = colors[index % colors.length];
                     var duration = (r.setupTimeHours + r.runTimeHoursPerUnit + r.queueTimeHours + r.moveTimeHours).toFixed(1);
                     var seq = r.operationSequence;
-                    var workCenterName = r.workCenterName || r.workCenterId || 'Unknown';
+                    var workCenterName = locName(r, 'workCenterName') || 'Unknown';
 
                     var productsAtWorkCenter = workCenterProducts[r.workCenterId] || [];
                     var otherProducts = productsAtWorkCenter.filter(function(p) { return p !== productId; });
@@ -1031,7 +1041,7 @@ $(document).ready(function() {
                     var color = colors[index % colors.length];
                     var duration = (r.setupTimeHours + r.runTimeHoursPerUnit + r.queueTimeHours + r.moveTimeHours).toFixed(1);
                     var seq = r.operationSequence;
-                    var workCenterName = r.workCenterName || r.workCenterId || 'Unknown';
+                    var workCenterName = locName(r, 'workCenterName') || 'Unknown';
 
                     var productsAtWorkCenter = workCenterProducts[r.workCenterId] || [];
                     var otherProducts = productsAtWorkCenter.filter(function(p) { return p !== productId; });
@@ -1113,7 +1123,7 @@ $(document).ready(function() {
     // COMPONENT JOIN MAP
     // ================================================================
     function loadJoinMap() {
-        var productId = $('#joinMapProduct').val();
+        var productId = $('#sharedProductSelector').val();
         if (!productId) {
             $('#joinMapChart').html('<p class="text-warning text-center">' + getTranslation('engineering.routings.gantt.select_product', 'Please select a product.') + '</p>');
             return;
@@ -1180,7 +1190,7 @@ $(document).ready(function() {
             routings.forEach(function(r, index) {
                 var color = colors[index % colors.length];
                 var seq = r.operationSequence;
-                var workCenterName = r.workCenterName || r.workCenterId || 'Unknown';
+                var workCenterName = locName(r, 'workCenterName') || 'Unknown';
 
                 // Get join type for this step (from t_WorkInstructions)
                 var joinType = 'None';
@@ -1391,74 +1401,63 @@ $(document).ready(function() {
 
     $('#applyFiltersBtn').click(function() { loadRoutings(); });
     $('#resetFiltersBtn').click(function() {
-        $('#filterProduct').val('');
+        $('#sharedProductSelector').val('');
         $('#filterStatus').val('');
-        loadRoutings();
-    });
-
-    $('#exportBtn').click(function() {
-        var projectId = getProjectId();
-        var url = '/api/bom/routings/export';
-        if (projectId && projectId !== 'All' && projectId !== '') {
-            url += '?project_id=' + encodeURIComponent(projectId);
+        var prodSel = document.getElementById('sharedProductSelector');
+        if (prodSel && typeof prodSel._clearSelectSearch === 'function') {
+            prodSel._clearSelectSearch();
+        } else if (prodSel && prodSel._selectSearchInput) {
+            prodSel._selectSearchInput.value = '';
         }
-        window.location.href = url;
+        if (typeof onSharedProductChange === 'function') onSharedProductChange();
+        else loadRoutings();
     });
 
-    // Gantt View
+    $('#sharedProductSelector').on('change', onSharedProductChange);
+
+    // Refresh buttons for the individual views.
+    $('#ganttRefreshBtn').on('click', loadGantt);
+    $('#flowRefreshBtn').on('click', loadProcessFlow);
+    $('#joinMapRefreshBtn').on('click', loadJoinMap);
+
+    // Auto-load a view when its tab is opened, if a product is selected.
     $('#ganttTabBtn').on('shown.bs.tab', function() {
-        if ($('#ganttProduct').val()) {
-            loadGantt();
-        }
+        if ($('#sharedProductSelector').val()) { loadGantt(); }
     });
-
-    $('#loadGanttBtn').click(loadGantt);
-    $(document).on('change', '#ganttProduct', function() {
-        if ($('#ganttTab').hasClass('active')) {
-            loadGantt();
-        }
-    });
-
-    // Responsive Process Flow View
     $('#flowTabBtn').on('shown.bs.tab', function() {
-        if ($('#flowProduct').val()) {
-            loadProcessFlow();
-        }
+        if ($('#sharedProductSelector').val()) { loadProcessFlow(); }
     });
-
-    $('#loadFlowBtn').click(loadProcessFlow);
-    $(document).on('change', '#flowProduct', function() {
-        if ($('#flowTab').hasClass('active')) {
-            loadProcessFlow();
-        }
-    });
-
-    // Join Map View
     $('#joinMapTabBtn').on('shown.bs.tab', function() {
-        if ($('#joinMapProduct').val()) {
-            loadJoinMap();
-        }
-    });
-
-    $('#loadJoinMapBtn').click(loadJoinMap);
-    $(document).on('change', '#joinMapProduct', function() {
-        if ($('#joinMapTab').hasClass('active')) {
-            loadJoinMap();
-        }
+        if ($('#sharedProductSelector').val()) { loadJoinMap(); }
     });
 
     // Listen for project change events
     $(document).on('projectChanged', function() {
         loadStats();
-        loadRoutings();
+        onSharedProductChange();
     });
 
     // ================================================================
     // INITIAL LOAD – Setup responsive toggles on page load
     // ================================================================
+    var urlProduct = new URLSearchParams(window.location.search).get('product_id');
+    if (urlProduct) {
+        $('#sharedProductSelector').val(urlProduct);
+    }
+
+    // Filter-as-you-type for product and work-center dropdowns.
+    makeSelectSearchable('sharedProductSelector', { placeholder: 'Search products…' });
+    makeSelectSearchable('routingProduct', { placeholder: 'Search products…' });
+    makeSelectSearchable('routingWorkCenter', { placeholder: 'Search work centers…' });
+
     loadStats();
-    loadRoutings();
     setupResponsiveToggles();
+
+    if ($('#sharedProductSelector').val()) {
+        onSharedProductChange();
+    } else {
+        loadRoutings();
+    }
 });
 </script>
 {% endblock %}

@@ -11,6 +11,9 @@ from werkzeug.utils import secure_filename
 from datetime import datetime, timedelta
 from app.core.context_processors import INDUSTRY_DATA
 from app.modules.auth import verify_password  # noqa: F401 — Playbook G5 (uniform import)
+from app.core.csv_io import read_csv_upload, upsert_row, write_csv_response
+
+
 
 logging.basicConfig()
 logging.getLogger('sqlalchemy.engine').setLevel(logging.INFO)
@@ -24,6 +27,11 @@ def get_engine():
 
 def _new_id():
     return str(uuid.uuid4()).upper()
+
+
+def _tenant_id():
+    """Current tenant (0 means super-admin scope)."""
+    return session.get('tenant_id', 1)
 
 
 # ==================== HELPER FUNCTIONS ====================
@@ -314,7 +322,7 @@ def export_categories_csv():
 
 @api_bp.route('/parameters')
 def get_parameters():
-    industry = session.get('demo_industry', 'valve')
+    tenant_id = session.get('tenant_id', 1)
     category = request.args.get('category')
     param_type = request.args.get('type')
     status = request.args.get('status')
@@ -328,9 +336,9 @@ def get_parameters():
                DefaultValue, ValidationRules, DisplayOrder, IsActive,
                ParameterNameLocal
         FROM t_EngineeringParameterDefinition
-        WHERE DemoIndustryCode = :industry
+        WHERE (TenantID = :tenant_id OR :tenant_id = 0)
     """
-    params = {'industry': industry}
+    params = {'tenant_id': tenant_id}
     
     if category:
         query += " AND CategoryCode = :category"
@@ -534,18 +542,155 @@ def get_parameters_by_category(category_code):
         } for r in rows])
 
 
+# ==================== ENGINEERING PARAMETERS — CSV I/O ====================
+
+@api_bp.route('/parameters/import', methods=['POST'])
+def import_parameters_csv():
+    """
+    Bulk import EngineeringParameterDefinition rows.
+
+    Natural key: (CategoryCode, ParameterCode) scoped to current tenant.
+    Strict tenant match — no OR TenantID IS NULL (per security rule).
+    Super-admin (tenant 0) is rejected.
+    """
+    file = request.files.get('file')
+    if not file:
+        return jsonify({'success': False, 'error': 'No file uploaded'}), 400
+
+    tenant_id = session.get('tenant_id', 1)
+    if tenant_id == 0:
+        return jsonify({
+            'success': False,
+            'error': 'Super Admin cannot import data. Switch to a specific tenant first.'
+        }), 400
+
+    try:
+        reader, encoding, delimiter = read_csv_upload(file)
+    except ValueError as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
+
+    today_key = str(get_today_key())
+    engine = get_engine()
+    inserted = updated = skipped = 0
+    errors = []
+
+    def _flag(v, default='0'):
+        if v is None:
+            return default
+        s = str(v).strip().lower()
+        if s in ('1', 'true', 'yes', 'y'):
+            return '1'
+        if s in ('0', 'false', 'no', 'n', ''):
+            return '0'
+        return default
+
+    with engine.connect() as conn:
+        for line_no, row in enumerate(reader, start=2):
+            try:
+                category_code  = (row.get('CategoryCode') or '').strip()
+                parameter_code = (row.get('ParameterCode') or '').strip()
+                if not category_code or not parameter_code:
+                    skipped += 1
+                    continue
+
+                data = {
+                    'ParameterName':      (row.get('ParameterName') or '').strip(),
+                    'ParameterNameLocal': (row.get('ParameterNameLocal') or '').strip(),
+                    'ParameterType':      (row.get('ParameterType') or 'String').strip() or 'String',
+                    'Unit':               (row.get('Unit') or '').strip(),
+                    'IsClientInput':      _flag(row.get('IsClientInput'), '0'),
+                    'IsCalculated':       _flag(row.get('IsCalculated'), '0'),
+                    'DefaultValue':       (row.get('DefaultValue') or '').strip(),
+                    'ValidationRules':    (row.get('ValidationRules') or '').strip(),
+                    'DisplayOrder':       str(int(float(row.get('DisplayOrder') or 0))),
+                    'IsActive':           _flag(row.get('IsActive'), '1'),
+                    'ModifiedDateKey':    today_key,
+                }
+
+                # Only assign GUID + CreatedDateKey for genuinely new rows.
+                existed = conn.execute(
+                    text("SELECT COUNT(*) FROM t_EngineeringParameterDefinition "
+                         "WHERE CategoryCode = :c AND ParameterCode = :p AND TenantID = :t"),
+                    {'c': category_code, 'p': parameter_code, 't': tenant_id}
+                ).scalar() or 0
+                if not existed:
+                    data['DefinitionID'] = _new_id()
+                    data['CreatedDateKey'] = today_key
+
+                result = upsert_row(
+                    conn,
+                    't_EngineeringParameterDefinition',
+                    {'CategoryCode': category_code, 'ParameterCode': parameter_code},
+                    data,
+                    tenant_id=tenant_id,
+                )
+                if result == 'inserted':
+                    inserted += 1
+                else:
+                    updated += 1
+
+            except Exception as e:
+                errors.append(f'Line {line_no}: {str(e)}')
+
+        conn.commit()
+
+    return jsonify({
+        'success': True,
+        'inserted': inserted,
+        'updated': updated,
+        'skipped': skipped,
+        'errors': errors,
+        'encoding': encoding,
+        'delimiter': delimiter,
+    })
+
+
+@api_bp.route('/parameters/export')
+def export_parameters_csv():
+    """
+    Export EngineeringParameterDefinition for current tenant.
+    Super-admin (0) sees all (read-only convenience; import is blocked for 0).
+    """
+    tenant_id = session.get('tenant_id', 1)
+    engine = get_engine()
+
+    query = """
+        SELECT CategoryCode, ParameterCode, ParameterName, ParameterNameLocal,
+               ParameterType, Unit, IsClientInput, IsCalculated,
+               DefaultValue, ValidationRules, DisplayOrder, IsActive
+        FROM t_EngineeringParameterDefinition
+    """
+    params = {}
+    if tenant_id != 0:
+        query += " WHERE TenantID = :tenant_id"
+        params['tenant_id'] = tenant_id
+    query += " ORDER BY CategoryCode, DisplayOrder, ParameterCode"
+
+    with engine.connect() as conn:
+        rows = conn.execute(text(query), params).fetchall()
+
+    return write_csv_response(
+        rows,
+        ['CategoryCode', 'ParameterCode', 'ParameterName', 'ParameterNameLocal',
+         'ParameterType', 'Unit', 'IsClientInput', 'IsCalculated',
+         'DefaultValue', 'ValidationRules', 'DisplayOrder', 'IsActive'],
+        'engineering_parameters.csv',
+    )
+
 # ==================== ROUTINGS & WORK INSTRUCTIONS ====================
 
 @api_bp.route('/routings')
 def get_routings():
-    industry, project_id = get_industry_and_project(request)
+    tenant_id = session.get('tenant_id', 1)
     product_id = request.args.get('product_id')
     status = request.args.get('status')
 
     engine = get_engine()
     query = """
-        SELECT r.rowid as RoutingID, r.ProductID, p.descEnglish as ProductName,
-               r.WorkCenterID, wc.Name as WorkCenterName,
+        SELECT r.rowid as RoutingID, r.ProductID,
+               p.descEnglish as ProductName, p.descFarsi as ProductNameLocal,
+               r.WorkCenterID,
+               wc.Name as WorkCenterName, wc.NameLocal as WorkCenterNameLocal,
                r.OperationSequence, r.SetupTimeHours,
                r.RunTimeHoursPerUnit, r.QueueTimeHours, r.MoveTimeHours,
                r.EffectivityDateKey, r.ObsoleteDateKey, r.IsExternal,
@@ -559,9 +704,9 @@ def get_routings():
         JOIN t_Product p ON r.ProductID = p.ProductId
         LEFT JOIN t_WorkCenter wc ON r.WorkCenterID = wc.WorkCenterID
         LEFT JOIN t_WorkInstructions i ON r.rowid = i.RoutingID AND i.IsActive = '1'
-        WHERE (p.DemoIndustryCode = :industry OR p.DemoIndustryCode IS NULL)
+        WHERE (p.TenantID = :tenant_id OR :tenant_id = 0)
     """
-    params = {'industry': industry}
+    params = {'tenant_id': tenant_id}
 
     if product_id:
         query += " AND r.ProductID = :product"
@@ -573,8 +718,8 @@ def get_routings():
 
     query += """
         GROUP BY 
-            r.rowid, r.ProductID, p.descEnglish,
-            r.WorkCenterID, wc.Name,
+            r.rowid, r.ProductID, p.descEnglish, p.descFarsi,
+            r.WorkCenterID, wc.Name, wc.NameLocal,
             r.OperationSequence, r.SetupTimeHours,
             r.RunTimeHoursPerUnit, r.QueueTimeHours, r.MoveTimeHours,
             r.EffectivityDateKey, r.ObsoleteDateKey, r.IsExternal,
@@ -588,20 +733,22 @@ def get_routings():
             'routingId': r[0],
             'productId': r[1],
             'productName': r[2],
-            'workCenterId': r[3],
-            'workCenterName': r[4],
-            'operationSequence': r[5],
-            'setupTimeHours': float(r[6]) if r[6] else 0,
-            'runTimeHoursPerUnit': float(r[7]) if r[7] else 0,
-            'queueTimeHours': float(r[8]) if r[8] else 0,
-            'moveTimeHours': float(r[9]) if r[9] else 0,
-            'effectivityDateKey': r[10],
-            'obsoleteDateKey': r[11],
-            'isExternal': str(r[12]) == '1' if r[12] is not None else False,
-            'sourcingType': r[13],
-            'isActive': str(r[14]) == '1' if r[14] is not None else False,
-            'instructionCount': r[15] or 0,
-            'totalTime': float(r[16]) if r[16] else 0
+            'productNameLocal': r[3],
+            'workCenterId': r[4],
+            'workCenterName': r[5],
+            'workCenterNameLocal': r[6],
+            'operationSequence': r[7],
+            'setupTimeHours': float(r[8]) if r[8] else 0,
+            'runTimeHoursPerUnit': float(r[9]) if r[9] else 0,
+            'queueTimeHours': float(r[10]) if r[10] else 0,
+            'moveTimeHours': float(r[11]) if r[11] else 0,
+            'effectivityDateKey': r[12],
+            'obsoleteDateKey': r[13],
+            'isExternal': str(r[14]) == '1' if r[14] is not None else False,
+            'sourcingType': r[15],
+            'isActive': str(r[16]) == '1' if r[16] is not None else False,
+            'instructionCount': r[17] or 0,
+            'totalTime': float(r[18]) if r[18] else 0
         } for r in rows]
     return jsonify(routings)
 
@@ -897,9 +1044,183 @@ def delete_routing_instruction(instruction_id):
         return jsonify({'error': str(e)}), 400
 
 
+# ==================== ROUTINGS — CSV I/O ====================
+
+@api_bp.route('/routings/import', methods=['POST'])
+def import_routings_csv():
+    """
+    Bulk import t_WorkCenterRouting rows.
+
+    t_WorkCenterRouting has NO TenantID column. Tenant isolation is enforced
+    by pre-validating every ProductID and WorkCenterID in the file belongs
+    to the current tenant, in a single batched SELECT per master table.
+    Rows referencing a foreign-tenant product/work center are skipped with
+    an error message, not silently written.
+
+    Natural key (no PK on the table): (ProductID, WorkCenterID, OperationSequence).
+    """
+    file = request.files.get('file')
+    if not file:
+        return jsonify({'success': False, 'error': 'No file uploaded'}), 400
+
+    tenant_id = session.get('tenant_id', 1)
+    if tenant_id == 0:
+        return jsonify({
+            'success': False,
+            'error': 'Super Admin cannot import data. Switch to a specific tenant first.'
+        }), 400
+
+    try:
+        reader, encoding, delimiter = read_csv_upload(file)
+    except ValueError as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
+
+    # ---- Pass 1: collect all distinct ProductIDs and WorkCenterIDs ----
+    rows_cache = []
+    product_ids = set()
+    work_center_ids = set()
+    for line_no, row in enumerate(reader, start=2):
+        pid = (row.get('ProductID') or '').strip()
+        wc = (row.get('WorkCenterID') or '').strip()
+        rows_cache.append((line_no, row))
+        if pid:
+            product_ids.add(pid)
+        if wc:
+            work_center_ids.add(wc)
+
+    engine = get_engine()
+    valid_products = set()
+    valid_work_centers = set()
+
+    # ---- Pass 2: batched tenant-validation queries ----
+    with engine.connect() as conn:
+        if product_ids:
+            placeholders = ','.join(f':p{i}' for i in range(len(product_ids)))
+            params = {f'p{i}': value for i, value in enumerate(product_ids)}
+            params['t'] = tenant_id
+            rows = conn.execute(
+                text(
+                    f"SELECT ProductId FROM t_Product "
+                    f"WHERE TenantID = :t AND ProductId IN ({placeholders})"
+                ),
+                params
+            ).fetchall()
+            valid_products = {row[0] for row in rows}
+
+        if work_center_ids:
+            placeholders = ','.join(f':w{i}' for i in range(len(work_center_ids)))
+            params = {f'w{i}': value for i, value in enumerate(work_center_ids)}
+            params['t'] = tenant_id
+            rows = conn.execute(
+                text(
+                    f"SELECT WorkCenterID FROM t_WorkCenter "
+                    f"WHERE TenantID = :t AND WorkCenterID IN ({placeholders})"
+                ),
+                params
+            ).fetchall()
+            valid_work_centers = {row[0] for row in rows}
+
+        # ---- Pass 3: upsert with validation ----
+        inserted = updated = skipped = 0
+        errors = []
+
+        def _decimal(value, default=0):
+            if value is None:
+                return default
+            value = str(value).strip()
+            if value == '':
+                return default
+            try:
+                return float(value)
+            except (ValueError, TypeError):
+                return default
+
+        def _flag(value, default='0'):
+            if value is None:
+                return default
+            value = str(value).strip().lower()
+            if value in ('1', 'true', 'yes', 'y'):
+                return '1'
+            if value in ('0', 'false', 'no', 'n', ''):
+                return '0'
+            return default
+
+        for line_no, row in rows_cache:
+            try:
+                pid = (row.get('ProductID') or '').strip()
+                wc = (row.get('WorkCenterID') or '').strip()
+                seq_raw = (row.get('OperationSequence') or '').strip()
+                if not pid or not wc or seq_raw == '':
+                    skipped += 1
+                    continue
+
+                # Tenant guard — reject rows referencing another tenant's masters.
+                if pid not in valid_products:
+                    errors.append(
+                        f'Line {line_no}: Product {pid!r} not found in your tenant'
+                    )
+                    skipped += 1
+                    continue
+                if wc not in valid_work_centers:
+                    errors.append(
+                        f'Line {line_no}: Work center {wc!r} not found in your tenant'
+                    )
+                    skipped += 1
+                    continue
+
+                try:
+                    seq = int(float(seq_raw))
+                except (ValueError, TypeError):
+                    errors.append(
+                        f'Line {line_no}: OperationSequence {seq_raw!r} is not a number'
+                    )
+                    skipped += 1
+                    continue
+
+                data = {
+                    'SetupTimeHours': _decimal(row.get('SetupTimeHours')),
+                    'RunTimeHoursPerUnit': _decimal(row.get('RunTimeHoursPerUnit')),
+                    'QueueTimeHours': _decimal(row.get('QueueTimeHours')),
+                    'MoveTimeHours': _decimal(row.get('MoveTimeHours')),
+                    'SourcingType': (row.get('SourcingType') or 'Make').strip() or 'Make',
+                    'IsActive': _flag(row.get('IsActive'), '1'),
+                }
+
+                result = upsert_row(
+                    conn,
+                    't_WorkCenterRouting',
+                    {
+                        'ProductID': pid,
+                        'WorkCenterID': wc,
+                        'OperationSequence': seq
+                    },
+                    data,
+                    tenant_id=None,  # table has no TenantID column
+                )
+                if result == 'inserted':
+                    inserted += 1
+                else:
+                    updated += 1
+            except Exception as e:
+                errors.append(f'Line {line_no}: {str(e)}')
+
+        conn.commit()
+
+    return jsonify({
+        'success': True,
+        'inserted': inserted,
+        'updated': updated,
+        'skipped': skipped,
+        'errors': errors,
+        'encoding': encoding,
+        'delimiter': delimiter,
+    })
+
+
 @api_bp.route('/routings/export')
 def export_routings():
-    industry = session.get('demo_industry', 'valve')
+    """Export routings scoped to the current tenant via the parent product."""
+    tenant_id = session.get('tenant_id', 1)
     engine = get_engine()
     with engine.connect() as conn:
         rows = conn.execute(text("""
@@ -908,19 +1229,16 @@ def export_routings():
                    r.SourcingType, r.IsActive
             FROM t_WorkCenterRouting r
             JOIN t_Product p ON r.ProductID = p.ProductId
-            WHERE (p.DemoIndustryCode = :industry OR p.DemoIndustryCode IS NULL)
+            WHERE (p.TenantID = :tenant_id OR :tenant_id = 0)
             ORDER BY p.descEnglish, r.OperationSequence
-        """), {'industry': industry}).fetchall()
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow(['ProductID', 'ProductName', 'WorkCenterID', 'OperationSequence',
-                     'SetupTimeHours', 'RunTimeHoursPerUnit', 'QueueTimeHours', 'MoveTimeHours',
-                     'SourcingType', 'IsActive'])
-    for r in rows:
-        writer.writerow(list(r))
-    response = Response(output.getvalue(), mimetype='text/csv')
-    response.headers['Content-Disposition'] = 'attachment; filename=routings.csv'
-    return response
+        """), {'tenant_id': tenant_id}).fetchall()
+    return write_csv_response(
+        rows,
+        ['ProductID', 'ProductName', 'WorkCenterID', 'OperationSequence',
+         'SetupTimeHours', 'RunTimeHoursPerUnit', 'QueueTimeHours', 'MoveTimeHours',
+         'SourcingType', 'IsActive'],
+        'routings.csv',
+    )
 
 
 # ==================== BOM FOR JOIN MAP ====================
@@ -1423,65 +1741,156 @@ def where_used(component_id):
 
 @api_bp.route('/import', methods=['POST'])
 def import_bom_csv():
+    """
+    Bulk import t_BOM rows.
+
+    t_BOM HAS TenantID (NOT NULL). Upsert key is
+    (ParentProductID, ComponentProductID, TenantID) — BOM rows for the same
+    parent+component may legitimately exist for different tenants.
+    TenantID is written from session only, never from the CSV.
+
+    Parent and component products are batch-validated against the current
+    tenant in one SELECT each, before any row is touched.
+    """
     file = request.files.get('file')
     if not file:
-        return jsonify({'error': 'No file'}), 400
-    stream = io.StringIO(file.stream.read().decode('UTF8'), newline=None)
-    csv_input = csv.DictReader(stream)
+        return jsonify({'success': False, 'error': 'No file uploaded'}), 400
+
+    tenant_id = session.get('tenant_id', 1)
+    if tenant_id == 0:
+        return jsonify({
+            'success': False,
+            'error': 'Super Admin cannot import data. Switch to a specific tenant first.'
+        }), 400
+
+    try:
+        reader, encoding, delimiter = read_csv_upload(file)
+    except ValueError as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
+
+    # ---- Pass 1: collect all referenced product IDs ----
+    rows_cache = []
+    referenced_ids = set()
+    for line_no, row in enumerate(reader, start=2):
+        parent = (row.get('ParentProductID') or '').strip()
+        component = (row.get('ComponentProductID') or '').strip()
+        rows_cache.append((line_no, row))
+        if parent:
+            referenced_ids.add(parent)
+        if component:
+            referenced_ids.add(component)
+
     engine = get_engine()
+    valid_ids = set()
     with engine.connect() as conn:
-        for row in csv_input:
-            parent = row.get('ParentProductID')
-            component = row.get('ComponentProductID')
-            if not parent or not component:
-                continue
-            exists = conn.execute(
-                text("SELECT BOMId FROM t_BOM WHERE ParentProductID = :parent AND ComponentProductID = :comp"),
-                {'parent': parent, 'comp': component}
-            ).fetchone()
-            if exists:
-                continue
-            conn.execute(text('''
-                INSERT INTO t_BOM (BOMId, ParentProductID, ComponentProductID, Quantity, ScrapFactor, EffectivityDateKey, ObsoleteDateKey)
-                VALUES (:bid, :parent, :component, :qty, :scrap, :eff, :obs)
-            '''), {
-                'bid': _new_id(),
-                'parent': parent,
-                'component': component,
-                'qty': row.get('Quantity', 0),
-                'scrap': row.get('ScrapFactor', '0') or '0',
-                'eff': row.get('EffectivityDateKey') or None,
-                'obs': row.get('ObsoleteDateKey') or None
-            })
+        if referenced_ids:
+            placeholders = ','.join(f':p{i}' for i in range(len(referenced_ids)))
+            params = {f'p{i}': value for i, value in enumerate(referenced_ids)}
+            params['t'] = tenant_id
+            rows = conn.execute(
+                text(
+                    f"SELECT ProductId FROM t_Product "
+                    f"WHERE TenantID = :t AND ProductId IN ({placeholders})"
+                ),
+                params
+            ).fetchall()
+            valid_ids = {row[0] for row in rows}
+
+        # ---- Pass 2: upsert with validation ----
+        inserted = updated = skipped = 0
+        errors = []
+
+        def _decimal(value, default=0):
+            if value is None:
+                return default
+            value = str(value).strip()
+            if value == '':
+                return default
+            try:
+                return float(value)
+            except (ValueError, TypeError):
+                return default
+
+        for line_no, row in rows_cache:
+            try:
+                parent = (row.get('ParentProductID') or '').strip()
+                component = (row.get('ComponentProductID') or '').strip()
+                if not parent or not component:
+                    skipped += 1
+                    continue
+                if parent not in valid_ids:
+                    errors.append(
+                        f'Line {line_no}: parent product {parent!r} not found in your tenant'
+                    )
+                    skipped += 1
+                    continue
+                if component not in valid_ids:
+                    errors.append(
+                        f'Line {line_no}: component product {component!r} not found in your tenant'
+                    )
+                    skipped += 1
+                    continue
+
+                data = {
+                    'Quantity': _decimal(row.get('Quantity'), 1),
+                    'ScrapFactor': (row.get('ScrapFactor') or '0').strip() or '0',
+                    'EffectivityDateKey': (row.get('EffectivityDateKey') or '').strip() or None,
+                    'ObsoleteDateKey': (row.get('ObsoleteDateKey') or '').strip() or None,
+                    'OperationSequence': (row.get('OperationSequence') or '').strip() or None,
+                    'IsActive': (row.get('IsActive') or '1').strip() or '1',
+                }
+
+                result = upsert_row(
+                    conn,
+                    't_BOM',
+                    {
+                        'ParentProductID': parent,
+                        'ComponentProductID': component,
+                        'TenantID': tenant_id
+                    },
+                    data,
+                    tenant_id=tenant_id,  # injects on INSERT too
+                )
+                if result == 'inserted':
+                    inserted += 1
+                else:
+                    updated += 1
+            except Exception as e:
+                errors.append(f'Line {line_no}: {str(e)}')
+
         conn.commit()
-    return jsonify({'success': True})
+
+    return jsonify({
+        'success': True,
+        'inserted': inserted,
+        'updated': updated,
+        'skipped': skipped,
+        'errors': errors,
+        'encoding': encoding,
+        'delimiter': delimiter,
+    })
 
 
 @api_bp.route('/export/<string:product_id>')
 def export_bom_csv(product_id):
+    """Export a product's BOM, scoped to the current tenant."""
+    tenant_id = session.get('tenant_id', 1)
     engine = get_engine()
     with engine.connect() as conn:
-        rows = conn.execute(text('''
-            SELECT ParentProductID, ComponentProductID, Quantity, ScrapFactor, EffectivityDateKey, ObsoleteDateKey
+        rows = conn.execute(text("""
+            SELECT ParentProductID, ComponentProductID, Quantity, ScrapFactor,
+                   EffectivityDateKey, ObsoleteDateKey, OperationSequence, IsActive
             FROM t_BOM
             WHERE ParentProductID = :prod
-        '''), {'prod': product_id}).fetchall()
-    output = io.StringIO()
-    writer = csv.DictWriter(output, fieldnames=['ParentProductID', 'ComponentProductID', 'Quantity',
-                                                'ScrapFactor', 'EffectivityDateKey', 'ObsoleteDateKey'])
-    writer.writeheader()
-    for r in rows:
-        writer.writerow({
-            'ParentProductID': r[0],
-            'ComponentProductID': r[1],
-            'Quantity': r[2],
-            'ScrapFactor': r[3],
-            'EffectivityDateKey': r[4],
-            'ObsoleteDateKey': r[5]
-        })
-    response = Response(output.getvalue(), mimetype='text/csv')
-    response.headers['Content-Disposition'] = f'attachment; filename=bom_{product_id}.csv'
-    return response
+              AND (TenantID = :tenant_id OR :tenant_id = 0)
+            ORDER BY OperationSequence, ComponentProductID
+        """), {'prod': product_id, 'tenant_id': tenant_id}).fetchall()
+    return write_csv_response(
+        rows,
+        ['ParentProductID', 'ComponentProductID', 'Quantity', 'ScrapFactor',
+         'EffectivityDateKey', 'ObsoleteDateKey', 'OperationSequence', 'IsActive'],
+        f'bom_{product_id}.csv',
+    )
 
 
 @api_bp.route('/stats')
@@ -1865,128 +2274,91 @@ def delete_product(product_id):
 
 @api_bp.route('/products/import', methods=['POST'])
 def import_products_csv():
+    """
+    Bulk import t_Product rows, 13-column round-trip set.
+
+    Natural key: ProductId (already the PK). Strict tenant match on existence.
+    TenantID is written from session; DemoIndustryCode is not written.
+    Missing CSV cells default gracefully (empty string, 0).
+    """
     file = request.files.get('file')
     if not file:
         return jsonify({'success': False, 'error': 'No file uploaded'}), 400
 
-    raw_bytes = file.stream.read()
-
-    csv_text = None
-    used_encoding = None
-    for enc in ('utf-8-sig', 'utf-8', 'cp1256', 'cp1252', 'latin-1'):
-        try:
-            csv_text = raw_bytes.decode(enc)
-            used_encoding = enc
-            break
-        except UnicodeDecodeError:
-            continue
-
-    if csv_text is None:
+    tenant_id = session.get('tenant_id', 1)
+    if tenant_id == 0:
         return jsonify({
             'success': False,
-            'error': 'Could not decode file. Please save it as UTF-8 CSV.'
+            'error': 'Super Admin cannot import data. Switch to a specific tenant first.'
         }), 400
 
     try:
-        dialect = csv.Sniffer().sniff(csv_text[:2048], delimiters=',\t;')
-        delimiter = dialect.delimiter
-    except csv.Error:
-        first_line = csv_text.split('\n', 1)[0]
-        delimiter = '\t' if '\t' in first_line else (',' if ',' in first_line else ';')
+        reader, encoding, delimiter = read_csv_upload(file)
+    except ValueError as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
 
-    stream = io.StringIO(csv_text, newline=None)
-    reader = csv.DictReader(stream, delimiter=delimiter)
-
-    if reader.fieldnames:
-        reader.fieldnames = [h.strip().replace('\ufeff', '') for h in reader.fieldnames]
-
-    industry = session.get('demo_industry', 'valve')
     engine = get_engine()
-
-    inserted = 0
-    updated = 0
-    skipped = 0
+    inserted = updated = skipped = 0
     errors = []
 
-    def to_float(v, default=0.0):
-        try:
-            if v is None or str(v).strip() == '': return default
-            return float(str(v).strip())
-        except (ValueError, TypeError):
-            return default
+    def _str(row, key, default=''):
+        value = row.get(key)
+        return default if value is None else str(value).strip()
 
-    def to_int(v, default=0):
+    def _num_str(row, key, default='0'):
+        """Numeric column stored as nvarchar. Coerce '10'/'10.0'/'' to '10'."""
+        value = row.get(key)
+        if value is None:
+            return default
+        value = str(value).strip()
+        if value == '':
+            return default
         try:
-            if v is None or str(v).strip() == '': return default
-            return int(float(str(v).strip()))
+            number = float(value)
+            return str(int(number)) if number == int(number) else str(number)
         except (ValueError, TypeError):
             return default
 
     with engine.connect() as conn:
         for line_no, row in enumerate(reader, start=2):
             try:
-                product_id = (row.get('ProductId') or '').strip()
-                if not product_id:
+                pid = _str(row, 'ProductId')
+                if not pid:
                     skipped += 1
                     continue
 
-                procurement = (row.get('ProcurementType') or 'Manufactured').strip()
-                is_man = '1' if procurement == 'Manufactured' else '0'
+                procurement = _str(row, 'ProcurementType', 'Manufactured') or 'Manufactured'
+                is_manufactured = '1' if procurement == 'Manufactured' else '0'
 
-                params = {
-                    'pid': product_id,
-                    'name': (row.get('descEnglish') or '').strip(),
-                    'uom': (row.get('UOM') or 'EA').strip(),
-                    'cost': str(to_float(row.get('StandardCost'), 0.0)),
-                    'proc': procurement,
-                    'lead': str(to_int(row.get('LeadTime'), 0)),
-                    'minqty': str(to_int(row.get('MinOrderQty'), 1)),
-                    'safety': str(to_int(row.get('SafetyStock'), 0)),
-                    'isman': is_man,
-                    'batch': str(to_int(row.get('BatchSize'), 1)),
-                    'drawing': (row.get('TechnicalDrawing') or '').strip(),
-                    'industry': industry
+                data = {
+                    'descEnglish': _str(row, 'descEnglish'),
+                    'descFarsi': _str(row, 'descFarsi'),
+                    'UOM': _str(row, 'UOM', 'EA') or 'EA',
+                    'StandardCost': _num_str(row, 'StandardCost', '0'),
+                    'ProcurementType': procurement,
+                    'LeadTime': _num_str(row, 'LeadTime', '0'),
+                    'MinOrderQty': _num_str(row, 'MinOrderQty', '1'),
+                    'SafetyStock': _num_str(row, 'SafetyStock', '0'),
+                    'BatchSize': _num_str(row, 'BatchSize', '1'),
+                    'IsManufactured': is_manufactured,
+                    'TechnicalDrawing': _str(row, 'TechnicalDrawing'),
+                    'WarrantyMonths': _num_str(row, 'WarrantyMonths', '0'),
+                    'ProductCategoryCode': _str(row, 'ProductCategoryCode'),
                 }
 
-                exists = conn.execute(
-                    text("SELECT COUNT(*) FROM t_Product WHERE ProductId = :pid"),
-                    {'pid': product_id}
-                ).fetchone()[0]
-
-                if exists:
-                    conn.execute(text('''
-                        UPDATE t_Product SET
-                            descEnglish = :name,
-                            UOM = :uom,
-                            StandardCost = :cost,
-                            ProcurementType = :proc,
-                            LeadTime = :lead,
-                            MinOrderQty = :minqty,
-                            SafetyStock = :safety,
-                            IsManufactured = :isman,
-                            BatchSize = :batch,
-                            TechnicalDrawing = :drawing,
-                            DemoIndustryCode = :industry
-                        WHERE ProductId = :pid
-                    '''), params)
-                    updated += 1
-                else:
-                    conn.execute(text('''
-                        INSERT INTO t_Product (
-                            ProductId, descEnglish, UOM, StandardCost, ProcurementType,
-                            LeadTime, MinOrderQty, SafetyStock, IsManufactured, BatchSize,
-                            TechnicalDrawing, DemoIndustryCode
-                        ) VALUES (
-                            :pid, :name, :uom, :cost, :proc,
-                            :lead, :minqty, :safety, :isman, :batch,
-                            :drawing, :industry
-                        )
-                    '''), params)
+                result = upsert_row(
+                    conn,
+                    't_Product',
+                    {'ProductId': pid},
+                    data,
+                    tenant_id=tenant_id,
+                )
+                if result == 'inserted':
                     inserted += 1
-
+                else:
+                    updated += 1
             except Exception as e:
-                errors.append(f"Line {line_no}: {str(e)}")
-                print(f"[IMPORT] Row {line_no} failed: {e}")
+                errors.append(f'Line {line_no}: {str(e)}')
 
         conn.commit()
 
@@ -1996,29 +2368,32 @@ def import_products_csv():
         'updated': updated,
         'skipped': skipped,
         'errors': errors,
-        'encoding': used_encoding,
+        'encoding': encoding,
         'delimiter': delimiter,
-        'industry': industry
     })
 
 
 @api_bp.route('/products/export')
 def export_products_csv():
-    industry = session.get('demo_industry', 'valve')
+    """Export t_Product with the 13-column round-trip set."""
+    tenant_id = session.get('tenant_id', 1)
     engine = get_engine()
     with engine.connect() as conn:
-        rows = conn.execute(text('''
-            SELECT ProductId, descEnglish, UOM, StandardCost, ProcurementType 
-            FROM t_Product 
-            WHERE (DemoIndustryCode = :industry OR DemoIndustryCode IS NULL)
-        '''), {'industry': industry}).fetchall()
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow(['ProductId', 'descEnglish', 'UOM', 'StandardCost', 'ProcurementType'])
-    writer.writerows(rows)
-    response = Response(output.getvalue(), mimetype='text/csv')
-    response.headers['Content-Disposition'] = 'attachment; filename=products.csv'
-    return response
+        rows = conn.execute(text("""
+            SELECT ProductId, descEnglish, descFarsi, UOM, StandardCost,
+                   ProcurementType, LeadTime, MinOrderQty, SafetyStock,
+                   BatchSize, TechnicalDrawing, WarrantyMonths, ProductCategoryCode
+            FROM t_Product
+            WHERE (TenantID = :tenant_id OR :tenant_id = 0)
+            ORDER BY ProductId
+        """), {'tenant_id': tenant_id}).fetchall()
+    return write_csv_response(
+        rows,
+        ['ProductId', 'descEnglish', 'descFarsi', 'UOM', 'StandardCost',
+         'ProcurementType', 'LeadTime', 'MinOrderQty', 'SafetyStock',
+         'BatchSize', 'TechnicalDrawing', 'WarrantyMonths', 'ProductCategoryCode'],
+        'products.csv',
+    )
 
 
 # ==================== ENGINEERING DOCUMENTS ENDPOINTS ====================
@@ -2263,8 +2638,26 @@ def checkin_document(doc_id):
 
 @api_bp.route('/documents/<string:doc_id>/share', methods=['POST'])
 def share_document(doc_id):
-    email = request.json.get('email')
-    return jsonify({'success': True, 'message': f'External share link sent to {email}'})
+    data = request.get_json(silent=True) or {}
+    expiry = data.get('expiryDate') or data.get('externalExpiryDate')
+    if not expiry:
+        return jsonify({'error': 'expiryDate is required (YYYYMMDD or YYYY-MM-DD)'}), 400
+    try:
+        expiry = str(expiry).strip()
+        expiry = (datetime.strptime(expiry, '%Y-%m-%d') if '-' in expiry
+                  else datetime.strptime(expiry, '%Y%m%d')).strftime('%Y%m%d')
+    except ValueError:
+        return jsonify({'error': 'Invalid expiryDate; use YYYYMMDD or YYYY-MM-DD'}), 400
+
+    with get_engine().begin() as conn:
+        result = conn.execute(text('''
+            UPDATE t_EngineeringDocument
+            SET IsExternallyShared = '1', ExternalExpiryDate = :date
+            WHERE DocumentID = :id AND TenantID = :tenant_id
+        '''), {'date': expiry, 'id': doc_id, 'tenant_id': _tenant_id()})
+        if result.rowcount == 0:
+            return jsonify({'error': 'Document not found for this tenant'}), 404
+    return jsonify({'success': True, 'documentId': doc_id, 'expiryDate': expiry})
 
 
 @api_bp.route('/documents/<string:doc_id>/subscribe', methods=['POST'])
@@ -2455,6 +2848,216 @@ def approve_document(instance_id):
             '''), {'did': row[0]})
         conn.commit()
     return jsonify({'success': True, 'message': 'Document approved'})
+
+
+# ==================== DOCUMENT TYPES & PROJECT REQUIREMENTS ====================
+
+@api_bp.route('/document-types')
+def get_document_types():
+    tenant_id = _tenant_id()
+    active_only = request.args.get('active_only', 'true').lower() != 'false'
+    query = """
+        SELECT DocumentTypeID, Code, Name, Category, Description, IsActive,
+               CreatedDateKey, ModifiedDateKey, NameLocal, DescriptionLocal,
+               CategoryLocal, TenantID
+        FROM t_DocumentType
+        WHERE (TenantID = :tenant_id OR TenantID IS NULL OR :tenant_id = 0)
+    """
+    params = {'tenant_id': tenant_id}
+    if active_only:
+        query += " AND IsActive = '1'"
+    query += " ORDER BY Category, Name"
+    with get_engine().connect() as conn:
+        rows = conn.execute(text(query), params).fetchall()
+    return jsonify([{
+        'documentTypeId': r[0], 'code': r[1], 'name': r[2], 'category': r[3],
+        'description': r[4], 'isActive': r[5], 'createdDateKey': r[6],
+        'modifiedDateKey': r[7], 'nameLocal': r[8], 'descriptionLocal': r[9],
+        'categoryLocal': r[10], 'tenantId': r[11]
+    } for r in rows])
+
+
+@api_bp.route('/document-types', methods=['POST'])
+def create_document_type():
+    data = request.get_json(silent=True) or {}
+    code, name = (data.get('code') or '').strip(), (data.get('name') or '').strip()
+    if not code or not name:
+        return jsonify({'error': 'code and name are required'}), 400
+    tenant_id, new_id, today = _tenant_id(), _new_id(), str(get_today_key())
+    with get_engine().begin() as conn:
+        exists = conn.execute(text("""
+            SELECT DocumentTypeID FROM t_DocumentType
+            WHERE Code = :code
+              AND (TenantID = :tenant_id OR TenantID IS NULL OR :tenant_id = 0)
+        """), {'code': code, 'tenant_id': tenant_id}).fetchone()
+        if exists:
+            return jsonify({'error': 'Document type code already exists'}), 409
+        conn.execute(text("""
+            INSERT INTO t_DocumentType
+            (DocumentTypeID, Code, Name, Category, Description, IsActive,
+             CreatedDateKey, ModifiedDateKey, NameLocal, DescriptionLocal,
+             CategoryLocal, TenantID)
+            VALUES (:id, :code, :name, :category, :description, :active,
+                    :today, :today, :name_local, :description_local,
+                    :category_local, :tenant_id)
+        """), {
+            'id': new_id, 'code': code, 'name': name,
+            'category': data.get('category'), 'description': data.get('description'),
+            'active': '1' if data.get('isActive', True) else '0', 'today': today,
+            'name_local': data.get('nameLocal'),
+            'description_local': data.get('descriptionLocal'),
+            'category_local': data.get('categoryLocal'), 'tenant_id': tenant_id
+        })
+    return jsonify({'success': True, 'documentTypeId': new_id}), 201
+
+
+@api_bp.route('/document-types/<string:type_id>', methods=['PUT', 'DELETE'])
+def update_or_delete_document_type(type_id):
+    tenant_id = _tenant_id()
+    with get_engine().begin() as conn:
+        exists = conn.execute(text("""
+            SELECT DocumentTypeID FROM t_DocumentType
+            WHERE DocumentTypeID = :id
+              AND (TenantID = :tenant_id OR :tenant_id = 0)
+        """), {'id': type_id, 'tenant_id': tenant_id}).fetchone()
+        if not exists:
+            return jsonify({'error': 'Document type not found for this tenant'}), 404
+        if request.method == 'DELETE':
+            used = conn.execute(text("""
+                SELECT TOP 1 ProjectDocumentTypeID FROM t_ProjectDocumentType
+                WHERE DocumentTypeID = :id
+            """), {'id': type_id}).fetchone()
+            if used:
+                return jsonify({'error': 'Document type is assigned to a project; deactivate it instead'}), 409
+            conn.execute(text("""
+                DELETE FROM t_DocumentType WHERE DocumentTypeID = :id
+                  AND (TenantID = :tenant_id OR :tenant_id = 0)
+            """), {'id': type_id, 'tenant_id': tenant_id})
+            return jsonify({'success': True})
+        data = request.get_json(silent=True) or {}
+        fields = {'code':'Code', 'name':'Name', 'category':'Category',
+                  'description':'Description', 'nameLocal':'NameLocal',
+                  'descriptionLocal':'DescriptionLocal', 'categoryLocal':'CategoryLocal'}
+        updates = {col: data[key] for key, col in fields.items() if key in data}
+        if 'isActive' in data:
+            updates['IsActive'] = '1' if data['isActive'] else '0'
+        if not updates:
+            return jsonify({'error': 'No editable fields supplied'}), 400
+        if ('code' in data and not str(data['code']).strip()) or ('name' in data and not str(data['name']).strip()):
+            return jsonify({'error': 'code and name cannot be empty'}), 400
+        sets = ', '.join(f'{col} = :{col}' for col in updates)
+        params = dict(updates, id=type_id, tenant_id=tenant_id, today=str(get_today_key()))
+        conn.execute(text(f"""
+            UPDATE t_DocumentType SET {sets}, ModifiedDateKey = :today
+            WHERE DocumentTypeID = :id
+              AND (TenantID = :tenant_id OR :tenant_id = 0)
+        """), params)
+    return jsonify({'success': True})
+
+
+@api_bp.route('/projects/<string:project_id>/document-types')
+def get_project_document_types(project_id):
+    tenant_id = _tenant_id()
+    with get_engine().connect() as conn:
+        rows = conn.execute(text("""
+            SELECT x.ProjectDocumentTypeID, x.ProjectID, x.DocumentTypeID,
+                   x.IsRequired, x.MaxRevisions, x.WorkflowStep,
+                   x.CreatedDateKey, x.ModifiedDateKey,
+                   d.Code, d.Name, d.Category, d.NameLocal
+            FROM t_ProjectDocumentType x
+            JOIN t_Project p ON p.ProjectID = x.ProjectID
+            LEFT JOIN t_DocumentType d ON d.DocumentTypeID = x.DocumentTypeID
+            WHERE x.ProjectID = :project_id
+              AND (p.TenantID = :tenant_id OR :tenant_id = 0)
+              AND (d.TenantID = :tenant_id OR d.TenantID IS NULL
+                   OR d.DocumentTypeID IS NULL OR :tenant_id = 0)
+            ORDER BY d.Category, d.Name
+        """), {'project_id': project_id, 'tenant_id': tenant_id}).fetchall()
+    return jsonify([{
+        'projectDocumentTypeId': r[0], 'projectId': r[1], 'documentTypeId': r[2],
+        'isRequired': r[3], 'maxRevisions': r[4], 'workflowStep': r[5],
+        'createdDateKey': r[6], 'modifiedDateKey': r[7],
+        'code': r[8], 'name': r[9], 'category': r[10], 'nameLocal': r[11]
+    } for r in rows])
+
+
+@api_bp.route('/projects/<string:project_id>/document-types', methods=['POST'])
+def add_project_document_type(project_id):
+    data = request.get_json(silent=True) or {}
+    type_id = data.get('documentTypeId')
+    if not type_id:
+        return jsonify({'error': 'documentTypeId is required'}), 400
+    tenant_id, new_id, today = _tenant_id(), _new_id(), str(get_today_key())
+    with get_engine().begin() as conn:
+        project = conn.execute(text("""
+            SELECT ProjectID FROM t_Project
+            WHERE ProjectID = :pid AND (TenantID = :tenant_id OR :tenant_id = 0)
+        """), {'pid': project_id, 'tenant_id': tenant_id}).fetchone()
+        if not project:
+            return jsonify({'error': 'Project not found for this tenant'}), 404
+        doc_type = conn.execute(text("""
+            SELECT DocumentTypeID FROM t_DocumentType
+            WHERE DocumentTypeID = :did
+              AND (TenantID = :tenant_id OR TenantID IS NULL OR :tenant_id = 0)
+        """), {'did': type_id, 'tenant_id': tenant_id}).fetchone()
+        if not doc_type:
+            return jsonify({'error': 'Document type not found for this tenant'}), 404
+        duplicate = conn.execute(text("""
+            SELECT ProjectDocumentTypeID FROM t_ProjectDocumentType
+            WHERE ProjectID = :pid AND DocumentTypeID = :did
+        """), {'pid': project_id, 'did': type_id}).fetchone()
+        if duplicate:
+            return jsonify({'error': 'Document type already assigned to this project'}), 409
+        conn.execute(text("""
+            INSERT INTO t_ProjectDocumentType
+            (ProjectDocumentTypeID, ProjectID, DocumentTypeID, IsRequired,
+             MaxRevisions, WorkflowStep, CreatedDateKey, ModifiedDateKey)
+            VALUES (:id, :pid, :did, :required, :max_revisions, :step, :today, :today)
+        """), {
+            'id': new_id, 'pid': project_id, 'did': type_id,
+            'required': '1' if data.get('isRequired', True) else '0',
+            'max_revisions': data.get('maxRevisions'),
+            'step': data.get('workflowStep'), 'today': today
+        })
+    return jsonify({'success': True, 'projectDocumentTypeId': new_id}), 201
+
+
+@api_bp.route('/projects/<string:project_id>/document-types/<string:assignment_id>',
+              methods=['PUT', 'DELETE'])
+def update_or_remove_project_document_type(project_id, assignment_id):
+    tenant_id = _tenant_id()
+    with get_engine().begin() as conn:
+        exists = conn.execute(text("""
+            SELECT x.ProjectDocumentTypeID FROM t_ProjectDocumentType x
+            JOIN t_Project p ON p.ProjectID = x.ProjectID
+            WHERE x.ProjectDocumentTypeID = :aid AND x.ProjectID = :pid
+              AND (p.TenantID = :tenant_id OR :tenant_id = 0)
+        """), {'aid': assignment_id, 'pid': project_id, 'tenant_id': tenant_id}).fetchone()
+        if not exists:
+            return jsonify({'error': 'Project document requirement not found for this tenant'}), 404
+        if request.method == 'DELETE':
+            conn.execute(text("""
+                DELETE FROM t_ProjectDocumentType
+                WHERE ProjectDocumentTypeID = :aid AND ProjectID = :pid
+            """), {'aid': assignment_id, 'pid': project_id})
+            return jsonify({'success': True})
+        data = request.get_json(silent=True) or {}
+        updates = {}
+        if 'isRequired' in data:
+            updates['IsRequired'] = '1' if data['isRequired'] else '0'
+        if 'maxRevisions' in data:
+            updates['MaxRevisions'] = data['maxRevisions']
+        if 'workflowStep' in data:
+            updates['WorkflowStep'] = data['workflowStep']
+        if not updates:
+            return jsonify({'error': 'No editable fields supplied'}), 400
+        sets = ', '.join(f'{col} = :{col}' for col in updates)
+        params = dict(updates, aid=assignment_id, pid=project_id, today=str(get_today_key()))
+        conn.execute(text(f"""
+            UPDATE t_ProjectDocumentType SET {sets}, ModifiedDateKey = :today
+            WHERE ProjectDocumentTypeID = :aid AND ProjectID = :pid
+        """), params)
+    return jsonify({'success': True})
 
 
 # ==================== EXTERNAL DOCUMENT SHARING ====================
@@ -2804,34 +3407,55 @@ def approval_action(workflow_id):
 
 @api_bp.route('/documents/exchange/thread/<string:doc_id>')
 def get_exchange_thread(doc_id):
-    engine = get_engine()
-    with engine.connect() as conn:
-        rows = conn.execute(text('''
-            SELECT ThreadID, Subject, CreatedAt, CustomerProjectID, InternalProjectID
-            FROM t_DocumentExchangeThread
-            WHERE InternalProjectID = (SELECT ProjectID FROM t_EngineeringDocument WHERE DocumentID = :did)
-               OR CustomerProjectID = (SELECT ProjectID FROM t_EngineeringDocument WHERE DocumentID = :did)
-        '''), {'did': doc_id}).fetchall()
-        threads = [{'threadId': r[0], 'subject': r[1], 'createdAt': r[2],
-                    'customerProject': r[3], 'internalProject': r[4]} for r in rows]
-    return jsonify(threads)
+    tenant_id = _tenant_id()
+    with get_engine().connect() as conn:
+        document = conn.execute(text("""
+            SELECT ProjectID FROM t_EngineeringDocument
+            WHERE DocumentID = :did AND TenantID = :tenant_id
+        """), {'did': doc_id, 'tenant_id': tenant_id}).fetchone()
+        if not document:
+            return jsonify({'error': 'Document not found for this tenant'}), 404
+        rows = conn.execute(text("""
+            SELECT t.ThreadID, t.CustomerProjectID, t.InternalProjectID,
+                   t.CustomerItemID, t.Subject, t.CreatedAt, t.SubjectLocal
+            FROM t_DocumentExchangeThread t
+            WHERE (t.InternalProjectID = :pid OR t.CustomerProjectID = :pid)
+            ORDER BY t.CreatedAt
+        """), {'pid': document[0], 'tenant_id': tenant_id}).fetchall()
+    return jsonify([{
+        'threadId': r[0], 'customerProjectId': r[1], 'internalProjectId': r[2],
+        'customerItemId': r[3], 'subject': r[4], 'createdAt': r[5],
+        'subjectLocal': r[6]
+    } for r in rows])
 
 
 @api_bp.route('/documents/exchange/thread', methods=['POST'])
 def create_exchange_thread():
-    data = request.json
-    engine = get_engine()
-    with engine.connect() as conn:
-        new_id = _new_id()
-        conn.execute(text('''
+    data = request.get_json(silent=True) or {}
+    customer_pid, internal_pid = data.get('customerProjectId'), data.get('internalProjectId')
+    if not customer_pid and not internal_pid:
+        return jsonify({'error': 'At least one project ID is required'}), 400
+    tenant_id, new_id = _tenant_id(), _new_id()
+    with get_engine().begin() as conn:
+        if internal_pid:
+            project = conn.execute(text("""
+                SELECT ProjectID FROM t_Project
+                WHERE ProjectID = :pid AND (TenantID = :tenant_id OR :tenant_id = 0)
+            """), {'pid': internal_pid, 'tenant_id': tenant_id}).fetchone()
+            if not project:
+                return jsonify({'error': 'Internal project not found for this tenant'}), 404
+        conn.execute(text("""
             INSERT INTO t_DocumentExchangeThread
-            (ThreadID, CustomerProjectID, InternalProjectID, Subject, CreatedAt)
-            VALUES (:tid, :cust, :int, :subj, :now)
-        '''), {'tid': new_id, 'cust': data.get('customerProjectId'),
-               'int': data.get('internalProjectId'), 'subj': data.get('subject'),
-               'now': datetime.now().isoformat()})
-        conn.commit()
-    return jsonify({'success': True, 'threadId': new_id})
+            (ThreadID, CustomerProjectID, InternalProjectID, CustomerItemID,
+             Subject, CreatedAt, SubjectLocal)
+            VALUES (:tid, :customer_pid, :internal_pid, :item_id,
+                    :subject, :created_at, :subject_local)
+        """), {
+            'tid': new_id, 'customer_pid': customer_pid, 'internal_pid': internal_pid,
+            'item_id': data.get('customerItemId'), 'subject': data.get('subject'),
+            'created_at': datetime.now().isoformat(), 'subject_local': data.get('subjectLocal')
+        })
+    return jsonify({'success': True, 'threadId': new_id}), 201
 
 
 # ==================== ENGINEERING HANDOVER ====================

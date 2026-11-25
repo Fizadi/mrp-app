@@ -218,7 +218,7 @@ var trans = {
 // ============================================================
 // State
 // ============================================================
-var currentProjectId = null;
+var currentProjectId = 'All';
 var productsData = [];
 
 // ============================================================
@@ -253,7 +253,7 @@ function loadProjectList() {
         .then(function(r) { return r.json(); })
         .then(function(projects) {
             var select = document.getElementById('project-selector');
-            var html = '<option value="">-- ' + trans.no_data + ' --</option>';
+            var html = '<option value="All">-- All Tenant Projects --</option>';
             projects.forEach(function(p) {
                 html += '<option value="' + p.id + '">' + p.name + ' (' + p.id + ')</option>';
             });
@@ -263,8 +263,10 @@ function loadProjectList() {
             var current = "{{ session.get('current_project_id', 'All') }}";
             if (current && current !== 'All') {
                 select.value = current;
-                // Auto-load if a project is selected
-                loadTree(current);
+                loadTree(current); // single-project view
+            } else {
+                select.value = 'All';
+                loadTree('All'); // Auto-load aggregate tree across this tenant
             }
         })
         .catch(function(err) {

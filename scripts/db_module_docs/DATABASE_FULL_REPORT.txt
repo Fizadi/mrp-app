@@ -1,7 +1,7 @@
 ====================================================================================================
 DATABASE FULL REPORT - SQL SERVER
 ====================================================================================================
-Generated: 2026-11-16 09:07:35
+Generated: 2026-11-25 09:42:35
 Server: localhost\SQLEXPRESS
 Database: MRP_database
 ====================================================================================================
@@ -13,16 +13,16 @@ TABLE DIGEST (A-Z)
   1. dbo.DimDate                                        rows: 7306
   2. dbo.sqlite_sequence                                rows: 0
   3. dbo.sqlite_stat1                                   rows: 0
-  4. dbo.stg_Rahkaran_Part                              rows: 15
-  5. dbo.stg_Rahkaran_Party                             rows: 10
-  6. dbo.stg_Rahkaran_PriceListItem                     rows: 15
+  4. dbo.stg_Rahkaran_Part                              rows: 30
+  5. dbo.stg_Rahkaran_Party                             rows: 20
+  6. dbo.stg_Rahkaran_PriceListItem                     rows: 30
   7. dbo.t_ActivityDocument                             rows: 1
   8. dbo.t_AdminConfig                                  rows: 24
   9. dbo.t_AlternativeBOM                               rows: 0
  10. dbo.t_AlternativeRouting                           rows: 0
  11. dbo.t_AuditLog                                     rows: 36
  12. dbo.t_AutomatedActions                             rows: 3
- 13. dbo.t_BOM                                          rows: 190
+ 13. dbo.t_BOM                                          rows: 208
  14. dbo.t_BOMVersion                                   rows: 0
  15. dbo.t_Calibration                                  rows: 0
  16. dbo.t_CapacityLoad                                 rows: 79
@@ -54,8 +54,8 @@ TABLE DIGEST (A-Z)
  42. dbo.t_ECO                                          rows: 11
  43. dbo.t_Employee                                     rows: 0
  44. dbo.t_EngineeringDocument                          rows: 12
- 45. dbo.t_EngineeringParameterDefinition               rows: 34
- 46. dbo.t_EngineeringParameterSet                      rows: 7
+ 45. dbo.t_EngineeringParameterDefinition               rows: 68
+ 46. dbo.t_EngineeringParameterSet                      rows: 13
  47. dbo.t_EngineeringParameterValue                    rows: 34
  48. dbo.t_EngineeringToProduct                         rows: 0
  49. dbo.t_EntityPermission                             rows: 0
@@ -82,7 +82,7 @@ TABLE DIGEST (A-Z)
  70. dbo.t_MRPRunResults                                rows: 385
  71. dbo.t_NonConformance                               rows: 5
  72. dbo.t_NotificationSettings                         rows: 0
- 73. dbo.t_Opportunity                                  rows: 35
+ 73. dbo.t_Opportunity                                  rows: 38
  74. dbo.t_OpportunityActivity                          rows: 123
  75. dbo.t_OpportunityContact                           rows: 1
  76. dbo.t_OpportunityProduct                           rows: 27
@@ -91,7 +91,7 @@ TABLE DIGEST (A-Z)
  79. dbo.t_PaymentTermAnalysis                          rows: 0
  80. dbo.t_Permissions                                  rows: 42
  81. dbo.t_PlanningRuns                                 rows: 28
- 82. dbo.t_Product                                      rows: 270
+ 82. dbo.t_Product                                      rows: 281
  83. dbo.t_ProductCategory                              rows: 65
  84. dbo.t_ProductionOrder                              rows: 31
  85. dbo.t_ProductionOrderComponents                    rows: 57
@@ -101,7 +101,7 @@ TABLE DIGEST (A-Z)
  89. dbo.t_ProductManufacturingParams                   rows: 4
  90. dbo.t_ProductPriceHistory                          rows: 18
  91. dbo.t_ProgressCertificate                          rows: 4
- 92. dbo.t_Project                                      rows: 12
+ 92. dbo.t_Project                                      rows: 15
  93. dbo.t_ProjectContact                               rows: 3
  94. dbo.t_ProjectDocumentType                          rows: 2
  95. dbo.t_ProjectFinancials                            rows: 4
@@ -156,20 +156,20 @@ TABLE DIGEST (A-Z)
 144. dbo.t_SupplierScorecard                            rows: 0
 145. dbo.t_TenantModules                                rows: 43
 146. dbo.t_Tenants                                      rows: 9
-147. dbo.t_Translations                                 rows: 5451
+147. dbo.t_Translations                                 rows: 5469
 148. dbo.t_Translations_backup_20260917_141525          rows: 4596
-149. dbo.t_Users                                        rows: 21
+149. dbo.t_Users                                        rows: 23
 150. dbo.t_UserSessions                                 rows: 7
 151. dbo.t_Warehouses                                   rows: 3
-152. dbo.t_WorkCenter                                   rows: 43
-153. dbo.t_WorkCenterRouting                            rows: 52
+152. dbo.t_WorkCenter                                   rows: 48
+153. dbo.t_WorkCenterRouting                            rows: 63
 154. dbo.t_Workflow                                     rows: 43
 155. dbo.t_WorkflowAssignments                          rows: 3
 156. dbo.t_WorkflowDefinitions                          rows: 7
 157. dbo.t_WorkflowDelegation                           rows: 2
 158. dbo.t_WorkflowInstances                            rows: 1
 159. dbo.t_WorkflowTriggers                             rows: 8
-160. dbo.t_WorkInstructions                             rows: 11
+160. dbo.t_WorkInstructions                             rows: 31
 
 
 
@@ -325,7 +325,7 @@ SAMPLE ROWS (First 3 records)
 ====================================================================================================
 TABLE: dbo.stg_Rahkaran_Part
 ====================================================================================================
-Total Rows: 15
+Total Rows: 30
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -359,15 +359,15 @@ SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
 TenantID | RahkaranPartID | Code | Name | CategoryRef | MajorUnitRef | LastSynced
 ----------------------------------------------------------------------------------------------------
-9 | 873 | 50000001 | پنل خورشیدی ۵۵۰ وات مونوکریستال | 1 | 3 | 2026-11-15 16:42:37.650000
-9 | 875 | 50000003 | اینورتر رشته‌ای ۵ کیلووات | 2 | 3 | 2026-11-15 16:42:37.650000
-9 | 876 | 50000004 | نصب و راه‌اندازی (هر سایت) | 4 | 3 | 2026-11-15 16:42:37.650000
+1 | 873 | 50000001 | پنل خورشیدی ۵۵۰ وات مونوکریستال | 1 | 3 | 2026-11-18 11:52:20.947000
+1 | 875 | 50000003 | اینورتر رشته‌ای ۵ کیلووات | 2 | 3 | 2026-11-18 11:52:20.947000
+1 | 876 | 50000004 | نصب و راه‌اندازی (هر سایت) | 4 | 3 | 2026-11-18 11:52:20.947000
 
 
 ====================================================================================================
 TABLE: dbo.stg_Rahkaran_Party
 ====================================================================================================
-Total Rows: 10
+Total Rows: 20
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -402,15 +402,15 @@ SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
 TenantID | RahkaranPartyID | FullName | NationalID | EconomicCode | Mobile | PartyType | LastSynced
 ----------------------------------------------------------------------------------------------------
-9 | 101 | مزرعه خورشیدی شیراز | 14001234567 | 411234567891 | NULL | 1 | 2026-11-15 16:42:37.653000
-9 | 102 | پارک فتوولتائیک یزد | 14002345678 | 411234567892 | NULL | 1 | 2026-11-15 16:42:37.653000
-9 | 103 | شرکت تجدیدپذیر کرمان | 14003456789 | 411234567893 | NULL | 1 | 2026-11-15 16:42:37.653000
+1 | 101 | مزرعه خورشیدی شیراز | 14001234567 | 411234567891 | NULL | 1 | 2026-11-18 11:52:20.997000
+1 | 102 | پارک فتوولتائیک یزد | 14002345678 | 411234567892 | NULL | 1 | 2026-11-18 11:52:20.997000
+1 | 103 | شرکت تجدیدپذیر کرمان | 14003456789 | 411234567893 | NULL | 1 | 2026-11-18 11:52:20.997000
 
 
 ====================================================================================================
 TABLE: dbo.stg_Rahkaran_PriceListItem
 ====================================================================================================
-Total Rows: 15
+Total Rows: 30
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -442,9 +442,9 @@ SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
 TenantID | RahkaranPriceListItemID | RahkaranPartID | Fee | LastSynced
 ----------------------------------------------------------------------------------------------------
-9 | 1 | 873 | 120000000.0000 | 2026-11-15 16:42:37.653000
-9 | 2 | 875 | 620000000.0000 | 2026-11-15 16:42:37.653000
-9 | 3 | 876 | 800000000.0000 | 2026-11-15 16:42:37.653000
+1 | 1 | 873 | 120000000.0000 | 2026-11-18 11:52:20.967000
+1 | 2 | 875 | 620000000.0000 | 2026-11-18 11:52:20.967000
+1 | 3 | 876 | 800000000.0000 | 2026-11-18 11:52:20.967000
 
 
 ====================================================================================================
@@ -727,7 +727,7 @@ ActionID | ActionCode | ActionName | EntityType | SourceStatus | TargetStatus | 
 ====================================================================================================
 TABLE: dbo.t_BOM
 ====================================================================================================
-Total Rows: 190
+Total Rows: 208
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -2327,6 +2327,7 @@ WorkflowID                     | nvarchar        | YES      | -1        | NULL  
 TitleLocal                     | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 NotesLocal                     | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 DemoIndustryCode               | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
+TenantID                       | int             | NO       | NULL      | 10        | 0     | ((1))
 
 PRIMARY KEYS
 ----------------------------------------------------------------------------------------------------
@@ -2338,7 +2339,7 @@ FOREIGN KEYS
 
 INDEXES
 ----------------------------------------------------------------------------------------------------
-  (No indexes)
+  IX_EngineeringDocument_TenantID: TenantID
 
 TRIGGERS
 ----------------------------------------------------------------------------------------------------
@@ -2346,17 +2347,17 @@ TRIGGERS
 
 SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
-DocumentID | DocumentNumber | DocumentRevision | InternalProjectID | DocumentType | EngineeringEntityType | EngineeringEntityID | FilePath | Status | PreparedBy | CheckedBy | ApprovedBy | WorkflowInstanceID | CreatedDateKey | Notes | Title | Revision | CheckedOutBy | CheckedOutDate | FileName | LastModified | ProjectID | IsExternallyShared | ExternalExpiryDate | WorkflowID | TitleLocal | NotesLocal | DemoIndustryCode
+DocumentID | DocumentNumber | DocumentRevision | InternalProjectID | DocumentType | EngineeringEntityType | EngineeringEntityID | FilePath | Status | PreparedBy | CheckedBy | ApprovedBy | WorkflowInstanceID | CreatedDateKey | Notes | Title | Revision | CheckedOutBy | CheckedOutDate | FileName | LastModified | ProjectID | IsExternallyShared | ExternalExpiryDate | WorkflowID | TitleLocal | NotesLocal | DemoIndustryCode | TenantID
 ----------------------------------------------------------------------------------------------------
-1 | DOC-001 | 1 | PROJ-DEFAULT | Drawing | NULL | NULL | static/uploads/GA-1001_Rev1.pdf | Draft | NULL | NULL | NULL | NULL | 20260427 | NULL | NULL | 1 | NULL | NULL | NULL | NULL | NULL | 1 | 2026-05-27 | NULL | NULL | NULL | valve
-2 | COC-202505-0001 | 1 | PROJ-GACH-2024 | COC | Certificate | 1 | NULL | Draft | NULL | NULL | NULL | NULL | 20250501 | ["VLV-500-24001","VLV-500-24002"] | Certificate of Conformance - VALVE-500-CTRL | 1 | NULL | NULL | NULL | NULL | PROJ-GACH-2024 | 0 | NULL | NULL | گواهی انطباق - شیر کنترلی ۵۰۰ میلیمتر | NULL | valve
-3 | GA-1001 | 1 | PROJ-GACH-2024 | Drawing | NULL | NULL | static/uploads/GA-1001_Rev1.pdf | Approved | NULL | NULL | NULL | NULL | 20240530 | NULL | General Arrangement - Control Valve | 1 | NULL | NULL | GA-1001_Rev1.pdf | 2026-05-30 15:53:25 | PROJ-GACH-2024 | 1 | 2026-08-28 | NULL | نقشه کلی - شیر کنترلی | NULL | valve
+1 | DOC-001 | 1 | PROJ-DEFAULT | Drawing | NULL | NULL | static/uploads/GA-1001_Rev1.pdf | Draft | NULL | NULL | NULL | NULL | 20260427 | NULL | NULL | 1 | NULL | NULL | NULL | NULL | NULL | 1 | 2026-05-27 | NULL | NULL | NULL | valve | 1
+2 | COC-202505-0001 | 1 | PROJ-GACH-2024 | COC | Certificate | 1 | NULL | Draft | NULL | NULL | NULL | NULL | 20250501 | ["VLV-500-24001","VLV-500-24002"] | Certificate of Conformance - VALVE-500-CTRL | 1 | NULL | NULL | NULL | NULL | PROJ-GACH-2024 | 0 | NULL | NULL | گواهی انطباق - شیر کنترلی ۵۰۰ میلیمتر | NULL | valve | 1
+3 | GA-1001 | 1 | PROJ-GACH-2024 | Drawing | NULL | NULL | static/uploads/GA-1001_Rev1.pdf | Approved | NULL | NULL | NULL | NULL | 20240530 | NULL | General Arrangement - Control Valve | 1 | NULL | NULL | GA-1001_Rev1.pdf | 2026-05-30 15:53:25 | PROJ-GACH-2024 | 1 | 2026-08-28 | NULL | نقشه کلی - شیر کنترلی | NULL | valve | 1
 
 
 ====================================================================================================
 TABLE: dbo.t_EngineeringParameterDefinition
 ====================================================================================================
-Total Rows: 34
+Total Rows: 68
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -2378,6 +2379,7 @@ CreatedDateKey                 | nvarchar        | YES      | -1        | NULL  
 ModifiedDateKey                | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 ParameterNameLocal             | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 DemoIndustryCode               | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
+TenantID                       | int             | YES      | NULL      | 10        | 0     | NULL
 
 PRIMARY KEYS
 ----------------------------------------------------------------------------------------------------
@@ -2397,17 +2399,17 @@ TRIGGERS
 
 SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
-DefinitionID | CategoryCode | ParameterCode | ParameterName | ParameterType | Unit | IsClientInput | IsCalculated | DefaultValue | ValidationRules | DisplayOrder | IsActive | CreatedDateKey | ModifiedDateKey | ParameterNameLocal | DemoIndustryCode
+DefinitionID | CategoryCode | ParameterCode | ParameterName | ParameterType | Unit | IsClientInput | IsCalculated | DefaultValue | ValidationRules | DisplayOrder | IsActive | CreatedDateKey | ModifiedDateKey | ParameterNameLocal | DemoIndustryCode | TenantID
 ----------------------------------------------------------------------------------------------------
-1 | CV | P1 | Size | TEXT | mm | 1 | 0 | NULL | NULL | 1 | 1 | NULL | NULL | اندازه | valve
-2 | CV | P2 | Pressure Class | TEXT | class | 1 | 0 | NULL | NULL | 2 | 1 | NULL | NULL | کلاس فشار | valve
-3 | CV | P3 | Body Material | TEXT |  | 1 | 0 | NULL | NULL | 3 | 1 | NULL | NULL | جنس بدنه | valve
+1 | CV | P1 | Size | TEXT | mm | 1 | 0 | NULL | NULL | 1 | 1 | NULL | NULL | اندازه | valve | 1
+2 | CV | P2 | Pressure Class | TEXT | class | 1 | 0 | NULL | NULL | 2 | 1 | NULL | NULL | کلاس فشار | valve | 1
+3 | CV | P3 | Body Material | TEXT |  | 1 | 0 | NULL | NULL | 3 | 1 | NULL | NULL | جنس بدنه | valve | 1
 
 
 ====================================================================================================
 TABLE: dbo.t_EngineeringParameterSet
 ====================================================================================================
-Total Rows: 7
+Total Rows: 13
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -2428,6 +2430,7 @@ ModifiedDateKey                | nvarchar        | YES      | -1        | NULL  
 Notes                          | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 NotesLocal                     | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 DemoIndustryCode               | nvarchar        | YES      | 50        | NULL      | NULL  | NULL
+TenantID                       | int             | YES      | NULL      | 10        | 0     | NULL
 
 PRIMARY KEYS
 ----------------------------------------------------------------------------------------------------
@@ -2447,11 +2450,11 @@ TRIGGERS
 
 SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
-ParameterSetID | CompanyProjectID | CategoryCode | InternalVersion | PreviousVersion | IsCurrent | IsReleased | ReleaseDateKey | CreatedBy | CreatedDateKey | ModifiedBy | ModifiedDateKey | Notes | NotesLocal | DemoIndustryCode
+ParameterSetID | CompanyProjectID | CategoryCode | InternalVersion | PreviousVersion | IsCurrent | IsReleased | ReleaseDateKey | CreatedBy | CreatedDateKey | ModifiedBy | ModifiedDateKey | Notes | NotesLocal | DemoIndustryCode | TenantID
 ----------------------------------------------------------------------------------------------------
-1 | 1 | CV | 1 | NULL | 1 | 0 | NULL | NULL | 20260101 | NULL | NULL | NULL | NULL | valve
-2 | 1 | CV | 1 | NULL | 1 | 0 | NULL | NULL | 20260101 | NULL | NULL | NULL | NULL | valve
-3 | 1 | CV | 1 | NULL | 1 | 0 | NULL | NULL | 20260101 | NULL | NULL | NULL | NULL | valve
+1 | 1 | CV | 1 | NULL | 1 | 0 | NULL | NULL | 20260101 | NULL | NULL | NULL | NULL | valve | 1
+2 | 1 | CV | 1 | NULL | 1 | 0 | NULL | NULL | 20260101 | NULL | NULL | NULL | NULL | valve | 1
+3 | 1 | CV | 1 | NULL | 1 | 0 | NULL | NULL | 20260101 | NULL | NULL | NULL | NULL | valve | 1
 
 
 ====================================================================================================
@@ -2476,6 +2479,7 @@ ChangedDateKey                 | nvarchar        | YES      | -1        | NULL  
 Notes                          | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 NotesLocal                     | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 DemoIndustryCode               | nvarchar        | YES      | 50        | NULL      | NULL  | NULL
+TenantID                       | int             | YES      | NULL      | 10        | 0     | NULL
 
 PRIMARY KEYS
 ----------------------------------------------------------------------------------------------------
@@ -2495,11 +2499,11 @@ TRIGGERS
 
 SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
-ValueID | ParameterSetID | ItemRow | ParameterCode | Value | IsClientValue | IsCalculated | ChangedFromVersion | ChangedBy | ChangedDateKey | Notes | NotesLocal | DemoIndustryCode
+ValueID | ParameterSetID | ItemRow | ParameterCode | Value | IsClientValue | IsCalculated | ChangedFromVersion | ChangedBy | ChangedDateKey | Notes | NotesLocal | DemoIndustryCode | TenantID
 ----------------------------------------------------------------------------------------------------
-1 | 1 | V-101 | P1 | 500mm | 1 | 0 | NULL | NULL | NULL | NULL | NULL | valve
-2 | 1 | V-101 | P2 | Class 150 | 1 | 0 | NULL | NULL | NULL | NULL | NULL | valve
-3 | 1 | V-101 | P3 | Carbon Steel | 1 | 0 | NULL | NULL | NULL | NULL | NULL | valve
+1 | 1 | V-101 | P1 | 500mm | 1 | 0 | NULL | NULL | NULL | NULL | NULL | valve | 1
+2 | 1 | V-101 | P2 | Class 150 | 1 | 0 | NULL | NULL | NULL | NULL | NULL | valve | 1
+3 | 1 | V-101 | P3 | Carbon Steel | 1 | 0 | NULL | NULL | NULL | NULL | NULL | valve | 1
 
 
 ====================================================================================================
@@ -2602,6 +2606,7 @@ CreatedDate                    | nvarchar        | YES      | -1        | NULL  
 ModifiedDate                   | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 DemoIndustryCode               | nvarchar        | YES      | 50        | NULL      | NULL  | ('valve')
 NotesLocal                     | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
+TenantID                       | int             | NO       | NULL      | 10        | 0     | ((1))
 
 PRIMARY KEYS
 ----------------------------------------------------------------------------------------------------
@@ -2613,7 +2618,7 @@ FOREIGN KEYS
 
 INDEXES
 ----------------------------------------------------------------------------------------------------
-  (No indexes)
+  IX_EquipmentMaintenance_TenantID: TenantID
 
 TRIGGERS
 ----------------------------------------------------------------------------------------------------
@@ -2621,11 +2626,11 @@ TRIGGERS
 
 SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
-MaintenanceID | EquipmentID | EquipmentName | WorkCenterID | MaintenanceType | ScheduleType | IntervalDays | LastMaintenanceDate | NextMaintenanceDate | Status | ActualDate | TechnicianID | DurationHours | Cost | Notes | CreatedDate | ModifiedDate | DemoIndustryCode | NotesLocal
+MaintenanceID | EquipmentID | EquipmentName | WorkCenterID | MaintenanceType | ScheduleType | IntervalDays | LastMaintenanceDate | NextMaintenanceDate | Status | ActualDate | TechnicianID | DurationHours | Cost | Notes | CreatedDate | ModifiedDate | DemoIndustryCode | NotesLocal | TenantID
 ----------------------------------------------------------------------------------------------------
-1 | PRESS-TEST-01 | Pressure Test Machine | TEST-AREA | Preventive | Monthly | NULL | 2024-01-15 | 2024-02-15 | Completed | NULL | NULL | NULL | NULL | NULL | 2026-02-10 06:38:42 | 2026-02-10 06:38:42 | NULL | NULL
-2 | XRAY-MACHINE-01 | X-ray Inspection Machine | TEST-AREA | Calibration | Quarterly | NULL | 2023-12-01 | 2024-03-01 | InProgress | NULL | NULL | NULL | NULL | NULL | 2026-02-10 06:38:42 | 2026-09-09 13:29:37 | NULL | NULL
-3 | CAL-001 | Digital Caliper | NULL | Calibration | NULL | NULL | 2024-05-01 | 2025-05-01 | Scheduled | NULL | NULL | NULL | NULL | NULL | 2026-05-01 19:51:14 | 2026-05-01 19:51:14 | NULL | NULL
+1 | PRESS-TEST-01 | Pressure Test Machine | TEST-AREA | Preventive | Monthly | NULL | 2024-01-15 | 2024-02-15 | Completed | NULL | NULL | NULL | NULL | NULL | 2026-02-10 06:38:42 | 2026-02-10 06:38:42 | NULL | NULL | 1
+2 | XRAY-MACHINE-01 | X-ray Inspection Machine | TEST-AREA | Calibration | Quarterly | NULL | 2023-12-01 | 2024-03-01 | InProgress | NULL | NULL | NULL | NULL | NULL | 2026-02-10 06:38:42 | 2026-09-09 13:29:37 | NULL | NULL | 1
+3 | CAL-001 | Digital Caliper | NULL | Calibration | NULL | NULL | 2024-05-01 | 2025-05-01 | Scheduled | NULL | NULL | NULL | NULL | NULL | 2026-05-01 19:51:14 | 2026-05-01 19:51:14 | NULL | NULL | 1
 
 
 ====================================================================================================
@@ -3673,7 +3678,7 @@ SAMPLE ROWS (First 3 records)
 ====================================================================================================
 TABLE: dbo.t_Opportunity
 ====================================================================================================
-Total Rows: 35
+Total Rows: 38
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -3705,6 +3710,8 @@ ContactPersonFa                | nvarchar        | YES      | -1        | NULL  
 IsActive                       | nvarchar        | YES      | 5         | NULL      | NULL  | ('1')
 OpportunityNameFa              | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 TenantID                       | int             | NO       | NULL      | 10        | 0     | NULL
+DealSizeValue                  | decimal         | YES      | NULL      | 18        | 4     | NULL
+DealSizeUnit                   | nvarchar        | YES      | 20        | NULL      | NULL  | NULL
 
 PRIMARY KEYS
 ----------------------------------------------------------------------------------------------------
@@ -3727,11 +3734,11 @@ TRIGGERS
 
 SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
-OpportunityID | OpportunityName | CustomerID | ProjectID | Value | Probability | Status | ExpectedCloseDateKey | Stage | WinLossReason | CreatedBy | CreatedDateKey | ContactPerson | ContactEmail | ContactPhone | AssignedToUserID | ModifiedDateKey | ModifiedBy | Notes | DemoIndustryCode | NotesFa | WinLossReasonFa | ContactPersonFa | IsActive | OpportunityNameFa | TenantID
+OpportunityID | OpportunityName | CustomerID | ProjectID | Value | Probability | Status | ExpectedCloseDateKey | Stage | WinLossReason | CreatedBy | CreatedDateKey | ContactPerson | ContactEmail | ContactPhone | AssignedToUserID | ModifiedDateKey | ModifiedBy | Notes | DemoIndustryCode | NotesFa | WinLossReasonFa | ContactPersonFa | IsActive | OpportunityNameFa | TenantID | DealSizeValue | DealSizeUnit
 ----------------------------------------------------------------------------------------------------
-1 | South Pars Gas Field Phase 12 Control Valves | CUST-001 | NULL | 450000 | 20 | Open | 20260315 | Prospecting | NULL | 1 | 20251201 | Mohammad Rezaei | m.rezaei@nico.ir | +98 21 1234 5678 | 3 | 20251201 | 1 | Initial contact made. Need 25 units of 500mm control valves for gas compression stations. | valve | تماس اولیه برقرار شد. نیاز به ۲۵ دستگاه شیر کنترلی ۵۰۰ میلی‌متری برای ایستگاه‌های کمپرسور گاز. | NULL | NULL | 1 | پروژه تعویض شیرآلات | 1
-10 | MAPNA Maintenance Spare Parts | CUST-002 | NULL | 45000 | 100 | Closed Won | 20251030 | Closed Won | Long term relationship and quality | 2 | 20250515 | Ali Karimi | a.karimi@mapna.com | +98 21 8765 4321 | 5 | 20251101 | 2 | Regular maintenance order for spare valve parts. | valve | سفارش نگهداری دوره‌ای قطعات یدکی شیر. | NULL | NULL | 1 | قطعات یدکی نگهداری مپنا | 1
-11 | Khuzestan Steel - Emergency Order | CUST-003 | NULL | 67000 | 100 | Closed Won | 20251010 | Closed Won | Quick delivery time (15 days) | 3 | 20250620 | Reza Esfahani | r.esfahani@ksc.ir | +98 61 1234 7890 | 4 | 20251012 | 3 | Urgent order for 10 units of 300mm ball valves. | valve | سفارش فوری ۱۰ دستگاه شیر توپی ۳۰۰ میلی‌متری. | NULL | NULL | 1 | فولاد خوزستان — سفارش فوری | 1
+1 | South Pars Gas Field Phase 12 Control Valves | CUST-001 | NULL | 450000 | 20 | Open | 20260315 | Prospecting | NULL | 1 | 20251201 | Mohammad Rezaei | m.rezaei@nico.ir | +98 21 1234 5678 | 3 | 20251201 | 1 | Initial contact made. Need 25 units of 500mm control valves for gas compression stations. | valve | تماس اولیه برقرار شد. نیاز به ۲۵ دستگاه شیر کنترلی ۵۰۰ میلی‌متری برای ایستگاه‌های کمپرسور گاز. | NULL | NULL | 1 | پروژه تعویض شیرآلات | 1 | NULL | NULL
+10 | MAPNA Maintenance Spare Parts | CUST-002 | NULL | 45000 | 100 | Closed Won | 20251030 | Closed Won | Long term relationship and quality | 2 | 20250515 | Ali Karimi | a.karimi@mapna.com | +98 21 8765 4321 | 5 | 20251101 | 2 | Regular maintenance order for spare valve parts. | valve | سفارش نگهداری دوره‌ای قطعات یدکی شیر. | NULL | NULL | 1 | قطعات یدکی نگهداری مپنا | 1 | NULL | NULL
+11 | Khuzestan Steel - Emergency Order | CUST-003 | NULL | 67000 | 100 | Closed Won | 20251010 | Closed Won | Quick delivery time (15 days) | 3 | 20250620 | Reza Esfahani | r.esfahani@ksc.ir | +98 61 1234 7890 | 4 | 20251012 | 3 | Urgent order for 10 units of 300mm ball valves. | valve | سفارش فوری ۱۰ دستگاه شیر توپی ۳۰۰ میلی‌متری. | NULL | NULL | 1 | فولاد خوزستان — سفارش فوری | 1 | NULL | NULL
 
 
 ====================================================================================================
@@ -4132,7 +4139,7 @@ PLAN-2401 | 2024-01-20 | 0 | NULL | Q1 2024 Production Plan | 90 | 20240120 | 20
 ====================================================================================================
 TABLE: dbo.t_Product
 ====================================================================================================
-Total Rows: 270
+Total Rows: 281
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -4707,7 +4714,7 @@ CertificateID | ProjectID | CertificateNumber | PeriodStartDateKey | PeriodEndDa
 ====================================================================================================
 TABLE: dbo.t_Project
 ====================================================================================================
-Total Rows: 12
+Total Rows: 15
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -5094,6 +5101,7 @@ WorkflowInstanceID             | nvarchar        | YES      | -1        | NULL  
 PlanNameLocal                  | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 NotesLocal                     | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 DemoIndustryCode               | nvarchar        | YES      | 50        | NULL      | NULL  | NULL
+TenantID                       | int             | NO       | NULL      | 10        | 0     | ((1))
 
 PRIMARY KEYS
 ----------------------------------------------------------------------------------------------------
@@ -5105,7 +5113,7 @@ FOREIGN KEYS
 
 INDEXES
 ----------------------------------------------------------------------------------------------------
-  (No indexes)
+  IX_ProjectQualityPlan_TenantID: TenantID
 
 TRIGGERS
 ----------------------------------------------------------------------------------------------------
@@ -5113,11 +5121,11 @@ TRIGGERS
 
 SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
-ProjectQualityPlanID | ProjectID | ProductID | TemplateID | PlanName | PlanStatus | RevisionNumber | EffectiveDateKey | CreatedBy | CreatedDate | ApprovedBy | ApprovedDate | Notes | WorkflowInstanceID | PlanNameLocal | NotesLocal | DemoIndustryCode
+ProjectQualityPlanID | ProjectID | ProductID | TemplateID | PlanName | PlanStatus | RevisionNumber | EffectiveDateKey | CreatedBy | CreatedDate | ApprovedBy | ApprovedDate | Notes | WorkflowInstanceID | PlanNameLocal | NotesLocal | DemoIndustryCode | TenantID
 ----------------------------------------------------------------------------------------------------
-1 | PROJ-GACH-2024 | VALVE-500-CTRL | 3 | Gachsaran Control Valve Plan | Approved | 1 | NULL | ENG-001 | 2026-02-08 06:25:31 | NULL | NULL | NULL | NULL | NULL | NULL | valve
-2 | PROJ-GACH-2024 | VALVE-300-BALL | 2 | Gachsaran Ball Valve Plan-1 | Approved | 1 |  | ENG-001 | 2026-02-08 06:25:31 | NULL | NULL |  | NULL | NULL | NULL | valve
-3 | PROJ-MAPNA-2024 | VALVE-300-BALL | NULL | Test Plan | Pending Approval | 1 | 20260430 | system | 2026-04-30 12:29:17 | NULL | NULL | NULL | 6 | NULL | NULL | valve
+1 | PROJ-GACH-2024 | VALVE-500-CTRL | 3 | Gachsaran Control Valve Plan | Approved | 1 | NULL | ENG-001 | 2026-02-08 06:25:31 | NULL | NULL | NULL | NULL | NULL | NULL | valve | 1
+2 | PROJ-GACH-2024 | VALVE-300-BALL | 2 | Gachsaran Ball Valve Plan-1 | Approved | 1 |  | ENG-001 | 2026-02-08 06:25:31 | NULL | NULL |  | NULL | NULL | NULL | valve | 1
+3 | PROJ-MAPNA-2024 | VALVE-300-BALL | NULL | Test Plan | Pending Approval | 1 | 20260430 | system | 2026-04-30 12:29:17 | NULL | NULL | NULL | 6 | NULL | NULL | valve | 1
 
 
 ====================================================================================================
@@ -5456,6 +5464,7 @@ CompletionDateKey              | nvarchar        | YES      | -1        | NULL  
 EffectivenessCheck             | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 ClosedBy                       | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 DescriptionLocal               | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
+TenantID                       | int             | NO       | NULL      | 10        | 0     | ((1))
 
 PRIMARY KEYS
 ----------------------------------------------------------------------------------------------------
@@ -5467,7 +5476,7 @@ FOREIGN KEYS
 
 INDEXES
 ----------------------------------------------------------------------------------------------------
-  (No indexes)
+  IX_QualityAction_TenantID: TenantID
 
 TRIGGERS
 ----------------------------------------------------------------------------------------------------
@@ -5475,10 +5484,10 @@ TRIGGERS
 
 SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
-ActionID | ActionNumber | ActionType | SourceType | SourceID | Description | AssignedTo | DueDateKey | Status | CompletionDateKey | EffectivenessCheck | ClosedBy | DescriptionLocal
+ActionID | ActionNumber | ActionType | SourceType | SourceID | Description | AssignedTo | DueDateKey | Status | CompletionDateKey | EffectivenessCheck | ClosedBy | DescriptionLocal | TenantID
 ----------------------------------------------------------------------------------------------------
-1 | CAPA-001 | Corrective | NCR | 1 | Investigate porosity in casting process; update foundry parameters | 2 | 20240415 | InProgress | NULL | NULL | NULL | NULL
-fa1fabbc-3cf2-4370-95d8-b0b9fd5c1c5f | CAPA-202611-0002 | Preventive | Audit | test123 | برای تست | 16 | 20261104 | Open | NULL | NULL | NULL | NULL
+1 | CAPA-001 | Corrective | NCR | 1 | Investigate porosity in casting process; update foundry parameters | 2 | 20240415 | InProgress | NULL | NULL | NULL | NULL | 1
+fa1fabbc-3cf2-4370-95d8-b0b9fd5c1c5f | CAPA-202611-0002 | Preventive | Audit | test123 | برای تست | 16 | 20261104 | Open | NULL | NULL | NULL | NULL | 1
 
 
 ====================================================================================================
@@ -5504,6 +5513,7 @@ CreatedDateKey                 | nvarchar        | YES      | -1        | NULL  
 ModifiedDateKey                | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 ScopeLocal                     | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 FindingsLocal                  | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
+TenantID                       | int             | NO       | NULL      | 10        | 0     | ((1))
 
 PRIMARY KEYS
 ----------------------------------------------------------------------------------------------------
@@ -5515,7 +5525,7 @@ FOREIGN KEYS
 
 INDEXES
 ----------------------------------------------------------------------------------------------------
-  (No indexes)
+  IX_QualityAudit_TenantID: TenantID
 
 TRIGGERS
 ----------------------------------------------------------------------------------------------------
@@ -5523,11 +5533,11 @@ TRIGGERS
 
 SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
-AuditID | AuditNumber | AuditType | AuditDateKey | Scope | Status | Findings | ReportDocumentID | AuditorID | CreatedBy | CreatedDateKey | ModifiedDateKey | ScopeLocal | FindingsLocal
+AuditID | AuditNumber | AuditType | AuditDateKey | Scope | Status | Findings | ReportDocumentID | AuditorID | CreatedBy | CreatedDateKey | ModifiedDateKey | ScopeLocal | FindingsLocal | TenantID
 ----------------------------------------------------------------------------------------------------
-1 | AUD-202505-0001 | Internal | 20250515 | Quality Management System - ISO 9001 compliance | Planned | NULL | NULL | 3 | 1 | 20250501 | 20250501 | NULL | NULL
-2 | AUD-202505-0002 | Supplier | 20250520 | Supplier: Iranian Steel Company - Production process audit | InProgress | NULL | NULL | 4 | 1 | 20250501 | 20250501 | NULL | NULL
-3 | AUD-202505-0003 | External | 20250601 | Customer: MAPNA Power Plant - Valve assembly line | Planned | NULL | NULL | 5 | 1 | 20250501 | 20250501 | NULL | NULL
+1 | AUD-202505-0001 | Internal | 20250515 | Quality Management System - ISO 9001 compliance | Planned | NULL | NULL | 3 | 1 | 20250501 | 20250501 | NULL | NULL | 1
+2 | AUD-202505-0002 | Supplier | 20250520 | Supplier: Iranian Steel Company - Production process audit | InProgress | NULL | NULL | 4 | 1 | 20250501 | 20250501 | NULL | NULL | 1
+3 | AUD-202505-0003 | External | 20250601 | Customer: MAPNA Power Plant - Valve assembly line | Planned | NULL | NULL | 5 | 1 | 20250501 | 20250501 | NULL | NULL | 1
 
 
 ====================================================================================================
@@ -5679,6 +5689,7 @@ MeasurementUnit                | nvarchar        | YES      | -1        | NULL  
 PlanID                         | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 CertificateRequired            | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 DemoIndustryCode               | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
+TenantID                       | int             | NO       | NULL      | 10        | 0     | ((1))
 
 PRIMARY KEYS
 ----------------------------------------------------------------------------------------------------
@@ -5690,7 +5701,7 @@ FOREIGN KEYS
 
 INDEXES
 ----------------------------------------------------------------------------------------------------
-  (No indexes)
+  IX_QualityOperationAssignment_TenantID: TenantID
 
 TRIGGERS
 ----------------------------------------------------------------------------------------------------
@@ -5698,11 +5709,11 @@ TRIGGERS
 
 SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
-AssignmentID | QCOperationID | SourceType | SourceID | WorkCenterID | OperationSequence | IsRequired | IsCritical | SamplingSize | SamplingFrequency | EffectiveDateKey | ExpiryDateKey | CreatedDate | CreatedBy | WorkflowStatus | AssignedBy | AssignmentDate | ReviewedBy | ReviewedDate | ApprovedBy | ApprovedDate | IsActive | WorkflowInstanceID | ApprovalStatus | ApprovalRequired | AssignedTo | AssignedDate | UpdatedDate | ProjectID | SpecMin | SpecTarget | SpecMax | MeasurementUnit | PlanID | CertificateRequired | DemoIndustryCode
+AssignmentID | QCOperationID | SourceType | SourceID | WorkCenterID | OperationSequence | IsRequired | IsCritical | SamplingSize | SamplingFrequency | EffectiveDateKey | ExpiryDateKey | CreatedDate | CreatedBy | WorkflowStatus | AssignedBy | AssignmentDate | ReviewedBy | ReviewedDate | ApprovedBy | ApprovedDate | IsActive | WorkflowInstanceID | ApprovalStatus | ApprovalRequired | AssignedTo | AssignedDate | UpdatedDate | ProjectID | SpecMin | SpecTarget | SpecMax | MeasurementUnit | PlanID | CertificateRequired | DemoIndustryCode | TenantID
 ----------------------------------------------------------------------------------------------------
-2 | 2 | Product | VALVE-500-CTRL | TEST-AREA | 20 | 1 | 1 | 100 | Each | 20240101 | NULL | 2026-02-08 06:25:23 | NULL | Draft | NULL | NULL | NULL | NULL | NULL | NULL | 1 | NULL | NotRequired | 0 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | 0 | valve
-3 | 3 | Product | VALVE-500-CTRL | MACHINE-1 | 5 | 1 | 0 | 20 | Sample | 20240101 | NULL | 2026-02-08 06:25:23 | NULL | Draft | NULL | NULL | NULL | NULL | NULL | NULL | 1 | NULL | NotRequired | 0 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | 0 | valve
-4 | 9 | Project | PROJ-GACH-2024 | TEST-AREA | 25 | 1 | 1 | 100 | Each | 20240101 | NULL | 2026-02-08 06:25:23 | NULL | Draft | NULL | NULL | NULL | NULL | NULL | NULL | 1 | NULL | NotRequired | 0 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | 0 | valve
+2 | 2 | Product | VALVE-500-CTRL | TEST-AREA | 20 | 1 | 1 | 100 | Each | 20240101 | NULL | 2026-02-08 06:25:23 | NULL | Draft | NULL | NULL | NULL | NULL | NULL | NULL | 1 | NULL | NotRequired | 0 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | 0 | valve | 1
+3 | 3 | Product | VALVE-500-CTRL | MACHINE-1 | 5 | 1 | 0 | 20 | Sample | 20240101 | NULL | 2026-02-08 06:25:23 | NULL | Draft | NULL | NULL | NULL | NULL | NULL | NULL | 1 | NULL | NotRequired | 0 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | 0 | valve | 1
+4 | 9 | Project | PROJ-GACH-2024 | TEST-AREA | 25 | 1 | 1 | 100 | Each | 20240101 | NULL | 2026-02-08 06:25:23 | NULL | Draft | NULL | NULL | NULL | NULL | NULL | NULL | 1 | NULL | NotRequired | 0 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | 0 | valve | 1
 
 
 ====================================================================================================
@@ -5836,6 +5847,7 @@ CreatedDateKey                 | nvarchar        | YES      | -1        | NULL  
 TemplateNameLocal              | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 DescriptionLocal               | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 PlanNameLocal                  | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
+TenantID                       | int             | NO       | NULL      | 10        | 0     | ((1))
 
 PRIMARY KEYS
 ----------------------------------------------------------------------------------------------------
@@ -5847,7 +5859,7 @@ FOREIGN KEYS
 
 INDEXES
 ----------------------------------------------------------------------------------------------------
-  (No indexes)
+  IX_QualityPlanTemplate_TenantID: TenantID
 
 TRIGGERS
 ----------------------------------------------------------------------------------------------------
@@ -5855,9 +5867,9 @@ TRIGGERS
 
 SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
-TemplateID | TemplateName | ProductFamily | Description | IsActive | CreatedBy | CreatedDateKey | TemplateNameLocal | DescriptionLocal | PlanNameLocal
+TemplateID | TemplateName | ProductFamily | Description | IsActive | CreatedBy | CreatedDateKey | TemplateNameLocal | DescriptionLocal | PlanNameLocal | TenantID
 ----------------------------------------------------------------------------------------------------
-1 | Control Valve Standard Plan | Control Valve | Standard inspection plan for 500mm control valves | 1 | 1 | 20240201 | NULL | NULL | NULL
+1 | Control Valve Standard Plan | Control Valve | Standard inspection plan for 500mm control valves | 1 | 1 | 20240201 | NULL | NULL | NULL | 1
 
 
 ====================================================================================================
@@ -5875,6 +5887,7 @@ QCOperationID                  | nvarchar        | YES      | -1        | NULL  
 OperationSequence              | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 IsCritical                     | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 SamplingSize                   | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
+TenantID                       | int             | NO       | NULL      | 10        | 0     | ((1))
 
 PRIMARY KEYS
 ----------------------------------------------------------------------------------------------------
@@ -5886,7 +5899,7 @@ FOREIGN KEYS
 
 INDEXES
 ----------------------------------------------------------------------------------------------------
-  (No indexes)
+  IX_QualityPlanTemplateDetail_TenantID: TenantID
 
 TRIGGERS
 ----------------------------------------------------------------------------------------------------
@@ -7169,6 +7182,7 @@ EffectiveDateKey               | nvarchar        | YES      | -1        | NULL  
 ExpiryDateKey                  | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 CreatedDateKey                 | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 ModifiedDateKey                | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
+TenantID                       | int             | NO       | NULL      | 10        | 0     | ((1))
 
 PRIMARY KEYS
 ----------------------------------------------------------------------------------------------------
@@ -7180,7 +7194,7 @@ FOREIGN KEYS
 
 INDEXES
 ----------------------------------------------------------------------------------------------------
-  (No indexes)
+  IX_SupplierQualityPlan_TenantID: TenantID
 
 TRIGGERS
 ----------------------------------------------------------------------------------------------------
@@ -7392,6 +7406,9 @@ CompanyName                    | nvarchar        | NO       | 200       | NULL  
 LogoURL                        | nvarchar        | YES      | 500       | NULL      | NULL  | NULL
 PrimaryColor                   | nvarchar        | YES      | 50        | NULL      | NULL  | NULL
 IsActive                       | bit             | YES      | NULL      | NULL      | NULL  | ((1))
+DefaultDealSizeUnit            | nvarchar        | YES      | 20        | NULL      | NULL  | NULL
+CompanyNameLocal               | nvarchar        | YES      | 200       | NULL      | NULL  | NULL
+WebsiteURL                     | nvarchar        | YES      | 500       | NULL      | NULL  | NULL
 
 PRIMARY KEYS
 ----------------------------------------------------------------------------------------------------
@@ -7411,17 +7428,17 @@ TRIGGERS
 
 SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
-TenantID | CompanyName | LogoURL | PrimaryColor | IsActive
+TenantID | CompanyName | LogoURL | PrimaryColor | IsActive | DefaultDealSizeUnit | CompanyNameLocal | WebsiteURL
 ----------------------------------------------------------------------------------------------------
-0 | System (Super Admin) | NULL | #6c757d | True
-1 | Precision Valve Co. (Demo) | NULL | #DC2626 | True
-2 | Modern Furniture MFR (Demo) | NULL | #2563EB | True
+0 | System (Super Admin) | NULL | #6c757d | True | NULL | NULL | NULL
+1 | Precision Valve Co. (Demo) | NULL | #DC2626 | True | NULL | NULL | NULL
+2 | Modern Furniture MFR (Demo) | NULL | #2563EB | True | NULL | NULL | NULL
 
 
 ====================================================================================================
 TABLE: dbo.t_Translations
 ====================================================================================================
-Total Rows: 5451
+Total Rows: 5469
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -7504,7 +7521,7 @@ actions | NULL | NULL | actions | fa | عملیات
 ====================================================================================================
 TABLE: dbo.t_Users
 ====================================================================================================
-Total Rows: 21
+Total Rows: 23
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -7570,8 +7587,8 @@ SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
 UserID | Username | Email | PasswordHash | FullName | EmployeeID | Department | Position | LanguageCode | IsActive | MustChangePassword | LastLogin | FailedLoginAttempts | AccountLockedUntil | CreatedDate | ModifiedDate | CreatedBy | ModifiedBy | DashboardLayout | DefaultProjectID | NotificationPreferences | QualityCertifications | MaxQualitySkillLevel | QualityAssignmentPreferences | UserRoles | Permissions | WorkflowPreferences | DelegationChain | NotificationSettings | UserType | CompanyID | PortalAccess | PortalPermissions | FullNameLocal | DefaultCalendar | PositionLocal | DepartmentLocal | AllowedIndustries | TenantID
 ----------------------------------------------------------------------------------------------------
-1 | admin | admin@precisionvalve.com | d72f95241751a8788ac1940f8d6d9813:0023467800d6bd937954420d71a6dfea291ae72aec51fa3c5a4a86a970afefdc | System Administrator | NULL | IT | Admin | en | 1 | 1 | Nov 14 2026 10:06AM | 0 | NULL | 2026-02-08 06:46:08 | 2026-02-08 06:46:08 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | ["ADMIN"] | NULL | NULL | NULL | NULL | Internal | NULL | 0 | NULL | مدیر سیستم | gregorian | NULL | NULL | valve,furniture,jobshop,gauge,paint,personal,elec | 0
-2 | pm.ahmadi | ahmadi@precisionvalve.com | d72f95241751a8788ac1940f8d6d9813:0023467800d6bd937954420d71a6dfea291ae72aec51fa3c5a4a86a970afefdc | Ali Ahmadi | NULL | Project Management | Project Manager | en | 1 | 0 | Nov 14 2026  8:22AM | 0 | NULL | 2026-02-08 06:46:08 | 2026-02-08 06:46:08 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | ["QC_INSPECTOR"] | NULL | NULL | NULL | NULL | Internal | NULL | 0 | NULL | علی احمدی | gregorian | NULL | NULL | valve,furniture,jobshop,gauge,paint | 1
+1 | admin | admin@precisionvalve.com | d72f95241751a8788ac1940f8d6d9813:0023467800d6bd937954420d71a6dfea291ae72aec51fa3c5a4a86a970afefdc | System Administrator | NULL | IT | Admin | en | 1 | 1 | Nov 24 2026 11:50AM | 0 | NULL | 2026-02-08 06:46:08 | 2026-02-08 06:46:08 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | ["ADMIN"] | NULL | NULL | NULL | NULL | Internal | NULL | 0 | NULL | مدیر سیستم | gregorian | NULL | NULL | valve,furniture,jobshop,gauge,paint,personal,elec | 0
+2 | pm.ahmadi | ahmadi@precisionvalve.com | d72f95241751a8788ac1940f8d6d9813:0023467800d6bd937954420d71a6dfea291ae72aec51fa3c5a4a86a970afefdc | Ali Ahmadi | NULL | Project Management | Project Manager | en | 1 | 0 | Nov 18 2026 11:29AM | 0 | NULL | 2026-02-08 06:46:08 | 2026-02-08 06:46:08 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | ["QC_INSPECTOR"] | NULL | NULL | NULL | NULL | Internal | NULL | 0 | NULL | علی احمدی | gregorian | NULL | NULL | valve,furniture,jobshop,gauge,paint | 1
 3 | qc.jafari | jafari@precisionvalve.com | d72f95241751a8788ac1940f8d6d9813:0023467800d6bd937954420d71a6dfea291ae72aec51fa3c5a4a86a970afefdc | Reza Jafari | NULL | Quality Control | QC Inspector | en | 1 | 0 | Nov 11 2026  8:36AM | 0 | NULL | 2026-02-08 06:46:08 | 2026-02-08 06:46:08 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | ["QC_INSPECTOR"] | NULL | NULL | NULL | NULL | Internal | NULL | 0 | NULL | رضا جعفری | gregorian | NULL | NULL | valve,furniture,jobshop,gauge,paint | 1
 
 
@@ -7671,7 +7688,7 @@ WIP | Work in Progress | Shop Floor | WIP | NULL | 1 | NULL | NULL | NULL | 2026
 ====================================================================================================
 TABLE: dbo.t_WorkCenter
 ====================================================================================================
-Total Rows: 43
+Total Rows: 48
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -7739,7 +7756,7 @@ MACHINE-2 | CNC Machining Center 2 | 160 | Building D | 0.9 | discrete |  |  | 0
 ====================================================================================================
 TABLE: dbo.t_WorkCenterRouting
 ====================================================================================================
-Total Rows: 52
+Total Rows: 63
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -8101,7 +8118,7 @@ TriggerID | TriggerCode | TriggerName | EntityType | TriggerEvent | Condition | 
 ====================================================================================================
 TABLE: dbo.t_WorkInstructions
 ====================================================================================================
-Total Rows: 11
+Total Rows: 31
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------

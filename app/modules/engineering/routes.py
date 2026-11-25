@@ -91,18 +91,17 @@ def product_categories():
 @login_required
 @permission_required('ENGINEERING_PARAMETER_VIEW')
 def engineering_parameters():
-    industry = session.get('demo_industry', 'valve')
+    tenant_id = session.get('tenant_id', 1)
     projects = []
     try:
         with db.engine.connect() as conn:
-            # D5 fix: use t_Project (t_CompanyProject does not exist)
             rows = conn.execute(text("""
-                SELECT ProjectID, ProjectName 
-                FROM t_Project 
-                WHERE DemoIndustryCode = :industry
+                SELECT ProjectID, ProjectName
+                FROM t_Project
+                WHERE (TenantID = :tenant_id OR :tenant_id = 0)
                 ORDER BY ProjectName
-            """), {'industry': industry}).fetchall()
-            projects = [{'CompanyProjectID': r[0], 'ProjectName': r[1]} for r in rows]
+            """), {'tenant_id': tenant_id}).fetchall()
+            projects = [{'ProjectID': r[0], 'ProjectName': r[1]} for r in rows]
     except Exception as e:
         print(f"Error loading engineering_parameters projects: {e}")
     return render_template('engineering/parameters.html', projects=projects)
@@ -114,7 +113,8 @@ def engineering_parameters():
 @login_required
 @permission_required('ENGINEERING_ROUTING_VIEW')
 def routings():
-    industry = session.get('demo_industry', 'valve')
+    tenant_id = session.get('tenant_id', 1)
+    lang = session.get('lang', 'en')
 
     products = []
     work_centers = []
@@ -122,20 +122,32 @@ def routings():
     try:
         with db.engine.connect() as conn:
             prod_rows = conn.execute(text("""
-                SELECT ProductId, descEnglish 
-                FROM t_Product 
-                WHERE DemoIndustryCode = :industry
+                SELECT ProductId, descEnglish, descFarsi
+                FROM t_Product
+                WHERE (TenantID = :tenant_id OR :tenant_id = 0)
                 ORDER BY descEnglish
-            """), {'industry': industry}).fetchall()
-            products = [{'ProductId': r[0], 'descEnglish': r[1]} for r in prod_rows]
+            """), {'tenant_id': tenant_id}).fetchall()
+
+            products = [{
+                'ProductId':   r[0],
+                'descEnglish': r[1] or '',
+                'descFarsi':   r[2] or '',
+                'DisplayName': (r[2] or r[1] or r[0]) if lang == 'fa' else (r[1] or r[2] or r[0]),
+            } for r in prod_rows]
 
             wc_rows = conn.execute(text("""
-                SELECT WorkCenterID, Name 
-                FROM t_WorkCenter 
+                SELECT WorkCenterID, Name, NameLocal
+                FROM t_WorkCenter
                 WHERE IsActive = '1'
                 ORDER BY Name
             """)).fetchall()
-            work_centers = [{'WorkCenterID': r[0], 'Name': r[1]} for r in wc_rows]
+
+            work_centers = [{
+                'WorkCenterID': r[0],
+                'Name':         r[1] or '',
+                'NameLocal':    r[2] or '',
+                'DisplayName':  (r[2] or r[1] or r[0]) if lang == 'fa' else (r[1] or r[2] or r[0]),
+            } for r in wc_rows]
 
     except Exception as e:
         print(f"Error loading routings page data: {e}")
@@ -143,7 +155,6 @@ def routings():
     return render_template('engineering/routings.html',
                            products=products,
                            work_centers=work_centers)
-
 
 # ==================== NEW PAGE 4: ENGINEERING CHANGE ORDER (ECO) ====================
 

@@ -283,18 +283,8 @@ $(document).ready(function() {
             .done(function(s) {
                 $('#kpiTotal').text(s.totalParameters || 0);
                 $('#kpiActive').text(s.activeParameters || 0);
-                if (s.byCategory && s.byCategory.length > 0) {
-                    var catNames = s.byCategory.map(function(c) { return c.category; }).join(', ');
-                    $('#kpiByCategory').text(catNames || '0');
-                } else {
-                    $('#kpiByCategory').text('0');
-                }
-                if (s.byType && s.byType.length > 0) {
-                    var typeNames = s.byType.map(function(t) { return typeLabel(t.type); }).join(', ');
-                    $('#kpiByType').text(typeNames || '0');
-                } else {
-                    $('#kpiByType').text('0');
-                }
+                $('#kpiByCategory').text(s.byCategory ? s.byCategory.length : 0);
+                $('#kpiByType').text(s.byType ? s.byType.length : 0);
             })
             .fail(console.error);
     }
@@ -474,7 +464,50 @@ $(document).ready(function() {
         loadParameters();
     });
 
-    $('#importBtn').click(function() { alert(t('import_soon', 'CSV import coming soon')); });
+    function importCSV() {
+        var input = $('<input type="file" accept=".csv,.txt">').on('change', function(e) {
+            var file = e.target.files && e.target.files[0];
+            if (!file) return;
+
+            var fd = new FormData();
+            fd.append('file', file);
+
+            $.ajax({
+                url: '/api/bom/parameters/import',
+                method: 'POST',
+                data: fd,
+                processData: false,
+                contentType: false,
+                success: function(resp) {
+                    loadParameters();
+                    loadStats();
+
+                    var msg = 'Import completed.\n' +
+                              'Inserted: ' + (resp.inserted || 0) + '\n' +
+                              'Updated:  ' + (resp.updated  || 0) + '\n' +
+                              'Skipped:  ' + (resp.skipped  || 0) + '\n' +
+                              'Encoding: ' + (resp.encoding || '?') + '\n' +
+                              'Delimiter: ' + (resp.delimiter === '\t' ? 'TAB' : resp.delimiter);
+
+                    if (resp.errors && resp.errors.length) {
+                        msg += '\n\nErrors:\n' + resp.errors.slice(0, 20).join('\n');
+                        if (resp.errors.length > 20) {
+                            msg += '\n…and ' + (resp.errors.length - 20) + ' more.';
+                        }
+                    }
+                    alert(msg);
+                },
+                error: function(xhr) {
+                    var err = (xhr.responseJSON && xhr.responseJSON.error)
+                              ? xhr.responseJSON.error : 'Unknown error';
+                    alert('Import failed: ' + err);
+                }
+            });
+        });
+        input.click();
+    }
+
+    $('#importBtn').click(importCSV);
     $('#exportBtn').click(function() { window.location.href = '/api/bom/parameters/export'; });
 
     // ================================================================

@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}{{ get_translation('admin.tenant_branding.edit_title', 'Edit branding') }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2 class="page-title">
+        {{ get_translation('admin.tenant_branding.edit_title', 'Edit branding') }}
+        <small class="text-muted">&middot; ID {{ tenant.TenantID }}</small>
+    </h2>
+    <a class="btn btn-outline-secondary" href="{{ url_for('admin.tenant_branding') }}">
+        {{ get_translation('global.cancel', 'Cancel') }}
+    </a>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button class="btn-close" data-bs-dismiss="alert" type="button"></button>
+        </div>
+    {% endfor %}
+{% endwith %}
+
+<form method="post" enctype="multipart/form-data" class="row g-4" style="max-width: 960px;">
+
+    <div class="col-lg-7">
+        <div class="mb-3">
+            <label class="form-label" for="company_name">
+                {{ get_translation('admin.tenant_branding.company_name', 'Company name') }}
+            </label>
+            <input class="form-control" id="company_name" name="company_name" type="text"
+                   maxlength="200" required value="{{ tenant.CompanyName or '' }}">
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="company_name_local">
+                {{ get_translation('admin.tenant_branding.company_name_local', 'Company name in Persian') }}
+            </label>
+            <input class="form-control" id="company_name_local" name="company_name_local" type="text"
+                   dir="rtl" maxlength="200" value="{{ tenant.CompanyNameLocal or '' }}">
+            <div class="form-text">
+                {{ get_translation('admin.tenant_branding.company_name_local_help', 'Shown instead of the name above when the interface is in Persian. Leave empty to use the name above.') }}
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="website_url">
+                {{ get_translation('admin.tenant_branding.website', 'Website') }}
+            </label>
+            <input class="form-control" id="website_url" name="website_url" type="text"
+                   dir="ltr" inputmode="url" maxlength="500" placeholder="https://example.com"
+                   value="{{ tenant.WebsiteURL or '' }}">
+            <div class="form-text">
+                {{ get_translation('admin.tenant_branding.website_help', 'Shown as a link next to the logo. Leave empty to hide it.') }}
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="primary_color">
+                {{ get_translation('admin.tenant_branding.color', 'Colour') }}
+            </label>
+            <div class="d-flex align-items-center gap-2">
+                <input class="form-control form-control-color" id="primary_color" name="primary_color"
+                       type="color" value="{{ tenant.PrimaryColorSafe or '#2c3e50' }}">
+                <code id="colorHex">{{ tenant.PrimaryColorSafe or '#2c3e50' }}</code>
+            </div>
+            <div class="form-text">
+                {{ get_translation('admin.tenant_branding.color_help', 'Used for the sidebar, headers and buttons. Text colour adjusts automatically so it stays readable.') }}
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="logo">
+                {{ get_translation('admin.tenant_branding.logo', 'Logo') }}
+            </label>
+            <input class="form-control" id="logo" name="logo" type="file"
+                   accept="image/png,image/jpeg,image/webp">
+            <div class="form-text">
+                {{ get_translation('admin.tenant_branding.logo_help', 'PNG, JPG or WebP, up to 1 MB. A wide logo with a transparent background works best; it is shown 32 px tall.') }}
+            </div>
+            {% if tenant.LogoURL %}
+            <div class="form-check mt-2">
+                <input class="form-check-input" id="remove_logo" name="remove_logo" type="checkbox" value="1">
+                <label class="form-check-label" for="remove_logo">
+                    {{ get_translation('admin.tenant_branding.remove_logo', 'Remove the current logo') }}
+                </label>
+            </div>
+            {% endif %}
+        </div>
+
+        <button class="btn btn-primary" type="submit">
+            {{ get_translation('admin.tenant_branding.save', 'Save changes') }}
+        </button>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="form-label">{{ get_translation('admin.tenant_branding.preview', 'Preview: on a light page and on the sidebar') }}</div>
+        <div class="brand-preview brand-preview-light">
+            <img class="brand-logo" id="previewLogoLight" alt=""
+                 {% if tenant.LogoURL %}src="{{ tenant.LogoURL }}"{% else %}hidden{% endif %}>
+            <span class="preview-name"></span>
+        </div>
+        <div class="brand-preview brand-preview-dark" id="previewDark">
+            <img class="brand-logo" id="previewLogoDark" alt=""
+                 {% if tenant.LogoURL %}src="{{ tenant.LogoURL }}"{% else %}hidden{% endif %}>
+            <span class="preview-name"></span>
+        </div>
+    </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    var trans = {};
+
+    function syncNamePreview() {
+        var value = document.getElementById('company_name').value.trim();
+        document.querySelectorAll('.preview-name').forEach(function (el) {
+            el.textContent = value;
+        });
+    }
+
+    // Same rule as build_brand_palette() on the server: darken the colour
+    // until white text reaches WCAG AA (4.5:1). This is what the sidebar uses.
+    function relLuminance(rgb) {
+        var c = rgb.map(function (v) {
+            v = v / 255;
+            return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    }
+
+    function sidebarShade(hex) {
+        var rgb = [1, 3, 5].map(function (i) { return parseInt(hex.substr(i, 2), 16); });
+        var factor = 1.0;
+        var cur = rgb.slice();
+        while (1.05 / (relLuminance(cur) + 0.05) < 4.5 && factor > 0.2) {
+            factor -= 0.05;
+            cur = rgb.map(function (v) { return v * factor; });
+        }
+        return 'rgb(' + cur.map(function (v) { return Math.round(v); }).join(',') + ')';
+    }
+
+    function syncColorPreview() {
+        var color = document.getElementById('primary_color').value;
+        document.getElementById('colorHex').textContent = color;
+        document.getElementById('previewDark').style.background = sidebarShade(color);
+    }
+
+    function showLogoPreview(src) {
+        ['previewLogoLight', 'previewLogoDark'].forEach(function (id) {
+            var img = document.getElementById(id);
+            if (src) { img.src = src; img.hidden = false; } else { img.removeAttribute('src'); img.hidden = true; }
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        syncNamePreview();
+        syncColorPreview();
+
+        document.getElementById('company_name').addEventListener('input', syncNamePreview);
+        document.getElementById('primary_color').addEventListener('input', syncColorPreview);
+
+        document.getElementById('logo').addEventListener('change', function (e) {
+            var file = e.target.files && e.target.files[0];
+            if (!file) { return; }
+            var reader = new FileReader();
+            reader.onload = function (ev) { showLogoPreview(ev.target.result); };
+            reader.readAsDataURL(file);
+        });
+
+        var remove = document.getElementById('remove_logo');
+        if (remove) {
+            remove.addEventListener('change', function () {
+                if (remove.checked) { showLogoPreview(null); }
+            });
+        }
+    });
+</script>
+{% endblock %}
