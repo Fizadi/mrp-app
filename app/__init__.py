@@ -205,6 +205,9 @@ def create_app(config_class=Config):
     # --- SYNC (Hamkaran → MRP generic sync registry) ---
     from app.core.sync_api import sync_bp
 
+    # --- GLOBAL DATE DISPLAY API (session-aware, DimDate-backed) ---
+    from app.core.date_api import date_utils_bp
+
     # --- FINANCE (4 pages) ---
     try:
         from app.modules.finance import finance_bp, finance_api_bp
@@ -312,6 +315,9 @@ def create_app(config_class=Config):
     # SYNC — generic Hamkaran sync registry (POST /api/sync/<scope>)
     app.register_blueprint(sync_bp)
     print("✅ sync_bp registered")
+
+    # GLOBAL DATE DISPLAY API — used by static/js/date-utils.js
+    app.register_blueprint(date_utils_bp)
 
     if quality_api:
         app.register_blueprint(quality_api, url_prefix='/api/quality')

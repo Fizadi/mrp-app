@@ -157,27 +157,35 @@ def get_user(user_id):
         if not row:
             return jsonify({'success': False, 'error': 'User not found or access denied'}), 404
 
+        m = row._mapping
+
         user_roles = []
-        if row[9]:
-            try: user_roles = json.loads(row[9]) if isinstance(row[9], str) else row[9]
-            except Exception: pass
+        if m['UserRoles']:
+            try:
+                user_roles = json.loads(m['UserRoles']) if isinstance(m['UserRoles'], str) else m['UserRoles']
+            except Exception:
+                pass
 
         permissions = {}
-        if row[10]:
-            try: permissions = json.loads(row[10]) if isinstance(row[10], str) else row[10]
-            except Exception: pass
+        if m['Permissions']:
+            try:
+                permissions = json.loads(m['Permissions']) if isinstance(m['Permissions'], str) else m['Permissions']
+            except Exception:
+                pass
 
         user = {
-            'UserID': row[0], 'Username': row[1], 'Email': row[2],
-            'FullName': row[3], 'FullNameLocal': row[4] or '',
-            'Department': row[5] or '', 'Position': row[6] or '',
-            'IsActive': _truthy(row[7]), 'UserType': row[8] or 'Internal',
+            'UserID': m['UserID'], 'Username': m['Username'], 'Email': m['Email'],
+            'FullName': m['FullName'], 'FullNameLocal': m['FullNameLocal'] or '',
+            'Department': m['Department'] or '', 'Position': m['Position'] or '',
+            'IsActive': _truthy(m['IsActive']), 'UserType': m['UserType'] or 'Internal',
             'UserRoles': user_roles, 'Roles': user_roles,
-            'Permissions': permissions, 'MustChangePassword': _truthy(row[11]),
-            'LastLogin': row[12] if row[12] else None, 'CreatedDate': row[13] if row[13] else None,
-            'EmployeeID': row[14] if row[14] else '', 'LanguageCode': row[15] if row[15] else 'en',
-            'DefaultCalendar': row[34] if len(row) > 34 and row[34] else 'gregorian',
-            'TenantID': row[35]
+            'Permissions': permissions, 'MustChangePassword': _truthy(m['MustChangePassword']),
+            'LastLogin': m['LastLogin'] if m['LastLogin'] else None,
+            'CreatedDate': m['CreatedDate'] if m['CreatedDate'] else None,
+            'EmployeeID': m['EmployeeID'] if m['EmployeeID'] else '',
+            'LanguageCode': m['LanguageCode'] if m['LanguageCode'] else 'en',
+            'DefaultCalendar': m['DefaultCalendar'] or 'gregorian',
+            'TenantID': m['TenantID']
         }
 
         roles_rows = conn.execute(

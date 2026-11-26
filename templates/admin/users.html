@@ -545,7 +545,6 @@ function renderUsers() {
                 ${isActive 
                     ? `<button class="btn btn-sm btn-outline-warning deactivate-user" data-id="${userId}"><i class="fas fa-user-slash"></i></button>` 
                     : `<button class="btn btn-sm btn-outline-success activate-user" data-id="${userId}"><i class="fas fa-user-check"></i></button>`}
-                <button class="btn btn-sm btn-outline-danger delete-user" data-id="${userId}"><i class="fas fa-trash"></i></button>
             </td>
         </tr>`;
     });
@@ -628,13 +627,6 @@ $(document).on('click', '.activate-user', async function() {
     const id = $(this).data('id');
     if (confirm('Activate this user?')) {
         await toggleUserStatus(id, true);
-    }
-});
-
-$(document).on('click', '.delete-user', async function() {
-    const id = $(this).data('id');
-    if (confirm('Delete this user? This action cannot be undone.')) {
-        await deleteUser(id);
     }
 });
 
@@ -806,26 +798,6 @@ async function toggleUserStatus(id, isActive) {
     } catch (err) {
         console.error('Error updating user status:', err);
         showToast('Error updating user status', 'error');
-    }
-}
-
-// ============================================================
-// DELETE USER
-// ============================================================
-
-async function deleteUser(id) {
-    try {
-        const res = await fetch(`/api/admin/users/${id}`, { method: 'DELETE' });
-        const data = await res.json();
-        if (data.success) {
-            showToast('User deleted successfully');
-            loadUsers();
-        } else {
-            showToast(data.error || 'Error deleting user', 'error');
-        }
-    } catch (err) {
-        console.error('Error deleting user:', err);
-        showToast('Error deleting user', 'error');
     }
 }
 
