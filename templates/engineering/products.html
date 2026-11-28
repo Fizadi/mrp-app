@@ -218,6 +218,23 @@
 $(document).ready(function() {
     var currentEditId = null;
 
+    function escapeHtml(value) {
+        return $('<div/>').text(value == null ? '' : value).html();
+    }
+
+    function formatNumber(value) {
+        var num = Number(value || 0);
+        if (!isFinite(num)) num = 0;
+        return num.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 4 });
+    }
+
+    function localizeProcurementType(value) {
+        if (!value) return '';
+        if (value === 'Manufactured') return window.i18n.t('engineering.products.type.manufactured', value);
+        if (value === 'Purchased') return window.i18n.t('engineering.products.type.purchased', value);
+        return value;
+    }
+
     // Load KPI stats
     function loadStats() {
         $.get('/api/bom/products/stats')
@@ -250,15 +267,20 @@ $(document).ready(function() {
                     return;
                 }
                 products.forEach(function(p) {
+                    var description = window.currentLanguage === 'fa'
+                        ? (p.ProductNameFarsi || p.ProductName || '')
+                        : (p.ProductName || '');
+                    var currency = p.Currency || 'USD';
+                    var procurementType = localizeProcurementType(p.ProcurementType);
                     var row = '<tr>' +
-                        '<td><a href="/engineering/product/' + encodeURIComponent(p.ProductId) + '">' + p.ProductId + '</a></td>' +
-                        '<td>' + (p.ProductName || '') + '</td>' +
-                        '<td>' + p.UOM + '</td>' +
-                        '<td>' + (p.StandardCost || 0).toFixed(2) + '</td>' +
-                        '<td>' + p.ProcurementType + '</td>' +
+                        '<td><a href="/engineering/product/' + encodeURIComponent(p.ProductId) + '">' + escapeHtml(p.ProductId) + '</a></td>' +
+                        '<td>' + escapeHtml(description) + '</td>' +
+                        '<td>' + escapeHtml(p.UOM || '') + '</td>' +
+                        '<td>' + escapeHtml(currency) + ' ' + formatNumber(p.StandardCost) + '</td>' +
+                        '<td>' + escapeHtml(procurementType) + '</td>' +
                         '<td>' + (p.WarrantyMonths || 0) + '</td>' +
-                        '<td><button class="btn btn-sm btn-warning edit-product" data-id="' + p.ProductId + '">Edit</button> ' +
-                        '<button class="btn btn-sm btn-danger delete-product" data-id="' + p.ProductId + '">Delete</button></td>' +
+                        '<td><button class="btn btn-sm btn-warning edit-product" data-id="' + escapeHtml(p.ProductId) + '">' + window.i18n.t('edit', 'Edit') + '</button> ' +
+                        '<button class="btn btn-sm btn-danger delete-product" data-id="' + escapeHtml(p.ProductId) + '">' + window.i18n.t('delete', 'Delete') + '</button></td>' +
                         '</tr>';
                     $tbody.append(row);
                 });

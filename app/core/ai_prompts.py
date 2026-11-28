@@ -29,6 +29,7 @@ RULES:
 11. ALWAYS add a "search_hint" field:
     - Inside "opportunity" for opportunity context.
     - Inside "company" for customer context.
+    - Inside "quote" for quote context.
     A short string of distinguishing keywords (company name + any
     topic/product/person mentioned). Used to locate existing records.
     Example: "Nargan DCC valve" or "Peyma Bargh transformer".
@@ -175,15 +176,37 @@ CONTEXT_SCHEMAS = {
 
     # -----------------------------------------------------------------------
     'quote': {
-        'description': 'Parse email/thread into a quote note + activity.',
+        'description': (
+            'Parse email/thread into a new or updated Quote: subject, currency, '
+            'tax rate, valid-until date, notes, source opportunity/customer hint '
+            'and optional product lines.'
+        ),
         'schema': """
 {
   "intent": "create" | "update",
   "entities": {
     "quote": {
-      "subject": "string",
-      "notes": "string"
+      "quote_number": "string (only if explicitly mentioned)",
+      "subject": "string (short English/Latin quote subject)",
+      "subject_fa": "string (Persian subject if present, otherwise omit)",
+      "notes": "string",
+      "currency": "USD|IRR|AED|EUR (only if explicitly stated)",
+      "tax_rate": number (percent, e.g. 9 for 9%),
+      "valid_until": "YYYY-MM-DD",
+      "opportunity_hint": "string (name/topic of the related opportunity if mentioned)",
+      "customer_name": "string (customer/company name if mentioned)",
+      "search_hint": "string (distinguishing keywords for finding an existing quote)"
     },
+    "line_items": [
+      {
+        "product": "string",
+        "product_id": "string (only if explicitly stated)",
+        "quantity": number,
+        "unit_price": number,
+        "currency": "USD|IRR|AED|EUR",
+        "notes": "string"
+      }
+    ],
     "activity": {
       "activity_type": "Call|Meeting|Email|Note",
       "subject": "string",
@@ -279,6 +302,37 @@ EXAMPLE OUTPUT:
         "job_title": "Procurement Manager",
         "phones": [{"value": "0912-5551234", "type": "Mobile"}]
       }
+    ]
+  },
+  "warnings": []
+}
+""",
+
+    'quote': """
+EXAMPLE INPUT:
+"Please prepare a quote for SheedSun Co. for the 5 MW solar plant project.
+Valid until 2026-12-15. Currency IRR, VAT 9%.
+Supply 1200 mono solar panels, 600 string inverters and 1 transformer.
+Notes: Delivery to_site in 45 days, warranty 10 years."
+
+EXAMPLE OUTPUT:
+{
+  "intent": "create",
+  "entities": {
+    "quote": {
+      "subject": "5 MW Solar Plant Package",
+      "currency": "IRR",
+      "tax_rate": 9,
+      "valid_until": "2026-12-15",
+      "notes": "Delivery on site in 45 days, warranty 10 years",
+      "opportunity_hint": "5 MW solar plant",
+      "customer_name": "SheedSun Co.",
+      "search_hint": "SheedSun 5 MW solar plant"
+    },
+    "line_items": [
+      {"product": "mono solar panel", "quantity": 1200},
+      {"product": "string inverter", "quantity": 600},
+      {"product": "transformer", "quantity": 1}
     ]
   },
   "warnings": []

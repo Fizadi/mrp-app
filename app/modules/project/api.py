@@ -482,12 +482,13 @@ def get_milestones(project_id):
     engine = get_engine()
     with engine.connect() as conn:
         rows = conn.execute(text("""
-            SELECT MilestoneID, MilestoneName, DueDateKey, CompletionDateKey, Status
+            SELECT MilestoneID, MilestoneName, MilestoneNameLocal, DueDateKey, CompletionDateKey, Status
             FROM t_ProjectMilestones WHERE ProjectID = :pid ORDER BY TRY_CAST(DueDateKey AS INT)
         """), {'pid': project_id}).fetchall()
     return jsonify([{
         'id': r._mapping['MilestoneID'],
         'name': r._mapping['MilestoneName'],
+        'name_farsi': r._mapping['MilestoneNameLocal'] or r._mapping['MilestoneName'],
         'planned_date': r._mapping['DueDateKey'],
         'planned_date_formatted': format_date(r._mapping['DueDateKey']) if r._mapping['DueDateKey'] else '',
         'actual_date': r._mapping['CompletionDateKey'],
@@ -609,12 +610,25 @@ def get_products(project_id):
     engine = get_engine()
     with engine.connect() as conn:
         rows = conn.execute(text("""
-            SELECT ProductID, RequiredQuantity, UnitPrice,
-                   (TRY_CAST(RequiredQuantity AS DECIMAL(18,4)) * TRY_CAST(UnitPrice AS DECIMAL(18,4))) as TotalPrice
-            FROM t_ProjectProducts WHERE ProjectID = :pid
+            SELECT pp.ProductID, prod.descEnglish, prod.descFarsi,
+                   pp.RequiredQuantity, pp.UnitPrice,
+                   (TRY_CAST(pp.RequiredQuantity AS DECIMAL(18,4)) * TRY_CAST(pp.UnitPrice AS DECIMAL(18,4))) as TotalPrice,
+                   ISNULL(NULLIF(LTRIM(RTRIM(fin.Currency)), ''), 'IRR') as Currency
+            FROM t_ProjectProducts pp
+            LEFT JOIN t_Product prod ON pp.ProductID = prod.ProductId
+            OUTER APPLY (
+                SELECT TOP 1 pf.Currency
+                FROM t_ProjectFinancials pf
+                WHERE pf.ProjectID = pp.ProjectID
+                ORDER BY pf.LastUpdatedDateKey DESC, pf.FinancialID DESC
+            ) fin
+            WHERE pp.ProjectID = :pid
         """), {'pid': project_id}).fetchall()
     return jsonify([{
         'id': r._mapping['ProductID'],
+        'name': r._mapping['descEnglish'] or r._mapping['ProductID'],
+        'name_farsi': r._mapping['descFarsi'] or r._mapping['descEnglish'] or r._mapping['ProductID'],
+        'currency': r._mapping['Currency'] or 'IRR',
         'qty': r._mapping['RequiredQuantity'],
         'unit_price': float(r._mapping['UnitPrice'] or 0),
         'total': float(r._mapping['TotalPrice'] or 0)
@@ -1054,19 +1068,22 @@ def export_deliverables(project_id):
 def get_customer_projects():
     status_filter = request.args.get('status', '')
     company_filter = request.args.get('company', '')
-    industry = _current_industry()
+    tenant_id = session.get('tenant_id', 1)
+    tenant_filter = "(TenantID = :tid OR :tid = 0)"
 
     engine = get_engine()
     with engine.connect() as conn:
         sql = """
             SELECT cp.CustomerProjectID, c.Name as CompanyName, cp.ProjectName,
                    cp.Location, cp.Value, cp.Status, cp.StartDateKey, cp.EndDateKey,
-                   (SELECT COUNT(*) FROM t_Project WHERE CustomerProjectID = cp.CustomerProjectID) as LinkedCount
+                   (SELECT COUNT(*) FROM t_Project p
+                    WHERE p.CustomerProjectID = cp.CustomerProjectID
+                      AND (p.TenantID = :tid OR :tid = 0)) as LinkedCount
             FROM t_CustomerProject cp
             LEFT JOIN t_companies c ON cp.CompanyID = c.companyID
-            WHERE (cp.DemoIndustryCode = :industry OR cp.DemoIndustryCode IS NULL)
+            WHERE (cp.TenantID = :tid OR :tid = 0)
         """
-        params = {'industry': industry}
+        params = {'tid': tenant_id}
         if status_filter:
             sql += " AND cp.Status = :status"
             params['status'] = status_filter
@@ -1077,12 +1094,12 @@ def get_customer_projects():
 
         rows = conn.execute(text(sql), params).fetchall()
 
-        total = conn.execute(text(f"SELECT COUNT(*) FROM t_CustomerProject WHERE {_industry_filter()}"), {'industry': industry}).scalar() or 0
-        active = conn.execute(text(f"SELECT COUNT(*) FROM t_CustomerProject WHERE Status = 'Active' AND {_industry_filter()}"), {'industry': industry}).scalar() or 0
-        completed = conn.execute(text(f"SELECT COUNT(*) FROM t_CustomerProject WHERE Status = 'Completed' AND {_industry_filter()}"), {'industry': industry}).scalar() or 0
-        on_hold = conn.execute(text(f"SELECT COUNT(*) FROM t_CustomerProject WHERE Status = 'On Hold' AND {_industry_filter()}"), {'industry': industry}).scalar() or 0
+        total = conn.execute(text(f"SELECT COUNT(*) FROM t_CustomerProject WHERE {tenant_filter}"), {'tid': tenant_id}).scalar() or 0
+        active = conn.execute(text(f"SELECT COUNT(*) FROM t_CustomerProject WHERE Status = 'Active' AND {tenant_filter}"), {'tid': tenant_id}).scalar() or 0
+        completed = conn.execute(text(f"SELECT COUNT(*) FROM t_CustomerProject WHERE Status = 'Completed' AND {tenant_filter}"), {'tid': tenant_id}).scalar() or 0
+        on_hold = conn.execute(text(f"SELECT COUNT(*) FROM t_CustomerProject WHERE Status = 'On Hold' AND {tenant_filter}"), {'tid': tenant_id}).scalar() or 0
 
-        companies = conn.execute(text("SELECT companyID, Name FROM t_companies WHERE IsCustomer = '1'")).fetchall()
+        companies = conn.execute(text(f"SELECT companyID, Name FROM t_companies WHERE IsCustomer = '1' AND {tenant_filter}"), {'tid': tenant_id}).fetchall()
 
         return jsonify({
             'kpis': {'total': total, 'active': active, 'completed': completed, 'on_hold': on_hold},
@@ -1107,6 +1124,7 @@ def get_customer_projects():
 @api_bp.route('/customer_project/<string:cp_id>')
 @login_required
 def get_customer_project_detail(cp_id):
+    tenant_id = session.get('tenant_id', 1)
     engine = get_engine()
     with engine.connect() as conn:
         proj = conn.execute(text("""
@@ -1115,20 +1133,26 @@ def get_customer_project_detail(cp_id):
             FROM t_CustomerProject cp
             LEFT JOIN t_companies c ON cp.CompanyID = c.companyID
             WHERE cp.CustomerProjectID = :pid
-        """), {'pid': cp_id}).fetchone()
+              AND (cp.TenantID = :tid OR :tid = 0)
+        """), {'pid': cp_id, 'tid': tenant_id}).fetchone()
         if not proj:
             return jsonify({'error': 'Not found'}), 404
         pm = proj._mapping
 
         internal = conn.execute(text("""
             SELECT ProjectID, ProjectName, Status, PercentComplete
-            FROM t_Project WHERE CustomerProjectID = :pid
-        """), {'pid': cp_id}).fetchall()
+            FROM t_Project
+            WHERE CustomerProjectID = :pid
+              AND (TenantID = :tid OR :tid = 0)
+        """), {'pid': cp_id, 'tid': tenant_id}).fetchall()
 
         contacts = conn.execute(text("""
-            SELECT ContactID, ContactName, ContactRole, IsActive
-            FROM t_ProjectContact WHERE CustomerProjectID = :pid
-        """), {'pid': cp_id}).fetchall()
+            SELECT pc.ContactID, pc.ContactName, pc.ContactRole, pc.IsActive
+            FROM t_ProjectContact pc
+            INNER JOIN t_CustomerProject cp ON pc.CustomerProjectID = cp.CustomerProjectID
+            WHERE pc.CustomerProjectID = :pid
+              AND (cp.TenantID = :tid OR :tid = 0)
+        """), {'pid': cp_id, 'tid': tenant_id}).fetchall()
 
         return jsonify({
             'project': {
@@ -1161,14 +1185,24 @@ def get_customer_project_detail(cp_id):
 @login_required
 def create_customer_project():
     data = request.json or {}
+    tenant_id = session.get('tenant_id', 1)
     engine = get_engine()
     created_by = current_user.get_id() if current_user.is_authenticated else None
     try:
         with engine.begin() as conn:
+            company_ok = conn.execute(text("""
+                SELECT COUNT(*) FROM t_companies
+                WHERE companyID = :company AND (TenantID = :tid OR :tid = 0)
+            """), {'company': data['company_id'], 'tid': tenant_id}).scalar()
+            if not company_ok:
+                return jsonify({'success': False, 'error': 'Company does not belong to this tenant'}), 400
+
             conn.execute(text("""
                 INSERT INTO t_CustomerProject
-                (CustomerProjectID, CompanyID, ProjectName, Description, Location, Value, Status, StartDateKey, EndDateKey, CreatedByUserID)
-                VALUES (:id, :company, :name, :desc, :loc, :value, :status, :start, :end, :created_by)
+                (CustomerProjectID, CompanyID, ProjectName, Description, Location, Value, Status,
+                 StartDateKey, EndDateKey, CreatedAt, CreatedByUserID, TenantID)
+                VALUES (:id, :company, :name, :desc, :loc, :value, :status, :start, :end,
+                        :created_at, :created_by, :tid)
             """), {
                 'id': data.get('customer_project_id') or _new_id(),
                 'company': data['company_id'],
@@ -1179,7 +1213,9 @@ def create_customer_project():
                 'status': data.get('status', 'Active'),
                 'start': str(data.get('start_date_key')) if data.get('start_date_key') else None,
                 'end': str(data.get('end_date_key')) if data.get('end_date_key') else None,
-                'created_by': created_by
+                'created_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+                'created_by': created_by,
+                'tid': tenant_id
             })
         return jsonify({'success': True})
     except Exception as e:

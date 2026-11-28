@@ -261,7 +261,7 @@
 
 <!-- ================= CUSTOMER DETAIL MODAL (kept) ================= -->
 <div class="modal fade" id="customerDetailModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title">{{ get_translation('crm.customers.detail_title', 'Customer Detail') }}</h5>
@@ -306,6 +306,21 @@ function escapeHtml(str) {
     });
 }
 function el(id) { return document.getElementById(id); }
+
+function formatNumber(value) {
+    var num = Number(value || 0);
+    if (!isFinite(num)) num = 0;
+    return num.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 4 });
+}
+
+function quoteStatusBadge(status) {
+    var s = String(status || '').toLowerCase();
+    if (s === 'sent')       return 'bg-primary';
+    if (s === 'accepted')   return 'bg-success';
+    if (s === 'rejected')   return 'bg-danger';
+    if (s === 'superseded') return 'bg-warning text-dark';
+    return 'bg-secondary';
+}
 
 function showToast(message, type) {
     type = type || 'success';
@@ -428,6 +443,13 @@ function loadCustomerDetail(customerId) {
 
     fetchJSON('/api/crm/customers/' + encodeURIComponent(customerId))
         .then(function (data) {
+            return fetchJSON('/api/crm/quotes?customer_id=' + encodeURIComponent(customerId))
+                .then(function (quotes) { return { customer: data, quotes: quotes || [], quoteError: false }; })
+                .catch(function () { return { customer: data, quotes: [], quoteError: true }; });
+        })
+        .then(function (res) {
+            var data = res.customer;
+            var quotes = res.quotes;
             var html = '<table class="table table-bordered">' +
                 '<tr><th style="width:35%">' + t('crm.customers.customer_name', 'Customer Name') + '</th><td>' + escapeHtml(data.name || '') + '</td></tr>' +
                 '<tr><th>' + t('crm.customers.address', 'Address') + '</th><td>' + escapeHtml(data.address || '—') + '</td></tr>' +
@@ -445,7 +467,7 @@ function loadCustomerDetail(customerId) {
                 data.opportunities.forEach(function (opp) {
                     html += '<tr>' +
                         '<td><a href="/crm/opportunity/' + opp.opportunity_id + '">' + escapeHtml(opp.name || '') + '</a></td>' +
-                        '<td>$' + Number(opp.value || 0).toLocaleString() + '</td>' +
+                        '<td>$' + formatNumber(opp.value) + '</td>' +
                         '<td>' + escapeHtml(opp.stage || '') + '</td>' +
                         '<td><span class="badge ' + (opp.status === 'Open' ? 'bg-primary' : 'bg-secondary') + '">' +
                             escapeHtml(opp.status || '') + '</span></td>' +
@@ -454,6 +476,46 @@ function loadCustomerDetail(customerId) {
                 html += '</tbody></table>';
             } else {
                 html += '<p class="text-muted mt-3">' + t('crm.customers.no_opportunities', 'No opportunities for this customer.') + '</p>';
+            }
+
+            html += '<h6 class="mt-4">' + t('crm.customers.quotes', 'Quotes') + '</h6>';
+            if (quotes.length) {
+                html += '<table class="table table-sm"><thead class="table-dark"><tr>' +
+                    '<th>' + t('crm.quotes.quote_number', 'Quote #') + '</th>' +
+                    '<th>' + t('crm.quote.subject', 'Subject') + '</th>' +
+                    '<th>' + t('crm.quotes.total_amount', 'Total Amount') + '</th>' +
+                    '<th>' + t('crm.quotes.currency', 'Currency') + '</th>' +
+                    '<th>' + t('global.status', 'Status') + '</th>' +
+                    '<th>' + t('crm.quotes.valid_until', 'Valid Until') + '</th>' +
+                '</tr></thead><tbody>';
+                quotes.forEach(function (q) {
+                    var label = (q.quote_number || '') + (q.revision ? ' · R' + q.revision : '');
+                    var status = q.status || '';
+                    var statusKey = 'crm.quote.status.' + status.toLowerCase().replace(/ /g, '_');
+                    var totalTxt = formatNumber(q.total_amount != null ? q.total_amount : q.total_with_tax) +
+                        ' ' + (q.currency || 'USD');
+                    var irrTxt = (q.total_irr != null && (q.currency || 'USD').toUpperCase() !== 'IRR')
+                        ? '<div class="small text-muted">' + escapeHtml(t('crm.quotes.irr_equivalent', 'IRR equivalent')) +
+                          ': ' + formatNumber(q.total_irr) + ' IRR</div>'
+                        : '';
+                    html += '<tr>' +
+                        '<td><a href="/crm/quote/' + encodeURIComponent(q.quote_id) + '">' + escapeHtml(label) + '</a></td>' +
+                        '<td>' + escapeHtml(q.subject || '—') + '</td>' +
+                        '<td>' + totalTxt + irrTxt + '</td>' +
+                        '<td>' + escapeHtml(q.currency || 'USD') + '</td>' +
+                        '<td><span class="badge ' + quoteStatusBadge(status) + '">' +
+                            escapeHtml(t(statusKey, status)) + '</span></td>' +
+                        '<td>' + escapeHtml(q.valid_until_date_formatted || '—') + '</td>' +
+                    '</tr>';
+                });
+                html += '</tbody></table>';
+            } else {
+                html += '<p class="text-muted">' + t('crm.customers.no_quotes', 'No quotes for this customer.') + '</p>';
+            }
+
+            if (res.quoteError) {
+                html += '<div class="alert alert-warning small py-2 mt-2">' +
+                    t('crm.customers.quotes_load_error', 'Quotes could not be loaded.') + '</div>';
             }
             body.innerHTML = html;
         })

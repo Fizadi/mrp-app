@@ -37,6 +37,14 @@ def quote_detail(quote_id):
     """Quote detail page"""
     return render_template('crm/quote_detail.html', quote_id=quote_id)
 
+@crm_bp.route('/quote/<string:quote_id>/print')
+@login_required
+@require_module('crm')
+@require_permission('SALES_VIEW')
+def quote_print(quote_id):
+    """Standalone, print-ready/PDF quotation with tenant branding."""
+    return render_template('crm/quote_print.html', quote_id=quote_id)
+
 @crm_bp.route('/customer-pricing')
 @login_required
 @require_module('crm')

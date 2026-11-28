@@ -1,7 +1,6 @@
 # app/modules/manufacturing/routes.py
 from flask import render_template, session, request, redirect, url_for
 from flask_login import login_required
-from app.core.context_processors import INDUSTRY_DATA
 from . import manufacturing_bp
 
 # ============================================================================
@@ -12,26 +11,11 @@ from . import manufacturing_bp
 @login_required
 def job_orders():
     """Job Orders page."""
-    demo_industry = session.get('demo_industry', 'valve')
-    industry_data = INDUSTRY_DATA.get(demo_industry, INDUSTRY_DATA['valve'])
-    
-    industries = []
-    for code, info in INDUSTRY_DATA.items():
-        industries.append({
-            'code': code,
-            'name': info['name'],
-            'icon': info['icon'],
-            'scenario': info['scenario']
-        })
-    
-    return render_template('manufacturing/job_orders.html', 
-                         demo_industry=demo_industry,
-                         industry_display=industry_data['name'],
-                         industry_icon=industry_data['icon'],
-                         industry_scenario=industry_data.get('scenario', ''),
-                         industry_description=industry_data.get('description', ''),
-                         sample_company=industry_data.get('sample_company', ''),
-                         industries=industries)
+    return render_template(
+        'manufacturing/job_orders.html',
+        initial_project_id=(request.args.get('project_id')
+                            or session.get('current_project_id', 'All'))
+    )
 
 
 @manufacturing_bp.route('/job-order/<string:order_id>')
@@ -39,9 +23,8 @@ def job_orders():
 @login_required
 def job_order_detail(order_id):
     """Job Order Detail page."""
-    return render_template('manufacturing/job_order_detail.html', 
-                         order_id=order_id,
-                         demo_industry=session.get('demo_industry', 'valve'))
+    return render_template('manufacturing/job_order_detail.html',
+                         order_id=order_id)
 
 
 @manufacturing_bp.route('/workstations')

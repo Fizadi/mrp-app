@@ -45,6 +45,63 @@ def _tenant_id():
     return session.get('tenant_id', 1)
 
 
+def _today_key():
+    return int(datetime.now().strftime('%Y%m%d'))
+
+
+def _rate_key(value):
+    if value is None or value == '':
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        try:
+            return int(float(value))
+        except (TypeError, ValueError):
+            return None
+
+
+def _fx_to_irr(conn, currency, date_key):
+    """Resolve a dated USD/base -> IRR rate from t_CurrencyRates.
+
+    Uses the latest active rate at or before the given date. If none exists,
+    falls back to the latest active rate on file.
+    """
+    base = str(currency or 'USD').strip().upper() or 'USD'
+    target = 'IRR'
+    key = _rate_key(date_key)
+    if base == target:
+        return {'rate': 1.0, 'date_key': key, 'source': 'base'}
+
+    params = {'base': base, 'target': target}
+    row = None
+    if key is not None:
+        row = conn.execute(text("""
+            SELECT TOP 1 DateKey, ExchangeRate, Source
+            FROM t_CurrencyRates
+            WHERE BaseCurrency = :base AND TargetCurrency = :target
+              AND (IsActive = '1' OR IsActive = 1 OR IsActive IS NULL)
+              AND TRY_CAST(DateKey AS INT) <= :dk
+            ORDER BY TRY_CAST(DateKey AS INT) DESC
+        """), {**params, 'dk': key}).fetchone()
+    if row is None:
+        row = conn.execute(text("""
+            SELECT TOP 1 DateKey, ExchangeRate, Source
+            FROM t_CurrencyRates
+            WHERE BaseCurrency = :base AND TargetCurrency = :target
+              AND (IsActive = '1' OR IsActive = 1 OR IsActive IS NULL)
+            ORDER BY TRY_CAST(DateKey AS INT) DESC
+        """), params).fetchone()
+    if row is None:
+        return {'rate': 1.0, 'date_key': None, 'source': 'missing'}
+
+    try:
+        rate = float(row[1])
+    except (TypeError, ValueError):
+        rate = 1.0
+    return {'rate': rate or 1.0, 'date_key': _rate_key(row[0]), 'source': row[2] or ''}
+
+
 def date_to_key(date_str):
     if not date_str:
         return None
@@ -499,6 +556,24 @@ def _write_pair(data, base_field):
     if fa is not None:
         fa = str(fa).strip() or None
     return base, fa
+
+
+def _notes_update(data, fa_column):
+    """Build partial Notes updates so one language is not wiped by the other."""
+    updates, params = [], {}
+    if 'notes' in data:
+        updates.append("Notes = :notes")
+        params['notes'] = data.get('notes')
+    if 'notesFa' in data:
+        fa, fa_present = data['notesFa'], True
+    elif 'notes_fa' in data:
+        fa, fa_present = data['notes_fa'], True
+    else:
+        fa, fa_present = None, False
+    if fa_present:
+        updates.append(f"{fa_column} = :notes_fa")
+        params['notes_fa'] = str(fa).strip() if fa is not None and str(fa).strip() else None
+    return updates, params
 
 
 @crm_api_bp.route('/opportunities', methods=['POST'])
@@ -1727,6 +1802,11 @@ def list_quotes():
                 try: return format_date(k)
                 except Exception: return ''
 
+            total_amount = float(m['TotalAmount']) if m['TotalAmount'] else 0
+            total_with_tax = float(m['TotalWithTax']) if m['TotalWithTax'] is not None else total_amount
+            quote_currency = m['Currency'] or 'USD'
+            fx = _fx_to_irr(conn, quote_currency, _today_key())
+
             quotes.append({
                 'quote_id': m['QuoteID'],
                 'quote_number': m['QuoteNumber'],
@@ -1739,11 +1819,16 @@ def list_quotes():
                 'subject': pick_localized(m, 'Subject'),
                 'valid_until_date_key': _to_int(vu),
                 'valid_until_date_formatted': _safe_format(vu),
-                'total_amount': float(m['TotalAmount']) if m['TotalAmount'] else 0,
-                'currency': m['Currency'] or 'USD',
+                'total_amount': total_amount,
+                'currency': quote_currency,
                 'tax_rate': float(m['TaxRate']) if m['TaxRate'] is not None else 0,
                 'tax_amount': float(m['TaxAmount']) if m['TaxAmount'] is not None else 0,
-                'total_with_tax': float(m['TotalWithTax']) if m['TotalWithTax'] is not None else 0,
+                'total_with_tax': total_with_tax,
+                'fx_rate_to_irr': fx['rate'],
+                'fx_rate_date_key': fx['date_key'],
+                'fx_rate_date_formatted': _safe_format(fx['date_key']),
+                'fx_source': fx['source'],
+                'total_irr': total_with_tax * fx['rate'],
                 'notes': pick_localized(m, 'Notes'),
                 'parent_quote_id': m['ParentQuoteID'],
                 'created_by_name': pick_localized(m, 'CreatedByName'),
@@ -1786,7 +1871,8 @@ def get_quote(quote_id):
             SELECT ql.LineID, ql.ProductID,
                    p.descEnglish AS ProductName,
                    p.descFarsi   AS ProductNameFa,
-                   ql.Quantity, ql.UnitPrice, ql.TotalPrice, ql.Notes, ql.Currency
+                   ql.Quantity, ql.UnitPrice, ql.TotalPrice,
+                   ql.Notes, ql.NotesLocal AS NotesFa, ql.Currency
             FROM t_QuoteLine ql
             LEFT JOIN t_Product p ON ql.ProductID = p.ProductId
             WHERE ql.QuoteID = :id
@@ -1805,9 +1891,16 @@ def get_quote(quote_id):
                 'quantity': float(lm['Quantity']) if lm['Quantity'] else 0,
                 'unit_price': float(lm['UnitPrice']) if lm['UnitPrice'] else 0,
                 'total_price': float(lm['TotalPrice']) if lm['TotalPrice'] else 0,
-                'notes': lm['Notes'],
+                'notes': pick_localized(lm, 'Notes'),
+                'notes_en': lm['Notes'],
+                'notes_fa': lm['NotesFa'],
                 'currency': lm['Currency'] or 'USD',
             })
+        total_amount = float(m['TotalAmount']) if m['TotalAmount'] else 0
+        total_with_tax = float(m['TotalWithTax']) if m['TotalWithTax'] is not None else total_amount
+        quote_currency = m['Currency'] or 'USD'
+        fx = _fx_to_irr(conn, quote_currency, _today_key())
+
         return jsonify({
             'quote_id': m['QuoteID'],
             'quote_number': m['QuoteNumber'],
@@ -1820,12 +1913,19 @@ def get_quote(quote_id):
             'subject': pick_localized(m, 'Subject'),
             'valid_until_date_key': vu,
             'valid_until_date_formatted': format_date(int(vu)) if vu else '',
-            'total_amount': float(m['TotalAmount']) if m['TotalAmount'] else 0,
-            'currency': m['Currency'] or 'USD',
+            'total_amount': total_amount,
+            'currency': quote_currency,
             'tax_rate': float(m['TaxRate']) if m['TaxRate'] is not None else 0,
             'tax_amount': float(m['TaxAmount']) if m['TaxAmount'] is not None else 0,
-            'total_with_tax': float(m['TotalWithTax']) if m['TotalWithTax'] is not None else 0,
+            'total_with_tax': total_with_tax,
+            'fx_rate_to_irr': fx['rate'],
+            'fx_rate_date_key': fx['date_key'],
+            'fx_rate_date_formatted': format_date(int(fx['date_key'])) if fx['date_key'] else '',
+            'fx_source': fx['source'],
+            'total_irr': total_with_tax * fx['rate'],
             'notes': pick_localized(m, 'Notes'),
+            'notes_en': m['Notes'],
+            'notes_fa': m['NotesFa'],
             'parent_quote_id': m['ParentQuoteID'],
             'created_date_key': cd,
             'created_date_formatted': format_date(int(cd)) if cd else '',
@@ -3210,10 +3310,10 @@ def update_quote(quote_id):
             s, s_fa = _write_pair(data, 'subject')
             updates += ["Subject = :subj", "SubjectFa = :subj_fa"]
             params['subj'] = s; params['subj_fa'] = s_fa
-        if 'notes' in data or 'notesFa' in data:
-            n, n_fa = _write_pair(data, 'notes')
-            updates += ["Notes = :notes", "NotesFa = :notes_fa"]
-            params['notes'] = n; params['notes_fa'] = n_fa
+        if any(k in data for k in ('notes', 'notesFa', 'notes_fa')):
+            note_updates, note_params = _notes_update(data, 'NotesFa')
+            updates += note_updates
+            params.update(note_params)
         if 'currency' in data:
             updates.append("Currency = :cur"); params['cur'] = data['currency']
         if 'tax_rate' in data:
@@ -3312,10 +3412,13 @@ def update_quote_line(line_id):
         total = round(qty * unit, 4)
         updates = ["Quantity = :qty", "UnitPrice = :unit", "TotalPrice = :total"]
         params = {'lid': line_id, 'qty': qty, 'unit': unit, 'total': total}
-        if 'notes' in data or 'notesFa' in data:
-            n, n_fa = _write_pair(data, 'notes')
-            updates += ["Notes = :notes", "NotesLocal = :notes_local"]
-            params['notes'] = n; params['notes_local'] = n_fa
+        if 'currency' in data and str(data['currency'] or '').strip():
+            updates.append("Currency = :cur")
+            params['cur'] = str(data['currency']).strip().upper()
+        if any(k in data for k in ('notes', 'notesFa', 'notes_fa')):
+            note_updates, note_params = _notes_update(data, 'NotesLocal')
+            updates += note_updates
+            params.update(note_params)
         conn.execute(text("UPDATE t_QuoteLine SET " + ", ".join(updates)
                           + " WHERE LineID = :lid"), params)
         _recalc_quote_totals(conn, quote_id)

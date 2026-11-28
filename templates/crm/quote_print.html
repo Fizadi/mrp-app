@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html dir="{{ 'rtl' if lang == 'fa' else 'ltr' }}" lang="{{ lang }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ get_translation('crm.quote.print.title', 'Quotation') }} — {{ tenant_company_name }}</title>
+    <style>
+        @page { size: A4 portrait; margin: 14mm; }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background: #e9ecef;
+            color: #212529;
+            font-family: Arial, "Segoe UI", Tahoma, sans-serif;
+            font-size: 12px;
+            line-height: 1.45;
+        }
+        .toolbar {
+            max-width: 210mm;
+            margin: 12px auto;
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+        .toolbar button {
+            border: 0;
+            border-radius: 5px;
+            background: {{ tenant_primary_color or '#0d6efd' }};
+            color: #fff;
+            padding: 8px 16px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .sheet {
+            max-width: 210mm;
+            min-height: 297mm;
+            margin: 0 auto 20px;
+            padding: 14mm;
+            background: #fff;
+            box-shadow: 0 0 12px rgba(0,0,0,.08);
+        }
+
+        .doc-header {
+            position: relative;
+            min-height: 86px;
+            border-bottom: 2px solid {{ tenant_primary_color or '#0d6efd' }};
+            padding-bottom: 10px;
+            direction: ltr;
+        }
+        .brand {
+            position: absolute;
+            top: 0;
+            right: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            direction: ltr;
+        }
+        .brand-text {
+            direction: {{ 'rtl' if lang == 'fa' else 'ltr' }};
+            text-align: {{ 'right' if lang == 'fa' else 'left' }};
+        }
+        .brand-name { font-size: 16px; font-weight: 700; line-height: 1.2; }
+        .brand-web { font-size: 10px; color: #6c757d; direction: ltr; }
+        .brand img { width: 62px; height: 62px; object-fit: contain; }
+        .doc-heading { padding-top: 16px; text-align: left; }
+        .doc-heading h1 { margin: 0; font-size: 26px; letter-spacing: .3px; }
+        .doc-heading .quote-no { margin-top: 3px; font-size: 13px; color: #555; direction: ltr; }
+
+        .meta {
+            margin-top: 18px;
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 4px 22px;
+        }
+        .meta-row {
+            display: flex;
+            gap: 8px;
+            padding: 4px 0;
+            border-bottom: 1px dotted #dee2e6;
+        }
+        .meta-label { min-width: 95px; color: #6c757d; font-weight: 600; }
+        .meta-value { flex: 1; font-weight: 500; overflow-wrap: anywhere; }
+
+        .section-title {
+            margin: 22px 0 8px;
+            font-size: 13px;
+            font-weight: 700;
+            color: {{ tenant_primary_dark or '#084298' }};
+        }
+
+        table { width: 100%; border-collapse: collapse; }
+        table.lines th, table.lines td {
+            border: 1px solid #c8ced4;
+            padding: 7px 8px;
+            vertical-align: top;
+        }
+        table.lines thead th { background: #f1f3f5; font-size: 11px; text-align: center; }
+        table.lines tbody tr { break-inside: avoid; }
+        .num { text-align: right; direction: ltr; unicode-bidi: embed; white-space: nowrap; }
+        .cell-center { text-align: center; }
+        .product-line { font-weight: 600; }
+        .product-id { color: #6c757d; font-size: 10px; direction: ltr; }
+
+        .totals-wrap { display: flex; justify-content: flex-end; direction: ltr; margin-top: 14px; }
+        table.totals { width: 360px; max-width: 100%; }
+        table.totals th, table.totals td {
+            padding: 6px 8px;
+            border-bottom: 1px solid #dee2e6;
+        }
+        table.totals th { text-align: left; font-weight: 600; color: #495057; }
+        table.totals td { text-align: right; direction: ltr; unicode-bidi: embed; }
+        table.totals tr.grand th, table.totals tr.grand td {
+            border-top: 2px solid {{ tenant_primary_color or '#0d6efd' }};
+            border-bottom: 0;
+            font-size: 14px;
+            font-weight: 700;
+        }
+        table.totals tr.muted td { color: #6c757d; font-size: 11px; }
+        {% if lang == 'fa' %}
+        /* Farsi: label on the right, number on the left. */
+        .totals-wrap { justify-content: flex-start; direction: rtl; }
+        table.totals th { text-align: right; }
+        table.totals td { text-align: left; }
+        {% endif %}
+
+        .notes {
+            min-height: 44px;
+            padding: 9px 10px;
+            border: 1px solid #dee2e6;
+            background: #f8f9fa;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        .signatures {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 28px;
+            margin-top: 60px;
+            break-inside: avoid;
+        }
+        .sign-box { text-align: center; }
+        .sign-title { font-size: 11px; font-weight: 600; color: #495057; }
+        .sign-line { margin-top: 34px; border-top: 1px solid #212529; }
+
+        .doc-footer {
+            margin-top: 26px;
+            padding-top: 8px;
+            border-top: 1px solid #dee2e6;
+            font-size: 10px;
+            color: #6c757d;
+            text-align: center;
+        }
+        .error { color: #b02a37; padding: 20px; text-align: center; }
+
+        @media print {
+            body { background: #fff; font-size: 11px; }
+            .toolbar, .no-print { display: none !important; }
+            .sheet { max-width: none; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+            a { color: inherit; text-decoration: none; }
+        }
+    </style>
+</head>
+<body>
+    <div class="toolbar no-print">
+        <button type="button" id="printQuoteBtn">
+            {{ get_translation('crm.quote.print.save_pdf', 'Print / Save as PDF') }}
+        </button>
+    </div>
+
+    <main class="sheet">
+        <header class="doc-header">
+            <div class="brand">
+                <div class="brand-text">
+                    <div class="brand-name">{{ tenant_company_name }}</div>
+                    {% if tenant_website_url %}<div class="brand-web">{{ tenant_website_url }}</div>{% endif %}
+                </div>
+                {% if tenant_logo_url %}
+                    <img src="{{ tenant_logo_url }}" alt="{{ tenant_company_name }}">
+                {% endif %}
+            </div>
+            <div class="doc-heading">
+                <h1>{{ get_translation('crm.quote.print.title', 'Quotation') }}</h1>
+                <div class="quote-no" id="printQuoteNo">—</div>
+            </div>
+        </header>
+
+        <section class="meta" id="printMeta"></section>
+
+        <h2 class="section-title">{{ get_translation('crm.quote.lines', 'Quote Lines') }}</h2>
+        <table class="lines">
+            <thead>
+                <tr>
+                    <th style="width:38px;">#</th>
+                    <th>{{ get_translation('crm.quote.product', 'Product') }}</th>
+                    <th style="width:75px;">{{ get_translation('crm.quote.quantity', 'Quantity') }}</th>
+                    <th style="width:110px;">{{ get_translation('crm.quote.unit_price', 'Unit Price') }}</th>
+                    <th style="width:65px;">{{ get_translation('crm.quotes.currency', 'Currency') }}</th>
+                    <th style="width:115px;">{{ get_translation('crm.quote.total_price', 'Total Price') }}</th>
+                    <th style="width:130px;">{{ get_translation('crm.quotes.notes', 'Notes') }}</th>
+                </tr>
+            </thead>
+            <tbody id="printLinesBody">
+                <tr><td colspan="7" class="cell-center">{{ get_translation('global.loading', 'Loading...') }}</td></tr>
+            </tbody>
+        </table>
+
+        <div class="totals-wrap">
+            <table class="totals">
+                <tr>
+                    <th>{{ get_translation('crm.quote.print.subtotal', 'Amount Before Tax') }}</th>
+                    <td id="printSubtotal">—</td>
+                </tr>
+                <tr>
+                    <th>{{ get_translation('crm.quote.tax_amount', 'Tax Amount') }}</th>
+                    <td id="printTaxAmount">—</td>
+                </tr>
+                <tr class="grand">
+                    <th>{{ get_translation('crm.quote.total_with_tax', 'Total With Tax') }}</th>
+                    <td id="printGrandTotal">—</td>
+                </tr>
+                <tr id="printIrrRow">
+                    <th>{{ get_translation('crm.quotes.irr_equivalent', 'IRR equivalent') }}</th>
+                    <td id="printIrrTotal">—</td>
+                </tr>
+                <tr class="muted" id="printFxRow">
+                    <th>{{ get_translation('crm.quote.fx_rate', 'FX rate to IRR') }}</th>
+                    <td id="printFxRate">—</td>
+                </tr>
+            </table>
+        </div>
+
+        <h2 class="section-title">{{ get_translation('crm.quote.notes', 'Notes') }}</h2>
+        <div class="notes" id="printNotes">—</div>
+
+        <section class="signatures">
+            <div class="sign-box">
+                <div class="sign-title">{{ get_translation('crm.quote.print.signature', 'Authorized Signature') }}</div>
+                <div class="sign-line"></div>
+            </div>
+            <div class="sign-box">
+                <div class="sign-title">{{ get_translation('crm.quote.print.stamp', 'Company Stamp') }}</div>
+                <div class="sign-line"></div>
+            </div>
+        </section>
+
+        <div class="doc-footer">
+            {{ tenant_company_name }}{% if tenant_website_url %} · {{ tenant_website_url }}{% endif %}
+        </div>
+    </main>
+
+    <script>
+        var quoteId = {{ quote_id | tojson }};
+        var serverTranslations = {{ js_translations | tojson }};
+
+        function t(key, fallback) {
+            var value = serverTranslations && serverTranslations[key];
+            return value || fallback || key;
+        }
+        function el(id) { return document.getElementById(id); }
+        function escapeHtml(value) {
+            if (value === null || value === undefined) return '';
+            return String(value).replace(/[&<>"']/g, function (m) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+            });
+        }
+        function formatNumber(value) {
+            var num = Number(value || 0);
+            if (!isFinite(num)) num = 0;
+            return num.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 4 });
+        }
+        function money(value, currency) {
+            return formatNumber(value) + ' ' + (currency || 'USD');
+        }
+
+        function renderPrintQuote(q) {
+            var quoteCurrency = (q.currency || 'USD').toUpperCase();
+            var lines = q.lines || [];
+            var allLinesIrr = lines.length > 0 && lines.every(function (line) {
+                return (line.currency || q.currency || 'USD').toUpperCase() === 'IRR';
+            });
+            var isIrrQuote = quoteCurrency === 'IRR' || allLinesIrr;
+            var revision = q.revision ? ' · R' + q.revision : '';
+            var qn = (q.quote_number || q.quote_id || '') + revision;
+
+            el('printQuoteNo').textContent = qn;
+            document.title = t('crm.quote.print.title', 'Quotation') + ' — ' + qn;
+
+            var meta = [
+                [t('crm.quote.customer', 'Customer'), q.customer_name || '—'],
+                [t('crm.quote.subject', 'Subject'), q.subject || '—'],
+                [t('crm.quote.valid_until', 'Valid Until'), q.valid_until_date_formatted || '—'],
+                [t('crm.quote.created_date', 'Created'), q.created_date_formatted || '—'],
+                [t('crm.quote.currency', 'Currency'), quoteCurrency],
+                [t('crm.quote.tax_rate', 'Tax Rate (%)'), q.tax_rate != null ? formatNumber(q.tax_rate) + '%' : '—'],
+                [t('crm.quote.revision', 'Revision'), q.revision || '1'],
+            ];
+            el('printMeta').innerHTML = meta.map(function (row) {
+                return '<div class="meta-row"><span class="meta-label">' + escapeHtml(row[0]) +
+                    '</span><span class="meta-value">' + escapeHtml(row[1]) + '</span></div>';
+            }).join('');
+
+            if (lines.length) {
+                el('printLinesBody').innerHTML = lines.map(function (line, index) {
+                    var name = line.product_name || line.product_id || '—';
+                    var sub = line.product_name && line.product_id
+                        ? '<div class="product-id">' + escapeHtml(line.product_id) + '</div>' : '';
+                    var lineCurrency = (line.currency || quoteCurrency);
+                    return '<tr>' +
+                        '<td class="cell-center">' + (index + 1) + '</td>' +
+                        '<td><div class="product-line">' + escapeHtml(name) + '</div>' + sub + '</td>' +
+                        '<td class="num">' + formatNumber(line.quantity) + '</td>' +
+                        '<td class="num">' + formatNumber(line.unit_price) + '</td>' +
+                        '<td class="cell-center">' + escapeHtml(lineCurrency) + '</td>' +
+                        '<td class="num">' + formatNumber(line.total_price) + '</td>' +
+                        '<td>' + escapeHtml(line.notes || '') + '</td>' +
+                    '</tr>';
+                }).join('');
+            } else {
+                el('printLinesBody').innerHTML = '<tr><td colspan="7" class="cell-center">' +
+                    escapeHtml(t('crm.quote.no_lines', 'No line items')) + '</td></tr>';
+            }
+
+            el('printSubtotal').textContent = money(q.total_amount, quoteCurrency);
+            el('printTaxAmount').textContent = q.tax_amount != null ? money(q.tax_amount, quoteCurrency) : '—';
+            el('printGrandTotal').textContent = q.total_with_tax != null ? money(q.total_with_tax, quoteCurrency) : '—';
+            el('printNotes').textContent = q.notes || '—';
+
+            if (isIrrQuote) {
+                el('printIrrRow').style.display = 'none';
+                el('printFxRow').style.display = 'none';
+            } else {
+                el('printIrrRow').style.display = '';
+                el('printFxRow').style.display = '';
+                el('printIrrTotal').textContent = formatNumber(q.total_irr) + ' IRR';
+                el('printFxRate').textContent = formatNumber(q.fx_rate_to_irr) +
+                    (q.fx_rate_date_formatted ? ' (' + q.fx_rate_date_formatted + ')' : '');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            el('printQuoteBtn').addEventListener('click', function () { window.print(); });
+
+            fetch('/api/crm/quotes/' + encodeURIComponent(quoteId), { credentials: 'same-origin' })
+                .then(function (r) {
+                    if (!r.ok) throw new Error('HTTP ' + r.status);
+                    return r.json();
+                })
+                .then(function (q) {
+                    renderPrintQuote(q);
+                    if (new URLSearchParams(window.location.search).get('autoprint') === '1') {
+                        setTimeout(function () { window.print(); }, 300);
+                    }
+                })
+                .catch(function (err) {
+                    el('printMeta').innerHTML = '<div class="error">' +
+                        escapeHtml(t('global.error_loading', 'Error loading data')) + ': ' +
+                        escapeHtml(err.message) + '</div>';
+                });
+        });
+    </script>
+</body>
+</html>

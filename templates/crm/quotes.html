@@ -15,6 +15,29 @@
     .bilingual-pair { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
     .bilingual-pair .lang-label { font-size:.7rem; color:#6c757d; text-transform:uppercase; letter-spacing:.5px; }
     [dir="rtl"] .bilingual-pair { direction: rtl; }
+    /* AI Assist modal */
+    .ai-preview-section {
+        border: 1px solid #dee2e6; border-radius: 6px;
+        padding: 10px; margin-bottom: 10px; background: #f8f9fa;
+    }
+    .ai-preview-section h6 {
+        font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px;
+        color: #495057; margin-bottom: 6px; font-weight: 700;
+    }
+    .ai-preview-section .field-row { font-size: 0.85rem; margin-bottom: 2px; }
+    .ai-preview-section .field-row .label { color: #6c757d; }
+    .ai-preview-section .field-row .value { font-weight: 500; }
+    .ai-preview-section.ai-warn { background: #fff3cd; border-color: #ffc107; }
+    .ai-preview-section.ai-no-save { background: #e7f3ff; border-color: #b6d4fe; }
+    .ai-preview-section.ai-candidates { background: #f0f8ff; border-color: #0d6efd; }
+    .ai-candidate-item {
+        border: 1px solid #dee2e6; border-radius: 6px;
+        padding: 8px 10px; margin-bottom: 6px; cursor: pointer;
+        transition: all 0.15s; background: #fff;
+    }
+    .ai-candidate-item:hover {
+        border-color: #0d6efd; background: #e7f3ff; transform: translateX(2px);
+    }
 </style>
 {% endblock %}
 
@@ -26,7 +49,10 @@
             <span class="badge bg-secondary ms-2" id="quotesCount">0</span>
         </h2>
         <div class="d-flex gap-2 flex-wrap">
-            <button class="btn btn-success" id="createQuoteBtn">
+            <button class="btn btn-success" id="aiQuoteAssistBtn">
+                <i class="fas fa-magic me-1"></i>{{ get_translation('crm.ai.assist', 'AI Assist') }}
+            </button>
+            <button class="btn btn-primary" id="createQuoteBtn">
                 <i class="fas fa-plus me-1"></i>{{ get_translation('crm.quotes.create', 'Create Quote') }}
             </button>
             <button class="btn btn-outline-warning sync-btn" data-scope="customers" type="button">
@@ -135,6 +161,10 @@
                 <button class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
+                <div id="aiQuoteFromBanner" class="alert alert-success small py-2 mb-2" style="display:none;">
+                    <i class="fas fa-magic me-1"></i>
+                    <span id="aiQuoteFromBannerText">{{ get_translation('crm.ai.filled_from_ai', 'Fields filled by AI. Please review before saving.') }}</span>
+                </div>
                 <div class="alert alert-info small py-2 mb-2">
                     <i class="fas fa-info-circle me-1"></i>
                     {{ get_translation('crm.quotes.create_hint', 'Select an opportunity — customer, currency and product lines will be copied automatically.') }}
@@ -185,6 +215,69 @@
         </div>
     </div>
 </div>
+
+<!-- ============================================================
+     AI ASSIST MODAL — QUOTES
+     ============================================================ -->
+<div class="modal fade" id="aiQuoteAssistModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-magic me-2"></i>{{ get_translation('crm.ai.title', 'AI Assist — Paste & Parse') }}
+                </h5>
+                <button class="btn-close btn-close-white" data-bs-dismiss="modal" type="button"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-info small mb-3">
+                    <i class="fas fa-info-circle me-1"></i>
+                    {{ get_translation('crm.ai.helper', 'Paste any text — email, meeting notes, website content — and the AI will extract the fields for you. You will review before saving.') }}
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">{{ get_translation('crm.ai.input_label', 'Paste text') }}</label>
+                        <textarea class="form-control" id="aiQuoteInputText" rows="16"
+                            placeholder="{{ get_translation('crm.ai.quote_placeholder', 'Example:\nPlease quote for SheedSun Co. — 5 MW solar plant. Valid until 2026-12-15. Currency IRR, VAT 9%. 1200 panels, 600 inverters.') }}"></textarea>
+                        <div class="d-flex justify-content-between align-items-center mt-2">
+                            <small class="text-muted"><span id="aiQuoteCharCount">0</span> / 8000</small>
+                            <div>
+                                <button class="btn btn-sm btn-outline-secondary" id="aiQuoteClearBtn" type="button">
+                                    <i class="fas fa-times me-1"></i>{{ get_translation('global.clear', 'Clear') }}
+                                </button>
+                                <button class="btn btn-sm btn-success" id="aiQuoteParseBtn" type="button">
+                                    <i class="fas fa-magic me-1"></i>{{ get_translation('crm.ai.parse_btn', 'Parse with AI') }}
+                                </button>
+                            </div>
+                        </div>
+                        <div id="aiQuoteErrorBox" class="alert alert-danger mt-2 small" style="display:none;"></div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">{{ get_translation('crm.ai.preview_title', 'Parsed Preview') }}</label>
+                        <div id="aiQuotePreviewPanel" style="max-height:520px; overflow-y:auto;">
+                            <div class="text-muted text-center py-5">
+                                <i class="fas fa-arrow-left fa-2x mb-2"></i>
+                                <p>{{ get_translation('crm.ai.waiting', 'Paste text and click "Parse with AI" to see the preview.') }}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-bs-dismiss="modal" type="button">
+                    {{ get_translation('global.cancel', 'Cancel') }}
+                </button>
+                <button class="btn btn-outline-success" id="aiQuoteCreateNewBtn" type="button" style="display:none;">
+                    <i class="fas fa-plus me-1"></i>{{ get_translation('crm.ai.create_new', 'Create New Instead') }}
+                </button>
+                <button class="btn btn-success" id="aiQuoteUseValuesBtn" type="button" disabled>
+                    <i class="fas fa-check me-1"></i>{{ get_translation('crm.ai.use_values', 'Use These Values') }}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
@@ -195,6 +288,12 @@
 // ============================================================================
 var allQuotes = [];
 var allCustomersCache = [];
+var openOpportunitiesCache = [];
+
+// AI Assist state
+var lastQuoteAI = null;
+var lastQuoteAICandidates = [];
+var lastQuoteAISelectedId = null;
 
 // ============================================================================
 // 2. HELPERS — TOP LEVEL
@@ -212,6 +311,12 @@ function escapeHtml(str) {
     return String(str).replace(/[&<>"']/g, function (m) {
         return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
     });
+}
+
+function formatNumber(value) {
+    var num = Number(value || 0);
+    if (!isFinite(num)) num = 0;
+    return num.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 4 });
 }
 
 function el(id) { return document.getElementById(id); }
@@ -347,10 +452,16 @@ function renderQuotes(list) {
     var html = '';
     list.forEach(function (q) {
         var badgeClass = statusBadgeClass(q.status);
-        var totalTxt = (q.total_amount || 0).toLocaleString();
+        var quoteLabel = (q.quote_number || '') + (q.revision ? ' · R' + q.revision : '');
+        var totalTxt = formatNumber(q.total_amount) + ' ' + (q.currency || 'USD');
+        var irrTxt = (q.total_irr != null && (q.currency || 'USD').toUpperCase() !== 'IRR')
+            ? '<div class="small text-muted">' + escapeHtml(t('crm.quotes.irr_equivalent', 'IRR equivalent')) + ': ' +
+              formatNumber(q.total_irr) + ' IRR</div>'
+            : '';
 
         var actions =
-            '<a class="btn btn-sm btn-outline-info me-1" href="/crm/quote/' + encodeURIComponent(q.quote_id) + '" title="' + t('global.view', 'View') + '"><i class="fas fa-eye"></i></a>';
+            '<a class="btn btn-sm btn-outline-info me-1" href="/crm/quote/' + encodeURIComponent(q.quote_id) + '" title="' + t('global.view', 'View') + '"><i class="fas fa-eye"></i></a>' +
+            '<a class="btn btn-sm btn-outline-secondary me-1" href="/crm/quote/' + encodeURIComponent(q.quote_id) + '/print?autoprint=1" target="_blank" rel="noopener" title="' + t('global.print', 'Print') + '"><i class="fas fa-print"></i></a>';
 
         if (q.status === 'Draft' || q.status === 'Sent' || q.status === 'Rejected') {
             actions +=
@@ -363,10 +474,10 @@ function renderQuotes(list) {
         }
 
         html += '<tr>' +
-            '<td><a href="/crm/quote/' + encodeURIComponent(q.quote_id) + '">' + escapeHtml(q.quote_number || '') + '</a></td>' +
+            '<td><a href="/crm/quote/' + encodeURIComponent(q.quote_id) + '">' + escapeHtml(quoteLabel) + '</a></td>' +
             '<td>' + escapeHtml(q.customer_name || '—') + '</td>' +
             '<td>' + escapeHtml(q.subject || '—') + '</td>' +
-            '<td>' + totalTxt + ' ' + escapeHtml(q.currency || 'USD') + '</td>' +
+            '<td>' + totalTxt + irrTxt + '</td>' +
             '<td>' + escapeHtml(q.currency || 'USD') + '</td>' +
             '<td><span class="badge status-badge ' + badgeClass + '">' + escapeHtml(statusLabel(q.status)) + '</span></td>' +
             '<td>' + escapeHtml(q.opportunity_name || '—') + '</td>' +
@@ -404,10 +515,9 @@ function renderQuotes(list) {
 }
 
 function renderKPIs(list) {
-    var totalValue = 0, draftCount = 0, accepted = 0, decided = 0;
+    var totalValueIrr = 0, draftCount = 0, accepted = 0, decided = 0;
     list.forEach(function (q) {
-        var amt = q.total_with_tax != null ? q.total_with_tax : (q.total_amount || 0);
-        totalValue += amt;
+        totalValueIrr += (q.total_irr != null ? q.total_irr : 0);
         if (q.status === 'Draft') draftCount++;
         if (q.status === 'Accepted' || q.status === 'Rejected') {
             decided++;
@@ -417,7 +527,7 @@ function renderKPIs(list) {
     var rate = decided > 0 ? Math.round((accepted / decided) * 100) : 0;
 
     if (el('kpiTotalQuotes'))    el('kpiTotalQuotes').textContent = list.length;
-    if (el('kpiTotalValue'))     el('kpiTotalValue').textContent = '$' + totalValue.toLocaleString();
+    if (el('kpiTotalValue'))     el('kpiTotalValue').textContent = formatNumber(totalValueIrr) + ' IRR';
     if (el('kpiDraftCount'))     el('kpiDraftCount').textContent = draftCount;
     if (el('kpiAcceptanceRate')) el('kpiAcceptanceRate').textContent = rate + '%';
     if (el('quotesCount'))       el('quotesCount').textContent = list.length;
@@ -434,19 +544,23 @@ function openCreateModal() {
     el('newQuoteSubject').value = '';
     el('newQuoteSubjectFa').value = '';
     el('newQuoteCopyProducts').checked = true;
+    var banner = el('aiQuoteFromBanner');
+    if (banner) banner.style.display = 'none';
 
-    fetchJSON('/api/crm/opportunities?status=Open').then(function (list) {
+    var load = fetchJSON('/api/crm/opportunities?status=Open').then(function (list) {
+        openOpportunitiesCache = list || [];
         var sel = el('newQuoteOppId');
         var html = '<option value="">' + t('global.select', 'Select') + '</option>';
-        (list || []).forEach(function (o) {
+        openOpportunitiesCache.forEach(function (o) {
             var amount = o.value != null ? ' ($' + Number(o.value).toLocaleString() + ')' : '';
             html += '<option value="' + escapeHtml(o.opportunity_id) + '">' +
                 escapeHtml(o.name) + ' — ' + escapeHtml(o.customer_name || '') + amount + '</option>';
         });
         sel.innerHTML = html;
-    });
+    }).catch(function (err) { console.error('load opps failed', err); });
 
     bootstrap.Modal.getOrCreateInstance(el('createQuoteModal')).show();
+    return load;
 }
 
 function saveNewQuote() {
@@ -485,7 +599,280 @@ function saveNewQuote() {
 }
 
 // ============================================================================
-// 6. INIT
+// 6. AI ASSIST — QUOTES
+// ============================================================================
+function openQuoteAIAssist() {
+    el('aiQuoteInputText').value = '';
+    el('aiQuoteCharCount').textContent = '0';
+    el('aiQuoteErrorBox').style.display = 'none';
+    el('aiQuoteErrorBox').textContent = '';
+    el('aiQuotePreviewPanel').innerHTML =
+        '<div class="text-muted text-center py-5">' +
+        '<i class="fas fa-arrow-left fa-2x mb-2"></i>' +
+        '<p>' + escapeHtml(t('crm.ai.waiting', 'Paste text and click "Parse with AI" to see the preview.')) + '</p>' +
+        '</div>';
+    el('aiQuoteUseValuesBtn').disabled = true;
+    el('aiQuoteUseValuesBtn').innerHTML = '<i class="fas fa-check me-1"></i>' +
+        t('crm.ai.use_values', 'Use These Values');
+    el('aiQuoteCreateNewBtn').style.display = 'none';
+    lastQuoteAI = null;
+    lastQuoteAICandidates = [];
+    lastQuoteAISelectedId = null;
+    bootstrap.Modal.getOrCreateInstance(el('aiQuoteAssistModal')).show();
+}
+
+function parseQuoteWithAI() {
+    var text = el('aiQuoteInputText').value.trim();
+    if (!text) {
+        showToast(t('crm.ai.text_required', 'Please paste some text first.'), 'warning');
+        return;
+    }
+
+    var btn = el('aiQuoteParseBtn');
+    var originalHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>' +
+        escapeHtml(t('crm.ai.parsing', 'Analyzing...'));
+    el('aiQuoteErrorBox').style.display = 'none';
+    el('aiQuotePreviewPanel').innerHTML =
+        '<div class="text-center py-5"><div class="spinner-border text-success mb-2"></div>' +
+        '<p class="text-muted">' + escapeHtml(t('crm.ai.parsing', 'Analyzing...')) + '</p></div>';
+
+    var t0 = Date.now();
+    fetch('/api/crm/ai/parse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ text: text, context: 'quote' }),
+    })
+    .then(function (r) {
+        return r.json().then(function (body) { return { status: r.status, body: body }; });
+    })
+    .then(function (res) {
+        var elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+        if (res.status === 200 && res.body.ok) {
+            lastQuoteAI = res.body.parsed;
+            lastQuoteAICandidates = (res.body.parsed && res.body.parsed.quote_candidates) || [];
+            lastQuoteAISelectedId = null;
+            renderQuoteAIPreview(res.body.parsed, elapsed);
+            el('aiQuoteUseValuesBtn').disabled = false;
+            el('aiQuoteUseValuesBtn').innerHTML = '<i class="fas fa-check me-1"></i>' +
+                t('crm.ai.use_values', 'Use These Values');
+            el('aiQuoteCreateNewBtn').style.display = lastQuoteAICandidates.length ? 'inline-block' : 'none';
+        } else {
+            var errMsg = (res.body && res.body.error) || 'AI parsing failed';
+            el('aiQuoteErrorBox').textContent = errMsg;
+            el('aiQuoteErrorBox').style.display = 'block';
+            el('aiQuotePreviewPanel').innerHTML =
+                '<div class="text-center text-danger py-5">' +
+                '<i class="fas fa-exclamation-triangle fa-2x mb-2"></i>' +
+                '<p>' + escapeHtml(t('crm.ai.error', 'AI parsing failed')) + '</p></div>';
+            el('aiQuoteUseValuesBtn').disabled = true;
+            el('aiQuoteCreateNewBtn').style.display = 'none';
+        }
+    })
+    .catch(function (err) {
+        el('aiQuoteErrorBox').textContent = 'Network error: ' + err.message;
+        el('aiQuoteErrorBox').style.display = 'block';
+        el('aiQuotePreviewPanel').innerHTML = '';
+        el('aiQuoteUseValuesBtn').disabled = true;
+        el('aiQuoteCreateNewBtn').style.display = 'none';
+    })
+    .finally(function () {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+    });
+}
+
+function renderQuoteAIPreview(parsed, elapsed) {
+    var ents = (parsed && parsed.entities) || {};
+    var q = ents.quote || {};
+    var warnings = (parsed && parsed.warnings) || [];
+    var html = '';
+
+    html += '<div class="small text-muted mb-2">' +
+        escapeHtml(t('crm.ai.parsed_in', 'Parsed in')) + ' ' + escapeHtml(elapsed) + 's</div>';
+
+    if (q.quote_number || q.subject || q.subject_fa || q.currency || q.tax_rate != null ||
+        q.valid_until || q.notes || q.opportunity_hint || q.customer_name) {
+        html += '<div class="ai-preview-section">';
+        html += '<h6><i class="fas fa-file-invoice-dollar me-1"></i>' +
+            escapeHtml(t('crm.quotes.title', 'Quotes')) + ' <span class="badge bg-success">' +
+            escapeHtml(t('crm.ai.will_fill', 'Will fill the form')) + '</span></h6>';
+        if (q.quote_number)       html += '<div class="field-row"><span class="label">' + escapeHtml(t('crm.quotes.quote_number', 'Quote #')) + ':</span> <span class="value">' + escapeHtml(q.quote_number) + '</span></div>';
+        if (q.subject)            html += '<div class="field-row"><span class="label">' + escapeHtml(t('crm.quote.subject', 'Subject')) + ':</span> <span class="value">' + escapeHtml(q.subject) + '</span></div>';
+        if (q.subject_fa)         html += '<div class="field-row"><span class="label">' + escapeHtml(t('crm.quote.subject', 'Subject')) + ' (FA):</span> <span class="value" dir="rtl">' + escapeHtml(q.subject_fa) + '</span></div>';
+        if (q.currency)           html += '<div class="field-row"><span class="label">' + escapeHtml(t('crm.quote.currency', 'Currency')) + ':</span> <span class="value">' + escapeHtml(q.currency) + '</span></div>';
+        if (q.tax_rate != null)   html += '<div class="field-row"><span class="label">' + escapeHtml(t('crm.quote.tax_rate', 'Tax Rate (%)')) + ':</span> <span class="value">' + formatNumber(q.tax_rate) + '%</span></div>';
+        if (q.valid_until)        html += '<div class="field-row"><span class="label">' + escapeHtml(t('crm.quote.valid_until', 'Valid Until')) + ':</span> <span class="value">' + escapeHtml(q.valid_until) + '</span></div>';
+        if (q.customer_name)      html += '<div class="field-row"><span class="label">' + escapeHtml(t('crm.quotes.customer', 'Customer')) + ':</span> <span class="value">' + escapeHtml(q.customer_name) + '</span></div>';
+        if (q.opportunity_hint)   html += '<div class="field-row"><span class="label">' + escapeHtml(t('crm.opportunity', 'Opportunity')) + ':</span> <span class="value">' + escapeHtml(q.opportunity_hint) + '</span></div>';
+        if (q.notes)              html += '<div class="field-row"><span class="label">' + escapeHtml(t('crm.ai.notes', 'Notes')) + ':</span> <span class="value">' + escapeHtml(q.notes) + '</span></div>';
+        html += '</div>';
+    }
+
+    var lines = ents.line_items || [];
+    if (lines.length) {
+        html += '<div class="ai-preview-section ai-no-save">';
+        html += '<h6><i class="fas fa-boxes me-1"></i>' +
+            escapeHtml(t('crm.ai.lines_extracted', 'Product lines extracted (add manually)')) + '</h6>';
+        lines.forEach(function (line) {
+            html += '<div class="field-row"><span class="value">' + escapeHtml(line.product || '') + '</span>';
+            if (line.quantity != null) html += ' <span class="label">× ' + formatNumber(line.quantity) + '</span>';
+            if (line.unit_price != null) html += ' <span class="label">@ ' + formatNumber(line.unit_price) + ' ' + escapeHtml(line.currency || '') + '</span>';
+            html += '</div>';
+        });
+        html += '</div>';
+    }
+
+    var candidates = (parsed && parsed.quote_candidates) || [];
+    if (candidates.length) {
+        html += '<div class="ai-preview-section ai-candidates">';
+        html += '<h6><i class="fas fa-search me-1"></i>' +
+            escapeHtml(t('crm.ai.quote_candidates_title', 'Existing quotes that may match')) + '</h6>';
+        html += '<div class="small text-muted mb-2">' +
+            escapeHtml(t('crm.ai.quote_candidates_hint', 'Click one to open it, or ignore to create a new quote.')) + '</div>';
+        candidates.forEach(function (c) {
+            var label = c.quote_number || c.subject || c.subject_fa || '(unnamed)';
+            var rev = c.revision ? ' · R' + c.revision : '';
+            html += '<div class="ai-candidate-item quote-candidate" data-quote-id="' + escapeHtml(c.quote_id) + '">' +
+                '<div class="d-flex justify-content-between align-items-start">' +
+                    '<div>' +
+                        '<div class="fw-bold">' + escapeHtml(label) + escapeHtml(rev) + '</div>' +
+                        '<div class="small text-muted">' +
+                            escapeHtml(c.customer_name || c.customer_name_fa || '—') + ' · ' +
+                            escapeHtml(c.status || '') + ' · ' +
+                            formatNumber(c.total_with_tax) + ' ' + escapeHtml(c.currency || '') +
+                        '</div>' +
+                        '<div class="small"><span class="badge bg-info">' + escapeHtml(c.match_reason) + '</span></div>' +
+                    '</div>' +
+                    '<i class="fas fa-arrow-right text-primary"></i>' +
+                '</div></div>';
+        });
+        html += '</div>';
+    }
+
+    if (warnings.length) {
+        html += '<div class="ai-preview-section ai-warn">';
+        html += '<h6><i class="fas fa-exclamation-triangle me-1"></i>' + escapeHtml(t('crm.ai.warnings', 'Warnings')) + '</h6>';
+        warnings.forEach(function (w) {
+            html += '<div class="field-row small">• ' + escapeHtml(w) + '</div>';
+        });
+        html += '</div>';
+    }
+
+    if (!html.trim()) {
+        html = '<div class="text-muted text-center py-5">' + escapeHtml(t('crm.ai.no_data', 'Nothing extracted.')) + '</div>';
+    }
+    el('aiQuotePreviewPanel').innerHTML = html;
+}
+
+function quoteAISelectCandidate(quoteId) {
+    lastQuoteAISelectedId = quoteId;
+    var picked = (lastQuoteAICandidates || []).find(function (c) { return c.quote_id === quoteId; });
+    var name = picked ? (picked.quote_number || picked.subject || picked.subject_fa) : quoteId;
+    showToast(t('crm.ai.candidate_selected', 'Selected:') + ' ' + name, 'success');
+    document.querySelectorAll('.quote-candidate').forEach(function (node) {
+        if (node.getAttribute('data-quote-id') === quoteId) {
+            node.style.borderColor = '#198754';
+            node.style.background = '#d1e7dd';
+        } else {
+            node.style.borderColor = '';
+            node.style.background = '';
+        }
+    });
+    el('aiQuoteUseValuesBtn').innerHTML = '<i class="fas fa-check me-1"></i>' +
+        t('crm.ai.open_selected', 'Open Selected');
+}
+
+function quoteAIUseValues() {
+    if (!lastQuoteAI) return;
+    if (lastQuoteAICandidates.length && !lastQuoteAISelectedId) {
+        showToast(
+            t('crm.ai.pick_candidate_first',
+              'Pick an existing quote, or click "Create New" to start fresh.'),
+            'warning'
+        );
+        return;
+    }
+    if (lastQuoteAISelectedId) {
+        var id = lastQuoteAISelectedId;
+        var aiModal = bootstrap.Modal.getInstance(el('aiQuoteAssistModal'));
+        if (aiModal) aiModal.hide();
+        window.location.href = '/crm/quote/' + encodeURIComponent(id);
+        return;
+    }
+    applyQuoteAIToCreateModal();
+}
+
+function quoteAICreateNew() {
+    lastQuoteAISelectedId = null;
+    applyQuoteAIToCreateModal();
+}
+
+function matchQuoteOpportunity(q) {
+    var needles = [q.customer_name, q.opportunity_hint, q.search_hint]
+        .filter(function (v) { return v && String(v).trim().length >= 3; })
+        .map(function (v) { return String(v).trim().toLowerCase(); });
+    if (!needles.length || !openOpportunitiesCache.length) return '';
+
+    var direct = openOpportunitiesCache.find(function (o) {
+        var hay = [o.name, o.customer_name, o.opportunity_number].join(' ').toLowerCase();
+        return needles.some(function (n) { return hay.indexOf(n) !== -1; });
+    });
+    if (direct) return direct.opportunity_id;
+
+    var tokens = [];
+    needles.forEach(function (n) {
+        n.split(/[\s,،\-_]+/).forEach(function (tok) {
+            if (tok.length > 2 && tokens.indexOf(tok) === -1) tokens.push(tok);
+        });
+    });
+    var best = null, bestScore = 0;
+    openOpportunitiesCache.forEach(function (o) {
+        var hay = [o.name, o.customer_name, o.opportunity_number].join(' ').toLowerCase();
+        var score = 0;
+        tokens.forEach(function (tok) { if (hay.indexOf(tok) !== -1) score++; });
+        if (score > bestScore) { bestScore = score; best = o; }
+    });
+    return bestScore >= 2 ? best.opportunity_id : '';
+}
+
+function applyQuoteAIToCreateModal() {
+    var ents = (lastQuoteAI && lastQuoteAI.entities) || {};
+    var q = ents.quote || {};
+    var aiModal = bootstrap.Modal.getInstance(el('aiQuoteAssistModal'));
+    if (aiModal) aiModal.hide();
+
+    openCreateModal().then(function () {
+        function setVal(id, value) {
+            var node = el(id);
+            if (!node || value === undefined || value === null || value === '') return;
+            node.value = value;
+        }
+        setVal('newQuoteCurrency', q.currency);
+        setVal('newQuoteTaxRate', q.tax_rate);
+        setVal('newQuoteValidUntil', q.valid_until);
+        setVal('newQuoteSubject', q.subject);
+        setVal('newQuoteSubjectFa', q.subject_fa);
+
+        var oppId = matchQuoteOpportunity(q);
+        if (oppId) el('newQuoteOppId').value = oppId;
+
+        var banner = el('aiQuoteFromBanner');
+        var bannerText = el('aiQuoteFromBannerText');
+        if (banner) banner.style.display = 'block';
+        if (bannerText) {
+            bannerText.textContent = oppId
+                ? t('crm.ai.filled_from_ai', 'Fields filled by AI. Please review before saving.')
+                : t('crm.ai.select_opportunity_hint',
+                    'Fields filled by AI. Select the source opportunity before saving.');
+        }
+    });
+}
+
+// ============================================================================
+// 7. INIT
 // ============================================================================
 document.addEventListener('DOMContentLoaded', function () {
     ['filterStatus', 'filterCustomer', 'filterOpportunity'].forEach(function (id) {
@@ -503,6 +890,26 @@ document.addEventListener('DOMContentLoaded', function () {
     var rb = el('refreshBtn');       if (rb) rb.addEventListener('click', loadQuotes);
     var cb = el('createQuoteBtn');   if (cb) cb.addEventListener('click', openCreateModal);
     var sv = el('saveNewQuoteBtn');  if (sv) sv.addEventListener('click', saveNewQuote);
+
+    // AI Assist
+    var aiBtn = el('aiQuoteAssistBtn'); if (aiBtn) aiBtn.addEventListener('click', openQuoteAIAssist);
+    var aiParse = el('aiQuoteParseBtn'); if (aiParse) aiParse.addEventListener('click', parseQuoteWithAI);
+    var aiClear = el('aiQuoteClearBtn'); if (aiClear) aiClear.addEventListener('click', function () {
+        el('aiQuoteInputText').value = '';
+        el('aiQuoteCharCount').textContent = '0';
+    });
+    var aiInput = el('aiQuoteInputText'); if (aiInput) aiInput.addEventListener('input', function () {
+        el('aiQuoteCharCount').textContent = aiInput.value.length;
+    });
+    var aiUse = el('aiQuoteUseValuesBtn'); if (aiUse) aiUse.addEventListener('click', quoteAIUseValues);
+    var aiNew = el('aiQuoteCreateNewBtn'); if (aiNew) aiNew.addEventListener('click', quoteAICreateNew);
+    var aiPreview = el('aiQuotePreviewPanel'); if (aiPreview) aiPreview.addEventListener('click', function (e) {
+        var item = e.target.closest('.quote-candidate');
+        if (item) quoteAISelectCandidate(item.getAttribute('data-quote-id'));
+    });
+    var createModal = el('createQuoteModal'); if (createModal) createModal.addEventListener('hidden.bs.modal', function () {
+        var banner = el('aiQuoteFromBanner'); if (banner) banner.style.display = 'none';
+    });
 
     loadFilterCustomers();
     loadFilterOpportunities();

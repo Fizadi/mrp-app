@@ -266,12 +266,125 @@ def find_customer_candidates(conn, parsed, industry_code, max_results=5):
 
 
 # ============================================================================
+# QUOTE CANDIDATES — tenant-scoped (no demo-industry filter)
+# ============================================================================
+def find_quote_candidates(conn, parsed, industry_code, max_results=5):
+    """Find existing quotes that may match the pasted text."""
+    from flask import session
+    from sqlalchemy.sql import text
+
+    ents = (parsed or {}).get('entities', {}) or {}
+    quote = ents.get('quote', {}) or {}
+
+    number     = (quote.get('quote_number') or '').strip()
+    subject    = (quote.get('subject') or '').strip()
+    customer   = (quote.get('customer_name') or '').strip()
+    opp_hint   = (quote.get('opportunity_hint') or '').strip()
+    search     = (quote.get('search_hint') or '').strip()
+
+    if not any((number, subject, customer, opp_hint, search)):
+        return []
+
+    tenant_id = session.get('tenant_id', 1)
+    sql = """
+    SELECT * FROM (
+        SELECT 4 AS confidence, N'quote number' AS match_reason,
+               q.QuoteID AS quote_id, q.QuoteNumber AS quote_number,
+               q.Subject AS subject, q.SubjectFa AS subject_fa,
+               q.Status AS status, q.Revision AS revision,
+               q.Currency AS currency, q.TotalWithTax AS total_with_tax,
+               c.Name AS customer_name, c.NameFa AS customer_name_fa,
+               o.OpportunityName AS opportunity_name,
+               o.OpportunityNameFa AS opportunity_name_fa
+        FROM t_Quote q
+        LEFT JOIN t_companies c ON q.CustomerID = c.companyID
+        LEFT JOIN t_Opportunity o ON q.OpportunityID = o.OpportunityID
+        WHERE q.TenantID = :tenant_id
+          AND :number <> N'' AND q.QuoteNumber LIKE N'%' + :number + N'%'
+
+        UNION
+        SELECT 3, N'subject',
+               q.QuoteID, q.QuoteNumber, q.Subject, q.SubjectFa,
+               q.Status, q.Revision, q.Currency, q.TotalWithTax,
+               c.Name, c.NameFa, o.OpportunityName, o.OpportunityNameFa
+        FROM t_Quote q
+        LEFT JOIN t_companies c ON q.CustomerID = c.companyID
+        LEFT JOIN t_Opportunity o ON q.OpportunityID = o.OpportunityID
+        WHERE q.TenantID = :tenant_id
+          AND :subject <> N'' AND (q.Subject LIKE N'%' + :subject + N'%'
+                                  OR q.SubjectFa LIKE N'%' + :subject + N'%')
+
+        UNION
+        SELECT 2, N'customer',
+               q.QuoteID, q.QuoteNumber, q.Subject, q.SubjectFa,
+               q.Status, q.Revision, q.Currency, q.TotalWithTax,
+               c.Name, c.NameFa, o.OpportunityName, o.OpportunityNameFa
+        FROM t_Quote q
+        LEFT JOIN t_companies c ON q.CustomerID = c.companyID
+        LEFT JOIN t_Opportunity o ON q.OpportunityID = o.OpportunityID
+        WHERE q.TenantID = :tenant_id
+          AND :customer <> N'' AND (c.Name LIKE N'%' + :customer + N'%'
+                                    OR c.NameFa LIKE N'%' + :customer + N'%')
+
+        UNION
+        SELECT 1, N'opportunity/hint',
+               q.QuoteID, q.QuoteNumber, q.Subject, q.SubjectFa,
+               q.Status, q.Revision, q.Currency, q.TotalWithTax,
+               c.Name, c.NameFa, o.OpportunityName, o.OpportunityNameFa
+        FROM t_Quote q
+        LEFT JOIN t_companies c ON q.CustomerID = c.companyID
+        LEFT JOIN t_Opportunity o ON q.OpportunityID = o.OpportunityID
+        WHERE q.TenantID = :tenant_id
+          AND ((:opp_hint <> N'' AND (o.OpportunityName LIKE N'%' + :opp_hint + N'%'
+                                      OR o.OpportunityNameFa LIKE N'%' + :opp_hint + N'%'
+                                      OR q.Notes LIKE N'%' + :opp_hint + N'%'))
+            OR (:search <> N'' AND (q.Notes LIKE N'%' + :search + N'%'
+                                    OR q.Subject LIKE N'%' + :search + N'%')))
+    ) AS matches
+    ORDER BY confidence DESC, quote_number
+    """
+    try:
+        rows = conn.execute(text(sql), {
+            'tenant_id': tenant_id, 'number': number, 'subject': subject,
+            'customer': customer, 'opp_hint': opp_hint, 'search': search,
+        }).fetchall()
+    except Exception as e:
+        print(f'[AI] quote candidate search failed: {e}')
+        return []
+
+    seen = {}
+    for r in rows:
+        m = r._mapping
+        qid = m['quote_id']
+        if qid in seen:
+            continue
+        seen[qid] = {
+            'quote_id': str(qid),
+            'quote_number': m['quote_number'] or '',
+            'subject': m['subject'] or '',
+            'subject_fa': m['subject_fa'] or '',
+            'customer_name': m['customer_name'] or '',
+            'customer_name_fa': m['customer_name_fa'] or '',
+            'opportunity_name': m['opportunity_name'] or '',
+            'opportunity_name_fa': m['opportunity_name_fa'] or '',
+            'status': m['status'] or '',
+            'revision': m['revision'] or 1,
+            'currency': m['currency'] or 'USD',
+            'total_with_tax': float(m['total_with_tax'] or 0),
+            'match_reason': m['match_reason'],
+        }
+        if len(seen) >= max_results:
+            break
+    return list(seen.values())
+
+
+# ============================================================================
 # CANDIDATE FINDER REGISTRY — extend here when adding AI to new modules
 # ============================================================================
 CANDIDATE_FINDERS = {
     'opportunity': find_opportunity_candidates,
     'customer':    find_customer_candidates,
-    # 'quote':     find_quote_candidates,
+    'quote':       find_quote_candidates,
     # 'task':      find_task_candidates,
 }
 

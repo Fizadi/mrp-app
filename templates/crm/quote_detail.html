@@ -22,6 +22,12 @@
             <button class="btn btn-warning sync-btn" data-scope="all" type="button">
                 <i class="fas fa-sync-alt me-1"></i>{{ get_translation('crm.sync.all', 'Sync All') }}
             </button>
+            <button class="btn btn-outline-secondary" id="editRemarkBtn" style="display:none;">
+                <i class="fas fa-comment-dots me-1"></i>{{ get_translation('crm.quote.edit_remark', 'Edit Remark') }}
+            </button>
+            <a class="btn btn-outline-primary" href="{{ url_for('crm.quote_print', quote_id=quote_id) }}?autoprint=1" target="_blank" rel="noopener">
+                <i class="fas fa-print me-1"></i>{{ get_translation('global.print', 'Print') }}
+            </a>
             <button class="btn btn-secondary" id="backBtn">
                 <i class="fas fa-arrow-left me-1"></i>{{ get_translation('global.back', 'Back') }}
             </button>
@@ -63,7 +69,13 @@
                             <tfoot>
                                 <tr class="fw-bold">
                                     <td colspan="4" class="text-end">{{ get_translation('crm.quotes.total_amount', 'Total') }}:</td>
-                                    <td id="quoteTotalDisplay">$0.00</td>
+                                    <td id="quoteTotalDisplay">0</td>
+                                    <td></td>
+                                    <td></td>
+                                </tr>
+                                <tr class="fw-bold" id="quoteIrrEquivalentRow" style="display:none;">
+                                    <td colspan="4" class="text-end">{{ get_translation('crm.quotes.irr_equivalent', 'IRR equivalent') }}:</td>
+                                    <td id="quoteIrrTotalDisplay">0 IRR</td>
                                     <td></td>
                                     <td></td>
                                 </tr>
@@ -71,6 +83,35 @@
                         </table>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ================= GENERAL REMARK EDITOR ================= -->
+<div class="modal fade" id="quoteRemarkModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">{{ get_translation('crm.quote.edit_remark', 'Edit Remark') }}</h5>
+                <button class="btn-close" data-bs-dismiss="modal" type="button"></button>
+            </div>
+            <div class="modal-body">
+                <label class="form-label fw-bold" for="quoteRemarkInput">
+                    {{ get_translation('crm.quote.notes', 'Notes') }}
+                </label>
+                <textarea class="form-control" id="quoteRemarkInput" rows="6"></textarea>
+                <div class="form-text">
+                    {{ get_translation('crm.quote.remark_hint', 'This remark appears at the bottom of the printed quotation.') }}
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-bs-dismiss="modal" type="button">
+                    {{ get_translation('global.cancel', 'Cancel') }}
+                </button>
+                <button class="btn btn-primary" id="saveQuoteRemarkBtn" type="button">
+                    {{ get_translation('global.save', 'Save') }}
+                </button>
             </div>
         </div>
     </div>
@@ -85,6 +126,7 @@
 // ============================================================================
 var pathParts = window.location.pathname.split('/').filter(Boolean);
 var quoteId = pathParts[pathParts.length - 1];
+var currentQuote = null;
 console.log('🎯 quote_detail: id =', quoteId);
 
 // ============================================================================
@@ -105,7 +147,29 @@ function escapeHtml(str) {
     });
 }
 
+function formatNumber(value) {
+    var num = Number(value || 0);
+    if (!isFinite(num)) num = 0;
+    return num.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 4 });
+}
+
 function el(id) { return document.getElementById(id); }
+
+function activeLang() {
+    return (window.i18n && window.i18n.currentLang) || window.currentLanguage || 'en';
+}
+
+function showToast(message, type) {
+    type = type || 'success';
+    var bg = type === 'error' ? 'bg-danger' : (type === 'warning' ? 'bg-warning text-dark' : 'bg-success');
+    var node = document.createElement('div');
+    node.className = 'toast align-items-center ' + bg + ' text-white border-0 position-fixed top-0 end-0 m-3';
+    node.style.zIndex = '9999';
+    node.innerHTML = '<div class="d-flex"><div class="toast-body">' + escapeHtml(message) +
+        '</div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div>';
+    document.body.appendChild(node);
+    bootstrap.Toast.getOrCreateInstance(node, { delay: 3000 }).show();
+}
 
 function statusBadgeClass(status) {
     return {
@@ -149,8 +213,17 @@ function loadQuote() {
 }
 
 function renderQuote(quote) {
-    var qn = quote.quote_number || quote.quote_id || '';
+    currentQuote = quote;
+    var qn = (quote.quote_number || quote.quote_id || '') + (quote.revision ? ' · R' + quote.revision : '');
     el('quoteNumberSpan').textContent = qn;
+
+    var quoteCurrency = (quote.currency || 'USD').toUpperCase();
+    var allLinesIrr = !!quote.lines && quote.lines.length > 0 && quote.lines.every(function (line) {
+        return (line.currency || quote.currency || 'USD').toUpperCase() === 'IRR';
+    });
+    var isIrrQuote = quoteCurrency === 'IRR' || allLinesIrr;
+    var irrFooterRow = el('quoteIrrEquivalentRow');
+    if (irrFooterRow) irrFooterRow.style.display = isIrrQuote ? 'none' : '';
 
     var validUntil = quote.valid_until_date_formatted || '—';
     var createdDate = quote.created_date_formatted || '—';
@@ -185,16 +258,22 @@ function renderQuote(quote) {
             '<tr><th>' + t('crm.quote.notes', 'Notes') + '</th><td>' + escapeHtml(quote.notes || '—') + '</td></tr>' +
             '<tr><th>' + t('crm.quote.currency', 'Currency') + '</th><td>' + escapeHtml(quote.currency || 'USD') + '</td></tr>' +
             '<tr><th>' + t('crm.quote.tax_rate', 'Tax Rate (%)') + '</th><td>' + (quote.tax_rate != null ? quote.tax_rate + '%' : '—') + '</td></tr>' +
-            '<tr><th>' + t('crm.quote.tax_amount', 'Tax Amount') + '</th><td>' + (quote.tax_amount != null ? Number(quote.tax_amount).toLocaleString() : '—') + '</td></tr>' +
-            '<tr><th>' + t('crm.quote.total_with_tax', 'Total With Tax') + '</th><td class="fw-bold">' + (quote.total_with_tax != null ? Number(quote.total_with_tax).toLocaleString() : '—') + '</td></tr>' +
+            '<tr><th>' + t('crm.quote.tax_amount', 'Tax Amount') + '</th><td>' + (quote.tax_amount != null ? formatNumber(quote.tax_amount) + ' ' + (quote.currency || 'USD') : '—') + '</td></tr>' +
+            '<tr><th>' + t('crm.quote.total_with_tax', 'Total With Tax') + '</th><td class="fw-bold">' + (quote.total_with_tax != null ? formatNumber(quote.total_with_tax) + ' ' + (quote.currency || 'USD') : '—') + '</td></tr>' +
+            (isIrrQuote ? '' :
+                '<tr><th>' + t('crm.quotes.irr_equivalent', 'IRR equivalent') + '</th><td class="fw-bold">' + formatNumber(quote.total_irr) + ' IRR</td></tr>' +
+                '<tr><th>' + t('crm.quote.fx_rate', 'FX rate to IRR') + '</th><td>' + formatNumber(quote.fx_rate_to_irr) +
+                    (quote.fx_rate_date_formatted ? ' (' + escapeHtml(quote.fx_rate_date_formatted) + ')' : '') + '</td></tr>') +
         '</table>';
     el('quoteDetails').innerHTML = html;
 
     var editable = (quote.status === 'Draft' || quote.status === 'Sent');
     var addBtn = el('addLineBtn');
     var revBtn = el('reviseQuoteBtn');
+    var remarkBtn = el('editRemarkBtn');
     if (addBtn) addBtn.style.display = editable ? 'inline-block' : 'none';
     if (revBtn) revBtn.style.display = (quote.status !== 'Accepted' && quote.status !== 'Superseded') ? 'inline-block' : 'none';
+    if (remarkBtn) remarkBtn.style.display = editable ? 'inline-block' : 'none';
 
     if (quote.lines && quote.lines.length) {
         var linesHtml = '';
@@ -216,17 +295,17 @@ function renderQuote(quote) {
             linesHtml += '<tr>' +
                 '<td>' + escapeHtml(line.product_id || '') +
                     (line.product_name ? ' — ' + escapeHtml(line.product_name) : '') + '</td>' +
-                '<td>' + qty + '</td>' +
-                '<td>' + price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</td>' +
+                '<td>' + formatNumber(qty) + '</td>' +
+                '<td>' + formatNumber(price) + '</td>' +
                 '<td>' + escapeHtml(line.currency || quote.currency || 'USD') + '</td>' +
-                '<td>' + lineTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</td>' +
+                '<td>' + formatNumber(lineTotal) + '</td>' +
                 '<td>' + escapeHtml(line.notes || '') + '</td>' +
                 actions +
             '</tr>';
         });
         el('quoteLinesBody').innerHTML = linesHtml;
-        el('quoteTotalDisplay').textContent = total.toLocaleString(undefined,
-            { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        el('quoteTotalDisplay').textContent = formatNumber(total) + ' ' + (quote.currency || 'USD');
+        el('quoteIrrTotalDisplay').textContent = formatNumber(quote.total_irr) + ' IRR';
 
         if (editable) {
             document.querySelectorAll('.del-line-btn').forEach(function (btn) {
@@ -246,31 +325,113 @@ function renderQuote(quote) {
                     if (newQty === null) return;
                     var newUnit = prompt(t('crm.quote.prompt_unit', 'Unit Price'), row.unit_price);
                     if (newUnit === null) return;
+                    var newCurrency = prompt(t('crm.quote.currency', 'Currency'), row.currency || quote.currency || 'USD');
+                    if (newCurrency === null) return;
+                    var newNotes = prompt(t('crm.quote.notes', 'Notes'), row.notes || '');
+                    if (newNotes === null) return;
+
+                    var payload = {
+                        quantity: parseFloat(newQty) || 0,
+                        unit_price: parseFloat(newUnit) || 0,
+                        currency: newCurrency.trim().toUpperCase() || (quote.currency || 'USD'),
+                    };
+                    if (activeLang() === 'fa') {
+                        payload.notes = row.notes_en || '';
+                        payload.notes_fa = newNotes;
+                    } else {
+                        payload.notes = newNotes;
+                        payload.notes_fa = row.notes_fa || '';
+                    }
+
                     fetch('/api/crm/quote-lines/' + lid, {
                         method: 'PUT',
                         headers: { 'Content-Type': 'application/json' },
                         credentials: 'same-origin',
-                        body: JSON.stringify({
-                            quantity: parseFloat(newQty) || 0,
-                            unit_price: parseFloat(newUnit) || 0,
-                        }),
-                    }).then(loadQuote);
+                        body: JSON.stringify(payload),
+                    })
+                    .then(function (r) {
+                        if (!r.ok) throw new Error('HTTP ' + r.status);
+                        return r.json();
+                    })
+                    .then(function () {
+                        showToast(t('crm.quote.line_saved', 'Line updated.'), 'success');
+                        loadQuote();
+                    })
+                    .catch(function (err) {
+                        showToast(t('global.error', 'Error') + ': ' + err.message, 'error');
+                    });
                 });
             });
         }
     } else {
         el('quoteLinesBody').innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted">' +
             t('crm.quote.no_lines', 'No line items') + '</td></tr>';
-        el('quoteTotalDisplay').textContent = '0.00';
+        el('quoteTotalDisplay').textContent = '0 ' + (quote.currency || 'USD');
+        el('quoteIrrTotalDisplay').textContent = formatNumber(quote.total_irr) + ' IRR';
     }
 }
 
 // ============================================================================
-// 4. INIT — ONLY init + event binding
+// 4. GENERAL REMARK EDITOR
+// ============================================================================
+function openQuoteRemarkEditor() {
+    if (!currentQuote) return;
+    el('quoteRemarkInput').value = currentQuote.notes || '';
+    bootstrap.Modal.getOrCreateInstance(el('quoteRemarkModal')).show();
+}
+
+function saveQuoteRemark() {
+    if (!currentQuote) return;
+    var text = el('quoteRemarkInput').value;
+    var payload;
+    if (activeLang() === 'fa') {
+        payload = { notes: currentQuote.notes_en || '', notes_fa: text };
+    } else {
+        payload = { notes: text, notes_fa: currentQuote.notes_fa || '' };
+    }
+
+    var btn = el('saveQuoteRemarkBtn');
+    var original = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>' +
+        t('global.loading', 'Loading...');
+
+    fetch('/api/crm/quotes/' + encodeURIComponent(currentQuote.quote_id), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(payload),
+    })
+    .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+    })
+    .then(function () {
+        var modal = bootstrap.Modal.getInstance(el('quoteRemarkModal'));
+        if (modal) modal.hide();
+        showToast(t('crm.quote.remark_saved', 'Remark saved.'), 'success');
+        loadQuote();
+    })
+    .catch(function (err) {
+        showToast(t('global.error', 'Error') + ': ' + err.message, 'error');
+    })
+    .finally(function () {
+        btn.disabled = false;
+        btn.innerHTML = original;
+    });
+}
+
+// ============================================================================
+// 5. INIT — ONLY init + event binding
 // ============================================================================
 document.addEventListener('DOMContentLoaded', function () {
     var back = el('backBtn');
     if (back) back.addEventListener('click', function () { window.history.back(); });
+
+    var remarkBtn = el('editRemarkBtn');
+    if (remarkBtn) remarkBtn.addEventListener('click', openQuoteRemarkEditor);
+    var saveRemark = el('saveQuoteRemarkBtn');
+    if (saveRemark) saveRemark.addEventListener('click', saveQuoteRemark);
 
     var addLineBtn = el('addLineBtn');
     if (addLineBtn) addLineBtn.addEventListener('click', function () {

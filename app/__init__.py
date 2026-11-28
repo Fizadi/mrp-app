@@ -346,23 +346,23 @@ def create_app(config_class=Config):
         from sqlalchemy.sql import text
         from types import SimpleNamespace
 
-        demo_industry = session.get('demo_industry', 'valve')
+        tenant_id = session.get('tenant_id', 1)
 
         try:
             with db.engine.connect() as conn:
                 rows = conn.execute(text("""
                     SELECT ProjectID, ProjectName, ProjectCode
                     FROM t_Project
-                    WHERE DemoIndustryCode = :industry
+                    WHERE (TenantID = :tenant_id OR :tenant_id = 0)
                     UNION
                     SELECT CompanyProjectID, ProjectName, ProjectNumber
                     FROM t_CompanyProject
-                    WHERE DemoIndustryCode = :industry
-                """), {'industry': demo_industry})
+                    WHERE (TenantID = :tenant_id OR :tenant_id = 0)
+                """), {'tenant_id': tenant_id})
                 projects = [{'ProjectID': row[0], 'ProjectName': row[1],
                              'ProjectCode': row[2]} for row in rows]
         except Exception as e:
-            print(f"Error loading projects for industry {demo_industry}: {e}")
+            print(f"Error loading projects for tenant {tenant_id}: {e}")
             projects = []
 
         current_project_id = session.get('current_project_id', 'All')

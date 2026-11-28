@@ -45,6 +45,39 @@ def _parent_tenant(conn, table, id_col, id_value):
         return None
 
 
+def _related_project_condition(project, params, project_col='ProjectID',
+                               product_col='ProductId', company_project_col='CompanyProjectID'):
+    """Build a tenant-safe 'related to selected project(s)' SQL condition."""
+    if not project or str(project).strip() in ('', 'All'):
+        return None
+
+    proj_list = [p.strip() for p in str(project).split(',') if p.strip()]
+    if not proj_list:
+        return None
+
+    placeholders = ', '.join([f':rp{i}' for i in range(len(proj_list))])
+    for i, pid in enumerate(proj_list):
+        params[f'rp{i}'] = pid
+
+    return f"""(
+        {project_col} IN (
+            SELECT pr.ProjectID FROM t_Project pr
+            WHERE pr.ProjectID IN ({placeholders})
+              AND (pr.TenantID = :tenant_id OR :tenant_id = 0)
+        )
+        OR {product_col} IN (
+            SELECT pp.ProductID FROM t_ProjectProducts pp
+            WHERE pp.ProjectID IN ({placeholders})
+              AND (pp.TenantID = :tenant_id OR :tenant_id = 0)
+        )
+        OR {company_project_col} IN (
+            SELECT cp.CompanyProjectID FROM t_CompanyProject cp
+            WHERE cp.CompanyProjectID IN ({placeholders})
+              AND (cp.TenantID = :tenant_id OR :tenant_id = 0)
+        )
+    )"""
+
+
 def date_to_key(date_str):
     """Convert YYYY-MM-DD to integer YYYYMMDD."""
     if not date_str:
@@ -1321,7 +1354,7 @@ def job_orders_stats():
     """KPI counts for job orders."""
     status = request.args.get('status')
     product = request.args.get('product_id')
-    project = request.args.get('project_id')
+    project = request.args.get('project_id') or session.get('current_project_id', 'All')
     date_from = request.args.get('date_from')
     date_to = request.args.get('date_to')
 
@@ -1338,9 +1371,9 @@ def job_orders_stats():
     if product:
         conditions.append("ProductId = :product")
         params['product'] = product
-    if project:
-        conditions.append("ProjectID = :project")
-        params['project'] = project
+    related_condition = _related_project_condition(project, params)
+    if related_condition:
+        conditions.append(related_condition)
     if date_from:
         conditions.append("EndDateKey >= :from_key")
         params['from_key'] = date_to_key(date_from)
@@ -1402,16 +1435,14 @@ def list_job_orders():
             conditions.append("po.ProductId = :product")
             params_dict['product'] = product
 
-        if project and project != 'All' and str(project).strip() != '':
-            proj_list = [p.strip() for p in str(project).split(',') if p.strip()]
-            if proj_list:
-                ph = ', '.join([f':p{i}' for i in range(len(proj_list))])
-                conditions.append(
-                    f"po.ProductId IN (SELECT ProductID FROM t_ProjectProducts "
-                    f"WHERE ProjectID IN ({ph}))"
-                )
-                for i, pid in enumerate(proj_list):
-                    params_dict[f'p{i}'] = pid
+        related_condition = _related_project_condition(
+            project, params_dict,
+            project_col='po.ProjectID',
+            product_col='po.ProductId',
+            company_project_col='po.CompanyProjectID'
+        )
+        if related_condition:
+            conditions.append(related_condition)
 
         if date_from:
             conditions.append("po.EndDateKey >= :from_key")
@@ -1603,6 +1634,40 @@ def create_job_order():
     print(f"🔧 should_explode: {should_explode}")
 
     with engine.begin() as conn:
+        if product_id:
+            product_ok = conn.execute(text("""
+                SELECT 1 FROM t_Product
+                WHERE ProductId = :pid AND (TenantID = :tid OR :tid = 0)
+            """), {'pid': product_id, 'tid': tenant_id}).first()
+            if not product_ok:
+                return jsonify({'error': 'Product not found for tenant'}), 403
+
+        if project_id and str(project_id).strip() and project_id != 'All':
+            project_ok = conn.execute(text("""
+                SELECT 1 FROM t_Project
+                WHERE ProjectID = :pid AND (TenantID = :tid OR :tid = 0)
+            """), {'pid': project_id, 'tid': tenant_id}).first()
+            if not project_ok:
+                project_ok = conn.execute(text("""
+                    SELECT 1 FROM t_CompanyProject
+                    WHERE CompanyProjectID = :pid AND (TenantID = :tid OR :tid = 0)
+                """), {'pid': project_id, 'tid': tenant_id}).first()
+            if not project_ok:
+                return jsonify({'error': 'Project not found for tenant'}), 403
+
+        if company_project_id and str(company_project_id).strip():
+            company_project_ok = conn.execute(text("""
+                SELECT 1 FROM t_Project
+                WHERE ProjectID = :pid AND (TenantID = :tid OR :tid = 0)
+            """), {'pid': company_project_id, 'tid': tenant_id}).first()
+            if not company_project_ok:
+                company_project_ok = conn.execute(text("""
+                    SELECT 1 FROM t_CompanyProject
+                    WHERE CompanyProjectID = :pid AND (TenantID = :tid OR :tid = 0)
+                """), {'pid': company_project_id, 'tid': tenant_id}).first()
+            if not company_project_ok:
+                return jsonify({'error': 'Company project not found for tenant'}), 403
+
         res = conn.execute(text(
             "SELECT MAX(CAST(SUBSTRING(ProductionOrderId, 4, LEN(ProductionOrderId) - 3) AS INT)) "
             "FROM t_ProductionOrder WHERE ProductionOrderId LIKE 'PO-[0-9]%'"

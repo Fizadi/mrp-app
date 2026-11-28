@@ -32,7 +32,7 @@ def ai_health():
 def ai_parse():
     """
     POST { text, context? } → parsed JSON.
-    Used by the AI Assist modal on the Opportunities page.
+    Used by the AI Assist modals on the Opportunities and Quotes pages.
 
     Response shape when context == 'opportunity':
       {
@@ -42,6 +42,17 @@ def ai_parse():
           "entities": {...},
           "warnings": [...],
           "opportunity_candidates": [ {...}, ... ]
+        }
+      }
+
+    Response shape when context == 'quote':
+      {
+        "ok": true,
+        "parsed": {
+          "intent": "...",
+          "entities": {...},
+          "warnings": [...],
+          "quote_candidates": [ {...}, ... ]
         }
       }
     """

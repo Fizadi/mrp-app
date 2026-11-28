@@ -101,7 +101,6 @@ def create_child_orders(parent_order_id, components, parent_data, conn):
     """
     child_orders = []
     today_key = date_to_key()
-    industry = parent_data.get('industry', 'valve')
     created_by = parent_data.get('created_by', 1)
     
     try:
@@ -186,9 +185,14 @@ def _create_manufacturing_order(conn, product_id, quantity, parent_order_id, par
         order_id = f"PO-{next_num:05d}"
         
         today_key = date_to_key()
-        industry = parent_data.get('industry', 'valve')
         created_by = parent_data.get('created_by', 1)
-        
+        tenant_id = conn.execute(
+            text("SELECT TenantID FROM t_ProductionOrder WHERE ProductionOrderId = :oid"),
+            {'oid': parent_order_id}
+        ).scalar()
+        if tenant_id is None:
+            tenant_id = parent_data.get('tenant_id', 1)
+
         # Get product details for costing
         product = conn.execute(
             text("SELECT StandardCost, StandardLaborHours, descEnglish FROM t_Product WHERE ProductId = :pid"),
@@ -203,13 +207,13 @@ def _create_manufacturing_order(conn, product_id, quantity, parent_order_id, par
             text("""
                 INSERT INTO t_ProductionOrder
                 (ProductionOrderId, ProductId, OrderType, OrderQuantity, Status,
-                 StartDateKey, Priority, CreatedBy, OrderSource, 
-                 DemoIndustryCode, ParentOrderID, OrderCategory, 
+                 StartDateKey, Priority, CreatedBy, OrderSource,
+                 TenantID, ParentOrderID, OrderCategory,
                  ComponentProductID, SourcingType, WorkflowStatus,
                  EstimatedMaterialCost, EstimatedLaborCost, EstimatedTotalCost)
                 VALUES (:oid, :pid, 'Manufacturing', :qty, 'Draft',
                         :start, 2, :user, 'BOM Explosion',
-                        :industry, :parent_id, 'Component',
+                        :tenant_id, :parent_id, 'Component',
                         :pid, 'Make', 'NotStarted',
                         :mat_cost, :lab_cost, :total)
             """),
@@ -219,7 +223,7 @@ def _create_manufacturing_order(conn, product_id, quantity, parent_order_id, par
                 'qty': quantity,
                 'start': today_key,
                 'user': created_by,
-                'industry': industry,
+                'tenant_id': tenant_id,
                 'parent_id': parent_order_id,
                 'mat_cost': est_mat_cost,
                 'lab_cost': est_lab_cost,

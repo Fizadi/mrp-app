@@ -11,39 +11,6 @@
         </ol>
     </nav>
 
-    <!-- DEBUG: Show industry variables -->
-    <div class="alert alert-info mt-2" style="font-size: 12px;">
-        <strong>Debug Industry:</strong><br>
-        demo_industry: {{ demo_industry }}<br>
-        industry_display: {{ industry_display }}<br>
-        industry_icon: {{ industry_icon }}<br>
-        industries: {{ industries|length }} items<br>
-        {% for ind in industries %}
-            - {{ ind.code }}: {{ ind.name }}<br>
-        {% endfor %}
-    </div>
-
-    <!-- INDUSTRY SWITCHER -->
-    <div class="row g-2 mb-3">
-        <div class="col-md-12">
-            <div class="btn-group" role="group">
-                <button class="btn btn-sm btn-outline-danger" onclick="switchIndustry('valve')">
-                    <i class="fas fa-industry"></i> Valve (ETO)
-                </button>
-                <button class="btn btn-sm btn-outline-warning" onclick="switchIndustry('furniture')">
-                    <i class="fas fa-chair"></i> Furniture (CTO)
-                </button>
-                <button class="btn btn-sm btn-outline-info" onclick="switchIndustry('jobshop')">
-                    <i class="fas fa-tools"></i> Job Shop (MTO)
-                </button>
-                <button class="btn btn-sm btn-outline-success" onclick="switchIndustry('gauge')">
-                    <i class="fas fa-ruler"></i> Gauge (MTS)
-                </button>
-            </div>
-            <span id="sessionTest" class="ms-2 badge bg-secondary">Current: {{ demo_industry }}</span>
-        </div>
-    </div>
-
     <!-- HEADER -->
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h2>{{ get_translation('manufacturing.job_orders.title', 'Job Orders') }}</h2>
@@ -764,6 +731,8 @@
 
 <!-- ======================== JAVASCRIPT ======================== -->
 <script>
+var initialProjectId = {{ initial_project_id|tojson }};
+
 // ============================================================================
 // TRANSLATIONS - DYNAMIC (Uses current language from window.i18n)
 // ============================================================================
@@ -1127,29 +1096,6 @@ function debounce(func, wait) {
 }
 
 // ============================================================================
-// INDUSTRY SWITCHER
-// ============================================================================
-window.switchIndustry = function(industry) {
-    console.log('🔄 Switching to industry:', industry);
-    fetch('/api/set-demo-industry', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ industry: industry })
-    })
-    .then(function(response) { return response.json(); })
-    .then(function(data) {
-        if (data.status === 'ok') {
-            window.location.href = window.location.pathname + '?t=' + Date.now();
-        }
-    })
-    .catch(function(error) {
-        console.error('Error switching industry:', error);
-        alert('Failed to switch industry. Please try again.');
-    });
-};
-
-// ============================================================================
 // RENDER ORDERS TABLE - WITH WORKFLOW DATA
 // ============================================================================
 function renderOrders(orders) {
@@ -1482,8 +1428,8 @@ function loadDropdowns() {
             });
     }
     
-    // Projects for filter - from Projects module (no /manufacturing prefix)
-    fetch('/api/projects/list')
+    // Projects for filter - tenant-scoped manufacturing project list
+    fetch('/api/manufacturing/projects/list')
         .then(function(r) { return r.json(); })
         .then(function(projects) {
             var select = getEl('filterProject');
@@ -1493,6 +1439,9 @@ function loadDropdowns() {
                     opts += '<option value="' + p.ProjectID + '">' + p.ProjectName + '</option>';
                 });
                 select.innerHTML = opts;
+                if (initialProjectId && initialProjectId !== 'All') {
+                    select.value = initialProjectId;
+                }
                 console.log('✅ Projects loaded:', projects.length);
             }
         })
@@ -1530,8 +1479,8 @@ function loadDropdowns() {
         })
         .catch(function(err) { console.error('Sales orders error:', err); });
     
-    // Projects for create modal - from Projects module
-    fetch('/api/projects/list')
+    // Projects for create modal - tenant-scoped manufacturing project list
+    fetch('/api/manufacturing/projects/list')
         .then(function(r) { return r.json(); })
         .then(function(projects) {
             var select = getEl('projectSelect');
@@ -1541,6 +1490,9 @@ function loadDropdowns() {
                     opts += '<option value="' + p.ProjectID + '">' + p.ProjectName + '</option>';
                 });
                 select.innerHTML = opts;
+                if (initialProjectId && initialProjectId !== 'All') {
+                    select.value = initialProjectId;
+                }
                 console.log('✅ Projects loaded:', projects.length);
             }
         })
@@ -2836,8 +2788,7 @@ window.refreshPersianPreviews = function() {
 // ============================================================================
 document.addEventListener('DOMContentLoaded', function() {
     console.log('🚀 Job Orders page loaded');
-    console.log('Industry switcher available:', typeof window.switchIndustry);
-    
+
     loadDropdowns();
     refreshAll();
     

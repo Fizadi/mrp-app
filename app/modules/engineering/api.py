@@ -2092,7 +2092,8 @@ def get_products():
 
     engine = get_engine()
     query = """
-        SELECT ProductId, descEnglish, UOM, StandardCost, ProcurementType
+        SELECT ProductId, descEnglish, descFarsi, UOM, StandardCost, ProcurementType,
+               ISNULL(NULLIF(LTRIM(RTRIM(Currency)), ''), 'USD') AS Currency
         FROM t_Product
         WHERE (DemoIndustryCode = :industry OR DemoIndustryCode IS NULL)
     """
@@ -2115,10 +2116,12 @@ def get_products():
         rows = conn.execute(text(query), params).fetchall()
         products = [{
             'ProductId': r[0],
-            'ProductName': r[1],
-            'UOM': r[2],
-            'StandardCost': float(r[3]) if r[3] else 0.0,
-            'ProcurementType': r[4],
+            'ProductName': r[1] or r[0],
+            'ProductNameFarsi': r[2] or r[1] or r[0],
+            'UOM': r[3],
+            'StandardCost': float(r[4]) if r[4] else 0.0,
+            'ProcurementType': r[5],
+            'Currency': r[6] or 'USD',
             'WarrantyMonths': 0
         } for r in rows]
     return jsonify(products)

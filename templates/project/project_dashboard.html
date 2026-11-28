@@ -71,7 +71,7 @@
     <!-- Products Tab -->
     <div id="productsTab" style="display:none;">
         <table class="table table-sm">
-            <thead class="table-dark"><tr><th>{{ get_translation('project.dashboard.col.product_id', 'Product ID') }}</th><th>{{ get_translation('project.dashboard.col.quantity', 'Quantity') }}</th><th>{{ get_translation('project.dashboard.col.unit_price', 'Unit Price') }}</th><th>{{ get_translation('project.dashboard.col.total', 'Total') }}</th></tr></thead>
+            <thead class="table-dark"><tr><th>{{ get_translation('project.dashboard.col.product_id', 'Product ID') }}</th><th>{{ get_translation('global.name', 'Name') }}</th><th>{{ get_translation('project.dashboard.col.quantity', 'Quantity') }}</th><th>{{ get_translation('project.dashboard.col.unit_price', 'Unit Price') }}</th><th>{{ get_translation('project.dashboard.col.total', 'Total') }}</th></tr></thead>
             <tbody id="products-table"></tbody>
         </table>
     </div>
@@ -202,6 +202,40 @@ function formatNumber(value) {
     return num.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 4 });
 }
 
+function escapeHtml(value) {
+    return $('<div/>').text(value == null ? '' : value).html();
+}
+
+// Map database status values to the shared translation keys.
+function localizeStatus(value) {
+    if (value === null || value === undefined || value === '') return '';
+    const raw = String(value);
+    const normalized = raw.trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
+    const keyMap = {
+        completed: 'global.completed',
+        complete: 'global.completed',
+        pending: 'global.pending',
+        pendingapproval: 'global.pending_approval',
+        inprogress: 'global.in_progress',
+        open: 'global.open',
+        approved: 'global.approved',
+        draft: 'global.draft',
+        underreview: 'global.under_review',
+        active: 'global.active',
+        onhold: 'global.on_hold',
+        hold: 'global.hold',
+        closed: 'global.closed',
+        released: 'global.released',
+        blocked: 'global.blocked',
+        canceled: 'global.canceled',
+        cancelled: 'global.cancelled',
+        notstarted: 'workflow.not_started',
+        rejected: 'global.rejected'
+    };
+    const key = keyMap[normalized];
+    return key ? window.i18n.t(key, raw) : raw;
+}
+
 // Server-injected translations for JS
 var trans = {
     no_milestones:      {{ get_translation('project.dashboard.msg.no_milestones', 'No milestones found')|tojson }},
@@ -236,7 +270,7 @@ function loadOverview() {
         } else {
             $('#kpi-warranty').text(trans.warranty_ok);
         }
-        $('#overview-status').text(data.project.status);
+        $('#overview-status').text(localizeStatus(data.project.status));
         // FIX: Manager fallback — uses translated "Not assigned" when the value is missing or null
         $('#overview-manager').text(
             data.project.manager || '{{ get_translation("project.dashboard.not_assigned", "Not assigned") }}'
@@ -270,7 +304,10 @@ function loadMilestones() {
     $.get(`/api/project/milestones/${projectId}`).done(function(data) {
         let html = '';
         if (data.length === 0) html = '<tr><td colspan="5" class="text-muted">' + trans.no_milestones + '</td></tr>';
-        else data.forEach(m => { html += `<tr><td>${m.name}</td><td>${m.planned_date_formatted || m.planned_date || '-'}</td><td>${m.actual_date_formatted || m.actual_date || '-'}</td><td>${Number(m.completion || 0)}%</td><td>${m.status}</td></tr>`; });
+        else data.forEach(m => {
+            const name = (window.currentLanguage === 'fa' && m.name_farsi) ? m.name_farsi : m.name;
+            html += `<tr><td>${escapeHtml(name)}</td><td>${m.planned_date_formatted || m.planned_date || '-'}</td><td>${m.actual_date_formatted || m.actual_date || '-'}</td><td>${Number(m.completion || 0)}%</td><td>${escapeHtml(localizeStatus(m.status))}</td></tr>`;
+        });
         $('#milestones-table').html(html);
     }).fail(() => console.warn('Milestones failed'));
 }
@@ -278,8 +315,13 @@ function loadMilestones() {
 function loadProducts() {
     $.get(`/api/project/products/${projectId}`).done(function(data) {
         let html = '';
-        if (data.length === 0) html = '<tr><td colspan="4" class="text-muted">' + trans.no_products + '</td></tr>';
-        else data.forEach(p => { html += `<tr><td>${p.id}</td><td>${formatNumber(p.qty)}</td><td>${formatNumber(p.unit_price)}</td><td>${formatNumber(p.total)}</td></tr>`; });
+        if (data.length === 0) html = '<tr><td colspan="5" class="text-muted">' + trans.no_products + '</td></tr>';
+        else data.forEach(p => {
+            const isFarsi = window.currentLanguage === 'fa';
+            const name = isFarsi ? (p.name_farsi || p.name || p.id) : (p.name || p.id);
+            const currency = p.currency || 'IRR';
+            html += `<tr><td>${escapeHtml(p.id)}</td><td>${escapeHtml(name)}</td><td>${formatNumber(p.qty)}</td><td>${escapeHtml(currency)} ${formatNumber(p.unit_price)}</td><td>${escapeHtml(currency)} ${formatNumber(p.total)}</td></tr>`;
+        });
         $('#products-table').html(html);
     }).fail(() => console.warn('Products failed'));
 }
@@ -288,7 +330,7 @@ function loadQuality() {
     $.get(`/api/project/quality/${projectId}`).done(function(data) {
         let html = '';
         if (!data || data.length === 0) html = '<tr><td colspan="4" class="text-muted">' + trans.no_quality_plans + '</td></tr>';
-        else data.forEach(q => { html += `<tr><td>${q.name || '-'}</td><td>${q.standard || '-'}</td><td>${q.status || '-'}</td><td>${q.due_date_formatted || q.due_date || '-'}</td></tr>`; });
+        else data.forEach(q => { html += `<tr><td>${escapeHtml(q.name || '-')}</td><td>${escapeHtml(q.standard || '-')}</td><td>${escapeHtml(localizeStatus(q.status) || '-')}</td><td>${q.due_date_formatted || q.due_date || '-'}</td></tr>`; });
         $('#quality-table').html(html);
     }).fail(() => console.warn('Quality failed'));
 }
@@ -297,7 +339,7 @@ function loadDocuments() {
     $.get(`/api/project/documents/${projectId}`).done(function(data) {
         let html = '';
         if (data.length === 0) html = '<tr><td colspan="4" class="text-muted">' + trans.no_documents + '</td></tr>';
-        else data.forEach(d => { html += `<tr><td>${d.number}</td><td>${d.title}</td><td>${d.rev}</td><td>${d.status}</td></tr>`; });
+        else data.forEach(d => { html += `<tr><td>${escapeHtml(d.number)}</td><td>${escapeHtml(d.title)}</td><td>${escapeHtml(d.rev)}</td><td>${escapeHtml(localizeStatus(d.status))}</td></tr>`; });
         $('#documents-table').html(html);
     }).fail(() => console.warn('Documents failed'));
 }
@@ -306,7 +348,7 @@ function loadServiceOrders() {
     $.get(`/api/project/service_orders/${projectId}`).done(function(data) {
         let html = '';
         if (data.length === 0) html = '<tr><td colspan="4" class="text-muted">' + trans.no_service_orders + '</td></tr>';
-        else data.forEach(o => { html += `<tr><td>${o.number}</td><td>${o.date_formatted || o.date || '-'}</td><td>${o.status}</td><td>${formatNumber(o.amount)}</td></tr>`; });
+        else data.forEach(o => { html += `<tr><td>${escapeHtml(o.number)}</td><td>${o.date_formatted || o.date || '-'}</td><td>${escapeHtml(localizeStatus(o.status))}</td><td>${formatNumber(o.amount)}</td></tr>`; });
         $('#so-table').html(html);
     }).fail(() => console.warn('Service orders failed'));
 }
@@ -315,7 +357,7 @@ function loadReminders() {
     $.get(`/api/project/reminders/${projectId}`).done(function(data) {
         let html = '';
         if (data.length === 0) html = '<tr><td colspan="4" class="text-muted">' + trans.no_reminders + '</td></tr>';
-        else data.forEach(r => { html += `<tr><td>${r.title}</td><td>${r.due_date_formatted || r.due_date || '-'}</td><td>${r.status}</td><td>${r.assigned_to||'-'}</td></tr>`; });
+        else data.forEach(r => { html += `<tr><td>${escapeHtml(r.title)}</td><td>${r.due_date_formatted || r.due_date || '-'}</td><td>${escapeHtml(localizeStatus(r.status))}</td><td>${escapeHtml(r.assigned_to || '-')}</td></tr>`; });
         $('#reminders-table').html(html);
     }).fail(() => console.warn('Reminders failed'));
 }
@@ -329,7 +371,7 @@ function loadCertificates() {
             html += `<tr>
                         <td><a href="/project/certificate/${c.id}">${c.number}</a></td>
                         <td>${c.start_formatted || c.start} to ${c.end_formatted || c.end}</td>
-                        <td><span class="badge bg-${statusClass}">${c.status}</span></td>
+                        <td><span class="badge bg-${statusClass}">${escapeHtml(localizeStatus(c.status))}</span></td>
                         <td>${formatNumber(c.total)}</td>
                         <td>${formatNumber(c.net)}</td>
                         <td><a href="/project/certificate/${c.id}" class="btn btn-sm btn-primary">${trans.view}</a></td>
