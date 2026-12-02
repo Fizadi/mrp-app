@@ -109,7 +109,7 @@
             <button class="btn btn-primary" id="createOpportunityBtn">
                 <i class="fas fa-plus me-1"></i>{{ get_translation('crm.opportunities.create', 'Create Opportunity') }}
             </button>
-            <button class="btn btn-outline-warning sync-btn" data-scope="products" type="button">
+            <button class="btn btn-success sync-btn" data-scope="products" type="button">
                 <i class="fas fa-sync-alt me-1"></i>{{ get_translation('crm.products.sync', 'Sync Products') }}
             </button>
             <button class="btn btn-outline-primary" id="refreshBtn">
@@ -122,11 +122,11 @@
     <div class="row mb-3">
         <div class="col-md-3 mb-2"><div class="card border-primary h-100"><div class="card-body text-center">
             <h5 class="card-title text-primary">{{ get_translation('crm.opportunities.kpi.pipeline_value', 'Total Pipeline Value') }}</h5>
-            <p class="card-text display-6" id="kpiTotalValue">$0</p>
+            <p class="card-text display-6" id="kpiTotalValue">0 IRR</p>
         </div></div></div>
         <div class="col-md-3 mb-2"><div class="card border-success h-100"><div class="card-body text-center">
             <h5 class="card-title text-success">{{ get_translation('crm.opportunities.kpi.weighted', 'Weighted Pipeline') }}</h5>
-            <p class="card-text display-6" id="kpiWeighted">$0</p>
+            <p class="card-text display-6" id="kpiWeighted">0 IRR</p>
         </div></div></div>
         <div class="col-md-3 mb-2"><div class="card border-info h-100"><div class="card-body text-center">
             <h5 class="card-title text-info">{{ get_translation('crm.opportunities.kpi.win_rate', 'Win Rate') }}</h5>
@@ -362,9 +362,16 @@
                                 <option value="">{{ get_translation('crm.opportunities.unassigned', 'Unassigned') }}</option>
                             </select>
                         </div>
-                        <div class="col-md-4">
-                            <label class="form-label">{{ get_translation('crm.opportunities.table.value', 'Value ($)') }}</label>
+                        <div class="col-md-3">
+                            <label class="form-label">{{ get_translation('crm.opportunities.table.value', 'Value') }}</label>
                             <input class="form-control" id="oppValue" step="any" type="number"/>
+                        </div>
+                        <div class="col-md-1">
+                            <label class="form-label">{{ get_translation('global.currency', 'Currency') }}</label>
+                            <select class="form-select" id="oppCurrency">
+                                <option value="IRR">IRR</option>
+                                <option value="USD">USD</option>
+                            </select>
                         </div>
                         <div class="col-md-4">
                             <label class="form-label">{{ get_translation('crm.opportunities.table.probability', 'Probability (%)') }}</label>
@@ -665,18 +672,28 @@ function loadOpportunities() {
                               : (opp.status === 'Closed Lost' ? 'bg-danger' : 'bg-primary');
 
                 var actionBtns =
-                    '<button class="btn btn-sm btn-outline-info me-1 row-view-btn" data-id="' + opp.opportunity_id + '" title="' + t('global.view', 'View') + '"><i class="fas fa-eye"></i></button>' +
-                    '<button class="btn btn-sm btn-outline-warning me-1 row-edit-btn" data-id="' + opp.opportunity_id + '" title="' + t('global.edit', 'Edit') + '"><i class="fas fa-edit"></i></button>' +
-                    '<button class="btn btn-sm btn-outline-success me-1 row-log-btn" data-id="' + opp.opportunity_id + '" title="' + t('crm.opportunities.log_activity', 'Log Activity') + '"><i class="fas fa-clock"></i></button>' +
-                    '<button class="btn btn-sm btn-outline-primary me-1 row-convert-btn" data-id="' + opp.opportunity_id + '" title="' + t('crm.opportunities.convert', 'Convert') + '"><i class="fas fa-exchange-alt"></i></button>' +
-                    '<button class="btn btn-sm btn-outline-secondary me-1 row-duplicate-btn" data-id="' + opp.opportunity_id + '" title="' + t('global.duplicate', 'Duplicate') + '"><i class="fas fa-copy"></i></button>' +
-                    '<button class="btn btn-sm btn-outline-danger row-delete-btn" data-id="' + opp.opportunity_id + '" title="' + t('global.delete', 'Delete') + '"><i class="fas fa-trash-alt"></i></button>';
+                    '<button class="btn btn-secondary btn-sm me-1 row-view-btn" data-id="' + opp.opportunity_id + '" title="' + t('global.view', 'View') + '"><i class="fas fa-eye me-1"></i> {{ get_translation('global.view', 'View') }}</button>' +
+                    '<button class="btn btn-info btn-sm me-1 row-edit-btn" data-id="' + opp.opportunity_id + '" title="' + t('global.edit', 'Edit') + '"><i class="fas fa-edit me-1"></i> {{ get_translation('global.edit', 'Edit') }}</button>' +
+                    '<button class="btn btn-secondary btn-sm me-1 row-log-btn" data-id="' + opp.opportunity_id + '" title="' + t('crm.opportunities.log_activity', 'Log Activity') + '"><i class="fas fa-clock me-1"></i> {{ get_translation('crm.opportunities.log_activity', 'Log Activity') }}</button>' +
+                    '<button class="btn btn-secondary btn-sm me-1 row-convert-btn" data-id="' + opp.opportunity_id + '" title="' + t('global.convert', 'Convert') + '"><i class="fas fa-exchange-alt me-1"></i> {{ get_translation('global.convert', 'Convert') }}</button>' +
+                    '<button class="btn btn-secondary btn-sm me-1 row-duplicate-btn" data-id="' + opp.opportunity_id + '" title="' + t('global.duplicate', 'Duplicate') + '"><i class="fas fa-copy me-1"></i> {{ get_translation('global.duplicate', 'Duplicate') }}</button>' +
+                    '<button class="btn btn-danger btn-sm row-delete-btn" data-id="' + opp.opportunity_id + '" title="' + t('global.delete', 'Delete') + '"><i class="fas fa-trash-alt me-1"></i> {{ get_translation('global.delete', 'Delete') }}</button>';
 
                 html += '<tr data-id="' + opp.opportunity_id + '">' +
                     '<td><input type="checkbox" class="row-checkbox" data-id="' + opp.opportunity_id + '"/></td>' +
                     '<td><a href="/crm/opportunity/' + opp.opportunity_id + '">' + escapeHtml(opp.name || '') + '</a></td>' +
                     '<td>' + escapeHtml(opp.customer_name || '') + '</td>' +
-                    '<td>$' + Number(opp.value || 0).toLocaleString() + '</td>' +
+                    '<td>' + (function () {
+                        var irrValue = Math.trunc(Number(opp.value || 0)).toLocaleString('en-US') + ' IRR';
+                        if (opp.amount_foreign !== null && opp.amount_foreign !== undefined &&
+                            opp.currency && opp.currency !== 'IRR') {
+                            var foreignValue = Number(opp.amount_foreign).toLocaleString('en-US');
+                            var rateValue = Math.trunc(Number(opp.exchange_rate || 0)).toLocaleString('en-US');
+                            return '$' + foreignValue + '<br><small class="text-muted">' +
+                                irrValue + ' @ ' + rateValue + '</small>';
+                        }
+                        return irrValue;
+                    })() + '</td>' +
                     '<td class="' + probClass + '">' + (opp.probability || 0) + '%</td>' +
                     '<td>' + escapeHtml(stageLabel(opp.stage)) + '</td>' +
                     '<td>' + escapeHtml(opp.expected_close_date_formatted || '—') + '</td>' +
@@ -703,8 +720,8 @@ function loadKPIs() {
     fetch('/api/crm/opportunities/stats' + qs, { credentials: 'same-origin' })
         .then(function (r) { return r.json(); })
         .then(function (stats) {
-            var tv = el('kpiTotalValue'); if (tv) tv.textContent = '$' + Number(stats.total_value || 0).toLocaleString();
-            var wv = el('kpiWeighted');   if (wv) wv.textContent = '$' + Number(stats.weighted_value || 0).toLocaleString();
+            var tv = el('kpiTotalValue'); if (tv) tv.textContent = Math.trunc(Number(stats.total_value || 0)).toLocaleString('en-US') + ' IRR';
+            var wv = el('kpiWeighted');   if (wv) wv.textContent = Math.trunc(Number(stats.weighted_value || 0)).toLocaleString('en-US') + ' IRR';
             var wr = el('kpiWinRate');    if (wr) wr.textContent = (stats.win_rate || 0) + '%';
             var oc = el('kpiOpenCount');  if (oc) oc.textContent = stats.opportunity_count || 0;
             var cnt = el('opportunitiesCount'); if (cnt) cnt.textContent = stats.opportunity_count || 0;
@@ -762,13 +779,13 @@ function loadKanban() {
                             '<div class="opportunity-name"><a href="/crm/opportunity/' + opp.opportunity_id + '">' +
                                 escapeHtml(opp.name || '') + '</a></div>' +
                             '<div class="opportunity-customer">' + escapeHtml(opp.customer_name || '—') + '</div>' +
-                            '<div class="opportunity-value">$' + Number(opp.value || 0).toLocaleString() + '</div>' +
+                            '<div class="opportunity-value">' + Math.trunc(Number(opp.value || 0)).toLocaleString('en-US') + ' IRR</div>' +
                             '<div class="opportunity-prob ' + probClass + '">' + (opp.probability || 0) + '%</div>' +
                             followup +
                             '<div class="kanban-actions">' +
-                                (prevStage ? '<button class="btn btn-outline-secondary kb-move" data-id="' + opp.opportunity_id + '" data-to="' + escapeHtml(prevStage) + '"><i class="fas fa-arrow-left"></i></button>' : '') +
-                                (nextStage ? '<button class="btn btn-outline-primary kb-move" data-id="' + opp.opportunity_id + '" data-to="' + escapeHtml(nextStage) + '"><i class="fas fa-arrow-right"></i></button>' : '') +
-                                '<button class="btn btn-outline-info ms-auto kb-log" data-id="' + opp.opportunity_id + '"><i class="fas fa-clock"></i></button>' +
+                                (prevStage ? '<button class="btn btn-outline-secondary kb-move" data-id="' + opp.opportunity_id + '" data-to="' + escapeHtml(prevStage) + '" title="' + t('crm.opportunities.move_prev', 'Move to previous stage') + '" aria-label="' + t('crm.opportunities.move_prev', 'Move to previous stage') + '"><i class="fas fa-arrow-left"></i></button>' : '') +
+                                (nextStage ? '<button class="btn btn-outline-primary kb-move" data-id="' + opp.opportunity_id + '" data-to="' + escapeHtml(nextStage) + '" title="' + t('crm.opportunities.move_next', 'Move to next stage') + '" aria-label="' + t('crm.opportunities.move_next', 'Move to next stage') + '"><i class="fas fa-arrow-right"></i></button>' : '') +
+                                '<button class="btn btn-secondary ms-auto kb-log" data-id="' + opp.opportunity_id + '"><i class="fas fa-clock me-1"></i> {{ get_translation('crm.opportunities.log_activity', 'Log Activity') }}</button>' +
                             '</div>' +
                         '</div>';
                     });
@@ -1060,6 +1077,7 @@ function _applyAIAndOpenCreateModal() {
     var form = el('opportunityForm');
     if (form) form.reset();
     el('opportunityId').value = '';
+    var currencySelect = el('oppCurrency'); if (currencySelect) currencySelect.value = 'IRR';
     el('opportunityModalTitle').textContent = t('crm.opportunities.create', 'Create Opportunity');
 
     // Null-safe field setter
@@ -1117,6 +1135,7 @@ function _applyAIAndOpenEditModal(oppId) {
             el('oppCustomerId').value = existing.customer_id || '';
             el('oppAssignedTo').value = existing.assigned_user_id || '';
             el('oppValue').value = existing.value || '';
+            el('oppCurrency').value = existing.currency || 'IRR';
             el('oppProbability').value = existing.probability || '';
             el('oppStage').value = existing.stage || 'Prospecting';
             el('oppExpectedClose').value = existing.expected_close_date_formatted || '';
@@ -1246,6 +1265,7 @@ function openCreateOpportunity() {
     var form = el('opportunityForm');
     if (form) form.reset();
     el('opportunityId').value = '';
+    var currencySelect = el('oppCurrency'); if (currencySelect) currencySelect.value = 'IRR';
     el('opportunityModalTitle').textContent = t('crm.opportunities.create', 'Create Opportunity');
     el('aiFromBanner').style.display = 'none';
     el('aiNotSavedInfo').style.display = 'none';
@@ -1263,6 +1283,7 @@ function openEditOpportunity(oppId) {
             el('oppCustomerId').value = existing.customer_id || '';
             el('oppAssignedTo').value = existing.assigned_user_id || '';
             el('oppValue').value = existing.value || '';
+            el('oppCurrency').value = existing.currency || 'IRR';
             el('oppProbability').value = existing.probability || '';
             el('oppStage').value = existing.stage || 'Prospecting';
             el('oppExpectedClose').value = existing.expected_close_date_formatted || '';
@@ -1292,6 +1313,7 @@ function saveOpportunity() {
         customer_id:           el('oppCustomerId').value,
         assigned_to_user_id:   el('oppAssignedTo').value,
         value:                 el('oppValue').value,
+        currency:              el('oppCurrency').value,
         probability:           el('oppProbability').value,
         stage:                 el('oppStage').value,
         expected_close_date:   el('oppExpectedClose').value,

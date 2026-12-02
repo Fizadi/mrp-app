@@ -747,14 +747,14 @@ function renderWorkflowTable(workflows) {
             (w.isArchived ? '<span class="badge bg-secondary">Archived</span>' : '<span class="badge bg-warning text-dark">Draft</span>');
         
         var actions = '';
-        actions += '<button class="btn btn-sm btn-outline-primary edit-workflow me-1" data-id="' + w.id + '"><i class="fas fa-edit"></i></button> ';
-        actions += '<button class="btn btn-sm btn-outline-info steps-workflow me-1" data-id="' + w.id + '" data-name="' + escapeHtml(w.name) + '"><i class="fas fa-list-ol"></i></button> ';
+        actions += '<button class="btn btn-info btn-sm edit-workflow me-1" data-id="' + w.id + '"><i class="fas fa-edit me-1"></i> {{ get_translation('global.edit', 'Edit') }}</button> ';
+        actions += '<button class="btn btn-secondary btn-sm steps-workflow me-1" data-id="' + w.id + '" data-name="' + escapeHtml(w.name) + '"><i class="fas fa-list-ol me-1"></i> {{ get_translation('global.steps', 'Steps') }}</button> ';
         if (w.isActive) {
-            actions += '<button class="btn btn-sm btn-outline-danger deactivate-workflow me-1" data-id="' + w.id + '"><i class="fas fa-stop"></i></button> ';
+            actions += '<button class="btn btn-danger btn-sm deactivate-workflow me-1" data-id="' + w.id + '"><i class="fas fa-stop me-1"></i> {{ get_translation('global.deactivate', 'Deactivate') }}</button> ';
         } else if (!w.isArchived) {
-            actions += '<button class="btn btn-sm btn-outline-success activate-workflow me-1" data-id="' + w.id + '"><i class="fas fa-play"></i></button> ';
+            actions += '<button class="btn btn-success btn-sm activate-workflow me-1" data-id="' + w.id + '"><i class="fas fa-play me-1"></i> {{ get_translation('global.activate', 'Activate') }}</button> ';
         }
-        actions += '<a href="/api/admin/workflows/' + w.id + '/export" class="btn btn-sm btn-outline-secondary"><i class="fas fa-download"></i></a>';
+        actions += '<a href="/api/admin/workflows/' + w.id + '/export" class="btn btn-secondary btn-sm"><i class="fas fa-download me-1"></i> {{ get_translation('global.export', 'Export') }}</a>';
         
         html += '<tr>' +
             '<td class="text-center text-muted">' + rowNumber + '</td>' +
@@ -844,7 +844,7 @@ function addConditionRow(field, value) {
             <option value="contains">contains</option>
         </select>
         <input type="text" class="form-control condition-value" placeholder="Value" value="${escapeHtml(value || '')}" style="width: 35%;">
-        <button type="button" class="btn btn-sm btn-danger remove-condition"><i class="fas fa-trash"></i></button>
+        <button type="button" class="btn btn-danger btn-sm remove-condition"><i class="fas fa-trash me-1"></i> {{ get_translation('global.remove', 'Remove') }}</button>
     `;
     container.appendChild(div);
 }
@@ -889,7 +889,7 @@ function addApplicableRow(key, value) {
     div.innerHTML = `
         <input type="text" class="form-control applicable-key" placeholder="Key (e.g., projects)" value="${escapeHtml(key || '')}" style="width: 30%;">
         <input type="text" class="form-control applicable-value" placeholder="Value (JSON array or string)" value="${escapeHtml(value || '')}" style="width: 55%;">
-        <button type="button" class="btn btn-sm btn-danger remove-applicable"><i class="fas fa-trash"></i></button>
+        <button type="button" class="btn btn-danger btn-sm remove-applicable"><i class="fas fa-trash me-1"></i> {{ get_translation('global.remove', 'Remove') }}</button>
     `;
     container.appendChild(div);
 }
@@ -937,10 +937,10 @@ function renderStepsList() {
                             <small>Role: ${step.role || '-'} | Due: ${step.dueDays || 0} days</small>
                         </div>
                         <div>
-                            <button class="btn btn-sm btn-outline-secondary move-up" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''}><i class="fas fa-arrow-up"></i></button>
-                            <button class="btn btn-sm btn-outline-secondary move-down" data-idx="${idx}" ${idx === steps.length-1 ? 'disabled' : ''}><i class="fas fa-arrow-down"></i></button>
-                            <button class="btn btn-sm btn-outline-primary edit-step-btn" data-idx="${idx}"><i class="fas fa-edit"></i></button>
-                            <button class="btn btn-sm btn-outline-danger delete-step-btn" data-idx="${idx}"><i class="fas fa-trash"></i></button>
+                            <button class="btn btn-secondary btn-sm move-up" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''}><i class="fas fa-arrow-up me-1"></i> {{ get_translation('global.move_up', 'Move Up') }}</button>
+                            <button class="btn btn-secondary btn-sm move-down" data-idx="${idx}" ${idx === steps.length-1 ? 'disabled' : ''}><i class="fas fa-arrow-down me-1"></i> {{ get_translation('global.move_down', 'Move Down') }}</button>
+                            <button class="btn btn-info btn-sm edit-step-btn" data-idx="${idx}"><i class="fas fa-edit me-1"></i> {{ get_translation('global.edit', 'Edit') }}</button>
+                            <button class="btn btn-danger btn-sm delete-step-btn" data-idx="${idx}"><i class="fas fa-trash me-1"></i> {{ get_translation('global.delete', 'Delete') }}</button>
                         </div>
                     </div>
                 </li>`;

@@ -36,7 +36,7 @@
             <div class="card border-primary kpi-card" id="kpiPipelineCard">
                 <div class="card-body text-center">
                     <h5 class="card-title text-primary">{{ get_translation('crm.dashboard.pipeline_value', 'Pipeline Value') }}</h5>
-                    <p class="card-text display-6" id="kpiPipelineValue">$0</p>
+                    <p class="card-text display-6" id="kpiPipelineValue">0 IRR</p>
                     <small class="text-muted">{{ get_translation('crm.dashboard.open_opportunities', 'Open Opportunities') }}: <span id="kpiOpenCount">0</span></small>
                 </div>
             </div>
@@ -45,7 +45,7 @@
             <div class="card border-success kpi-card">
                 <div class="card-body text-center">
                     <h5 class="card-title text-success">{{ get_translation('crm.dashboard.weighted_pipeline', 'Weighted Pipeline') }}</h5>
-                    <p class="card-text display-6" id="kpiWeightedPipeline">$0</p>
+                    <p class="card-text display-6" id="kpiWeightedPipeline">0 IRR</p>
                     <small class="text-muted">{{ get_translation('crm.dashboard.probability_adjusted', 'Probability adjusted') }}</small>
                 </div>
             </div>
@@ -63,7 +63,7 @@
             <div class="card border-warning kpi-card">
                 <div class="card-body text-center">
                     <h5 class="card-title text-warning">{{ get_translation('crm.dashboard.total_revenue', 'Total Revenue') }}</h5>
-                    <p class="card-text display-6" id="kpiTotalRevenue">$0</p>
+                    <p class="card-text display-6" id="kpiTotalRevenue">0 IRR</p>
                     <small class="text-muted">{{ get_translation('crm.dashboard.confirmed_orders', 'Confirmed Orders') }}</small>
                 </div>
             </div>
@@ -107,21 +107,21 @@
                 <div class="col-md-4">
                     <div class="border rounded p-3">
                         <h6>{{ get_translation('crm.dashboard.next_30_days', 'Next 30 Days') }}</h6>
-                        <h3 class="text-primary" id="forecast30">$0</h3>
+                        <h3 class="text-primary" id="forecast30">0 IRR</h3>
                         <small class="text-muted">{{ get_translation('crm.dashboard.based_on_open_opportunities', 'Based on open opportunities') }}</small>
                     </div>
                 </div>
                 <div class="col-md-4">
                     <div class="border rounded p-3">
                         <h6>{{ get_translation('crm.dashboard.next_60_days', 'Next 60 Days') }}</h6>
-                        <h3 class="text-info" id="forecast60">$0</h3>
+                        <h3 class="text-info" id="forecast60">0 IRR</h3>
                         <small class="text-muted">{{ get_translation('crm.dashboard.based_on_open_opportunities', 'Based on open opportunities') }}</small>
                     </div>
                 </div>
                 <div class="col-md-4">
                     <div class="border rounded p-3">
                         <h6>{{ get_translation('crm.dashboard.next_90_days', 'Next 90 Days') }}</h6>
-                        <h3 class="text-success" id="forecast90">$0</h3>
+                        <h3 class="text-success" id="forecast90">0 IRR</h3>
                         <small class="text-muted">{{ get_translation('crm.dashboard.based_on_open_opportunities', 'Based on open opportunities') }}</small>
                     </div>
                 </div>
@@ -216,6 +216,10 @@ function el(id) { return document.getElementById(id); }
 
 function fmtMoney(n) { return '$' + Number(n || 0).toLocaleString(); }
 
+function fmtKpiMoney(n) {
+    return Math.trunc(Number(n || 0)).toLocaleString('en-US') + ' IRR';
+}
+
 function showToast(message, type) {
     type = type || 'success';
     var bg = type === 'error' ? 'bg-danger' : (type === 'warning' ? 'bg-warning text-dark' : 'bg-success');
@@ -244,20 +248,20 @@ function loadKPIs() {
             return r.json();
         })
         .then(function (data) {
-            var a = el('kpiPipelineValue');    if (a) a.textContent = fmtMoney(data.pipeline_value);
-            var b = el('kpiWeightedPipeline'); if (b) b.textContent = fmtMoney(data.weighted_pipeline);
+            var a = el('kpiPipelineValue');    if (a) a.textContent = fmtKpiMoney(data.pipeline_value);
+            var b = el('kpiWeightedPipeline'); if (b) b.textContent = fmtKpiMoney(data.weighted_pipeline);
             var c = el('kpiWinRate');          if (c) c.textContent = (data.win_rate || 0) + '%';
             var d = el('kpiOpenCount');        if (d) d.textContent = data.open_opportunities || 0;
-            var e = el('kpiTotalRevenue');     if (e) e.textContent = fmtMoney(data.total_revenue);
+            var e = el('kpiTotalRevenue');     if (e) e.textContent = fmtKpiMoney(data.total_revenue);
             var f = el('kpiWonLost');          if (f) f.textContent = (data.won_count || 0) + ' / ' + (data.lost_count || 0);
         })
         .catch(function (err) {
             console.warn('KPI API not available:', err);
-            var a = el('kpiPipelineValue');    if (a) a.textContent = '$0';
-            var b = el('kpiWeightedPipeline'); if (b) b.textContent = '$0';
+            var a = el('kpiPipelineValue');    if (a) a.textContent = '0 IRR';
+            var b = el('kpiWeightedPipeline'); if (b) b.textContent = '0 IRR';
             var c = el('kpiWinRate');          if (c) c.textContent = '0%';
             var d = el('kpiOpenCount');        if (d) d.textContent = '0';
-            var e = el('kpiTotalRevenue');     if (e) e.textContent = '$0';
+            var e = el('kpiTotalRevenue');     if (e) e.textContent = '0 IRR';
             var f = el('kpiWonLost');          if (f) f.textContent = '0 / 0';
         });
 }
@@ -409,15 +413,15 @@ function loadForecast() {
             var a = el('forecast30');
             var b = el('forecast60');
             var c = el('forecast90');
-            if (a) a.textContent = fmtMoney((data.next_30_days || {}).total);
-            if (b) b.textContent = fmtMoney((data.next_60_days || {}).total);
-            if (c) c.textContent = fmtMoney((data.next_90_days || {}).total);
+            if (a) a.textContent = fmtKpiMoney((data.next_30_days || {}).total);
+            if (b) b.textContent = fmtKpiMoney((data.next_60_days || {}).total);
+            if (c) c.textContent = fmtKpiMoney((data.next_90_days || {}).total);
         })
         .catch(function (err) {
             console.warn('Forecast API not available:', err);
-            var a = el('forecast30'); if (a) a.textContent = '$0';
-            var b = el('forecast60'); if (b) b.textContent = '$0';
-            var c = el('forecast90'); if (c) c.textContent = '$0';
+            var a = el('forecast30'); if (a) a.textContent = '0 IRR';
+            var b = el('forecast60'); if (b) b.textContent = '0 IRR';
+            var c = el('forecast90'); if (c) c.textContent = '0 IRR';
         });
 }
 

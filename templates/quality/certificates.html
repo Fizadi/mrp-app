@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Certificate Management{% endblock %}
+{% block title %}{{ get_translation('quality.certificates.title', 'Certificate Management') }}{% endblock %}
 
 {% block head %}
 <link href="{{ url_for('static', filename='css/app.css') }}" rel="stylesheet"/>
@@ -169,8 +169,8 @@ $(document).ready(function() {
                     <td>${date}</td>
                     <td>${statusBadge}</td>
                     <td>
-                        <button class="btn btn-sm btn-warning sign-btn" data-id="${c.id}" ${c.status !== 'Draft' ? 'disabled' : ''}>Sign</button>
-                        <button class="btn btn-sm btn-info print-btn" data-id="${c.id}">Print</button>
+                        <button class="btn btn-warning btn-sm sign-btn" data-id="${c.id}" ${c.status !== 'Draft' ? 'disabled' : ''}><i class="fas fa-signature me-1"></i> {{ get_translation('global.sign', 'Sign') }}</button>
+                        <button class="btn btn-secondary btn-sm print-btn" data-id="${c.id}"><i class="fas fa-print me-1"></i> {{ get_translation('global.print', 'Print') }}</button>
                     </td>
                 </tr>`;
                 tbody.append(row);

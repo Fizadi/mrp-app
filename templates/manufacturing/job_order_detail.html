@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Job Order Detail - {{ order_id }}{% endblock %}
+{% block title %}{{ get_translation('manufacturing.job_order.detail_title', 'Job Order Detail') }} - {{ order_id }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid mt-4">
@@ -519,9 +519,9 @@ function renderRouting(routing) {
         // Actions
         var actions = '';
         if (r.isPending) {
-            actions = '<button class="btn btn-sm btn-success start-operation" data-seq="' + r.sequence + '" data-workcenter="' + r.workCenterName + '">' + t('start', 'Start') + '</button>';
+            actions = '<button class="btn btn-success btn-sm start-operation" data-seq="' + r.sequence + '" data-workcenter="' + r.workCenterName + '"><i class="fas fa-play me-1"></i> ' + t('start', 'Start') + '</button>';
         } else if (r.isInProgress) {
-            actions = '<button class="btn btn-sm btn-primary complete-operation" data-seq="' + r.sequence + '">' + t('complete', 'Complete') + '</button>';
+            actions = '<button class="btn btn-success btn-sm complete-operation" data-seq="' + r.sequence + '"><i class="fas fa-check me-1"></i> ' + t('complete', 'Complete') + '</button>';
         } else {
             actions = '<button class="btn btn-sm btn-outline-secondary" disabled>' + t('done', 'Done') + '</button>';
         }

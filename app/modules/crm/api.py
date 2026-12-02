@@ -49,6 +49,45 @@ def _today_key():
     return int(datetime.now().strftime('%Y%m%d'))
 
 
+def _freeze_rate(conn, currency, date_key):
+    """Look up the SPOT rate for (USD -> currency) on date_key.
+
+    IRR always returns (1.0, 'HISTORICAL'). USD-only cross-currency handling
+    is intentional for the current CRM opportunity workflow.
+    """
+    ccy = (currency or 'IRR').upper().strip()
+    if ccy == 'IRR':
+        return 1.0, 'HISTORICAL'
+
+    key = _rate_key(date_key)
+    if key is None:
+        key = _today_key()
+
+    row = conn.execute(text("""
+        SELECT TOP 1 CAST(ExchangeRate AS DECIMAL(18,6)) AS rate
+        FROM t_CurrencyRates
+        WHERE BaseCurrency = 'USD' AND TargetCurrency = :ccy
+          AND RateType IN ('SPOT', 'OFFICIAL')
+          AND TRY_CAST(DateKey AS INT) <= :dk
+        ORDER BY TRY_CAST(DateKey AS INT) DESC
+    """), {'ccy': ccy, 'dk': key}).fetchone()
+
+    if not row:
+        row = conn.execute(text("""
+            SELECT TOP 1 CAST(ExchangeRate AS DECIMAL(18,6)) AS rate
+            FROM t_CurrencyRates
+            WHERE BaseCurrency = 'USD' AND TargetCurrency = :ccy
+              AND RateType IN ('SPOT', 'OFFICIAL')
+            ORDER BY TRY_CAST(DateKey AS INT) DESC
+        """), {'ccy': ccy}).fetchone()
+
+    if not row:
+        # Preserve the requested fallback; validate rate availability in deployment.
+        return 1.0, 'HISTORICAL'
+
+    return float(row[0]), 'SPOT'
+
+
 def _rate_key(value):
     if value is None or value == '':
         return None
@@ -455,6 +494,10 @@ def list_opportunities():
                 # §DealSize
                 'deal_size_value': deal_size_value,
                 'deal_size_unit':  r.get('DealSizeUnit'),
+                'currency':        r.get('CurrencyCode') or 'IRR',
+                'amount_foreign':  _to_float(r.get('AmountForeign')) if r.get('AmountForeign') is not None else None,
+                'exchange_rate':   _to_float(r.get('ExchangeRate')) if r.get('ExchangeRate') is not None else 1.0,
+                'rate_type':       r.get('RateType') or 'HISTORICAL',
                 'deal_size_display': (
                     f"{deal_size_value:g} {r.get('DealSizeUnit') or ''}".strip()
                     if deal_size_value is not None else ''
@@ -492,7 +535,8 @@ def get_opportunity(opportunity_id):
                 o.Notes,             o.NotesFa,
                 o.CustomerID, o.ProjectID, o.AssignedToUserID,
                 o.CreatedDateKey, o.ModifiedDateKey,
-                o.DealSizeValue, o.DealSizeUnit
+                o.DealSizeValue, o.DealSizeUnit,
+                o.CurrencyCode, o.AmountForeign, o.ExchangeRate, o.RateType
             FROM t_Opportunity o
             LEFT JOIN t_companies c ON o.CustomerID = c.companyID
             WHERE o.OpportunityID = :id
@@ -544,6 +588,10 @@ def get_opportunity(opportunity_id):
             # §DealSize
             'deal_size_value': _to_float_or_none(r['DealSizeValue']),
             'deal_size_unit':  r['DealSizeUnit'],
+            'currency':        r.get('CurrencyCode') or 'IRR',
+            'amount_foreign':  _to_float_or_none(r.get('AmountForeign')),
+            'exchange_rate':   to_float(r.get('ExchangeRate')) if r.get('ExchangeRate') is not None else 1.0,
+            'rate_type':       r.get('RateType') or 'HISTORICAL',
         })
 
 # ============================================================================
@@ -582,8 +630,8 @@ def _notes_update(data, fa_column):
 @require_permission('SALES_CREATE')
 def create_opportunity():
     tenant_id = _tenant_id()
-    data = request.get_json()
-    today_key = int(datetime.now().strftime('%Y%m%d'))
+    data = request.get_json() or {}
+    today_key = _today_key()
 
     name, name_fa = _write_pair(data, 'name')
     notes, notes_fa = _write_pair(data, 'notes')
@@ -591,10 +639,14 @@ def create_opportunity():
     cp, cp_fa = _write_pair(data, 'contact_person')
 
     new_opp_id = str(_uuid.uuid4()).upper()
-
-    # §DealSize
     deal_size_value = _to_float_or_none(data.get('deal_size_value'))
-    deal_size_unit  = (data.get('deal_size_unit') or '').strip() or None
+    deal_size_unit = (data.get('deal_size_unit') or '').strip() or None
+    currency = (data.get('currency') or 'IRR').upper().strip()
+
+    try:
+        amount_foreign = float(data.get('value', 0) or 0)
+    except (TypeError, ValueError):
+        amount_foreign = 0.0
 
     engine = get_engine()
     try:
@@ -602,15 +654,17 @@ def create_opportunity():
             if deal_size_value is not None and not deal_size_unit:
                 try:
                     trow = conn.execute(text("""
-                        SELECT DefaultDealSizeUnit FROM t_Tenants
-                        WHERE TenantID = :tid
+                        SELECT DefaultDealSizeUnit FROM t_Tenants WHERE TenantID = :tid
                     """), {'tid': tenant_id}).fetchone()
                     if trow and trow[0]:
                         deal_size_unit = trow[0]
                 except Exception as _e:
                     print(f"⚠️ tenant-default fallback failed: {_e}")
 
-            result = conn.execute(text("""
+            rate, rate_type = _freeze_rate(conn, currency, today_key)
+            value_irr = amount_foreign * rate
+
+            conn.execute(text("""
                 INSERT INTO t_Opportunity (
                     OpportunityID,
                     OpportunityName, OpportunityNameFa,
@@ -621,6 +675,7 @@ def create_opportunity():
                     ContactEmail, ContactPhone, AssignedToUserID,
                     Notes, NotesFa,
                     DealSizeValue, DealSizeUnit,
+                    CurrencyCode, AmountForeign, ExchangeRate, RateType,
                     CreatedBy, CreatedDateKey, ModifiedBy, ModifiedDateKey,
                     TenantID
                 ) VALUES (
@@ -633,6 +688,7 @@ def create_opportunity():
                     :contact_email, :contact_phone, :assigned_to,
                     :notes, :notes_fa,
                     :deal_size_value, :deal_size_unit,
+                    :currency, :amount_foreign, :exchange_rate, :rate_type,
                     :user_id, :created_date, :user_id, :created_date,
                     :tenant_id
                 )
@@ -642,7 +698,7 @@ def create_opportunity():
                 'name_fa': name_fa,
                 'customer_id': data.get('customer_id'),
                 'project_id': data.get('project_id'),
-                'value': data.get('value', 0),
+                'value': str(round(value_irr, 4)),
                 'probability': data.get('probability', 0),
                 'stage': data.get('stage', 'Prospecting'),
                 'close_date': date_to_key(data.get('expected_close_date')),
@@ -656,15 +712,19 @@ def create_opportunity():
                 'notes': notes,
                 'notes_fa': notes_fa,
                 'deal_size_value': deal_size_value,
-                'deal_size_unit':  deal_size_unit,
+                'deal_size_unit': deal_size_unit,
+                'currency': currency,
+                'amount_foreign': str(round(amount_foreign, 4)),
+                'exchange_rate': str(round(rate, 6)),
+                'rate_type': rate_type,
                 'user_id': current_user.get_id(),
                 'created_date': today_key,
                 'tenant_id': tenant_id,
             })
             conn.commit()
 
-            return jsonify({'message': 'Opportunity created',
-                            'opportunity_id': new_opp_id}), 201
+        return jsonify({'message': 'Opportunity created',
+                        'opportunity_id': new_opp_id}), 201
     except Exception as e:
         import traceback
         traceback.print_exc()
@@ -677,17 +737,21 @@ def create_opportunity():
 @require_permission('SALES_EDIT')
 def update_opportunity(opportunity_id):
     tenant_id = _tenant_id()
-    data = request.get_json()
-    today_key = int(datetime.now().strftime('%Y%m%d'))
+    data = request.get_json() or {}
+    today_key = _today_key()
 
     name, name_fa = _write_pair(data, 'name')
     notes, notes_fa = _write_pair(data, 'notes')
     wlr, wlr_fa = _write_pair(data, 'win_loss_reason')
     cp, cp_fa = _write_pair(data, 'contact_person')
 
-    # §DealSize
     deal_size_value = _to_float_or_none(data.get('deal_size_value'))
-    deal_size_unit  = (data.get('deal_size_unit') or '').strip() or None
+    deal_size_unit = (data.get('deal_size_unit') or '').strip() or None
+    currency = (data.get('currency') or 'IRR').upper().strip()
+    try:
+        amount_foreign = float(data.get('value', 0) or 0)
+    except (TypeError, ValueError):
+        amount_foreign = 0.0
 
     engine = get_engine()
     with engine.connect() as conn:
@@ -703,19 +767,22 @@ def update_opportunity(opportunity_id):
         if deal_size_value is not None and not deal_size_unit:
             try:
                 trow = conn.execute(text("""
-                    SELECT DefaultDealSizeUnit FROM t_Tenants
-                    WHERE TenantID = :tid
+                    SELECT DefaultDealSizeUnit FROM t_Tenants WHERE TenantID = :tid
                 """), {'tid': tenant_id}).fetchone()
                 if trow and trow[0]:
                     deal_size_unit = trow[0]
             except Exception as _e:
                 print(f"⚠️ tenant-default fallback failed: {_e}")
 
+        new_stage = data.get('stage')
         status = 'Open'
-        if data.get('stage') == 'Closed Won':
+        if new_stage == 'Closed Won':
             status = 'Closed Won'
-        elif data.get('stage') == 'Closed Lost':
+        elif new_stage == 'Closed Lost':
             status = 'Closed Lost'
+
+        rate, rate_type = _freeze_rate(conn, currency, today_key)
+        value_irr = amount_foreign * rate
 
         conn.execute(text("""
             UPDATE t_Opportunity SET
@@ -738,19 +805,25 @@ def update_opportunity(opportunity_id):
                 NotesFa = :notes_fa,
                 DealSizeValue = :deal_size_value,
                 DealSizeUnit = :deal_size_unit,
+                CurrencyCode = :currency,
+                AmountForeign = :amount_foreign,
+                ExchangeRate = :exchange_rate,
+                RateType = :rate_type,
                 Status = :status,
                 ModifiedDateKey = :modified_date,
                 ModifiedBy = :user_id
             WHERE OpportunityID = :id
+              AND (TenantID = :tenant_id OR :tenant_id = 0)
         """), {
             'id': opportunity_id,
+            'tenant_id': tenant_id,
             'name': name,
             'name_fa': name_fa,
             'customer_id': data.get('customer_id'),
             'project_id': data.get('project_id'),
-            'value': data.get('value', 0),
+            'value': str(round(value_irr, 4)),
             'probability': data.get('probability', 0),
-            'stage': data.get('stage'),
+            'stage': new_stage,
             'close_date': date_to_key(data.get('expected_close_date')),
             'win_loss_reason': wlr,
             'win_loss_reason_fa': wlr_fa,
@@ -762,13 +835,17 @@ def update_opportunity(opportunity_id):
             'notes': notes,
             'notes_fa': notes_fa,
             'deal_size_value': deal_size_value,
-            'deal_size_unit':  deal_size_unit,
+            'deal_size_unit': deal_size_unit,
+            'currency': currency,
+            'amount_foreign': str(round(amount_foreign, 4)),
+            'exchange_rate': str(round(rate, 6)),
+            'rate_type': rate_type,
             'status': status,
             'modified_date': today_key,
-            'user_id': current_user.get_id()
+            'user_id': current_user.get_id(),
         })
         conn.commit()
-        return jsonify({'message': 'Opportunity updated'})
+    return jsonify({'message': 'Opportunity updated'})
 
 
 @crm_api_bp.route('/opportunities/<string:opportunity_id>', methods=['DELETE'])
@@ -807,82 +884,56 @@ def delete_opportunity(opportunity_id):
 @require_permission('SALES_CREATE')
 def duplicate_opportunity(opportunity_id):
     tenant_id = _tenant_id()
-    today_key = int(datetime.now().strftime('%Y%m%d'))
+    today_key = _today_key()
     engine = get_engine()
     with engine.connect() as conn:
-        # §DealSize
         src = conn.execute(text("""
-            SELECT OpportunityName, OpportunityNameFa,
-                   CustomerID, ProjectID, Value, Probability,
-                   Stage, ExpectedCloseDateKey,
-                   WinLossReason, WinLossReasonFa,
-                   ContactPerson, ContactPersonFa,
-                   ContactEmail, ContactPhone, AssignedToUserID,
-                   Notes, NotesFa,
-                   DealSizeValue, DealSizeUnit
+            SELECT OpportunityName, OpportunityNameFa, CustomerID, ProjectID, Value, Probability,
+                   Stage, ExpectedCloseDateKey, WinLossReason, WinLossReasonFa,
+                   ContactPerson, ContactPersonFa, ContactEmail, ContactPhone, AssignedToUserID,
+                   Notes, NotesFa, DealSizeValue, DealSizeUnit,
+                   CurrencyCode, AmountForeign, ExchangeRate, RateType
             FROM t_Opportunity
             WHERE OpportunityID = :id
               AND (TenantID = :tenant_id OR :tenant_id = 0)
               AND (IsActive IS NULL OR IsActive = '1')
         """), {'id': opportunity_id, 'tenant_id': tenant_id}).fetchone()
-
         if not src:
             return jsonify({'error': 'Opportunity not found'}), 404
 
         m = src._mapping
-        new_name    = 'Copy of ' + (m.get('OpportunityName') or '')
-        new_name_fa = 'کپی از ' + (m.get('OpportunityNameFa') or m.get('OpportunityName') or '')
         new_opp_id = str(_uuid.uuid4()).upper()
-
         conn.execute(text("""
             INSERT INTO t_Opportunity (
-                OpportunityID,
-                OpportunityName, OpportunityNameFa,
-                CustomerID, ProjectID, Value, Probability,
-                Status, Stage, ExpectedCloseDateKey,
-                WinLossReason, WinLossReasonFa,
-                ContactPerson, ContactPersonFa,
-                ContactEmail, ContactPhone, AssignedToUserID,
-                Notes, NotesFa,
-                DealSizeValue, DealSizeUnit,
-                CreatedBy, CreatedDateKey, ModifiedBy, ModifiedDateKey,
-                TenantID
+                OpportunityID, OpportunityName, OpportunityNameFa,
+                CustomerID, ProjectID, Value, Probability, Status, Stage, ExpectedCloseDateKey,
+                WinLossReason, WinLossReasonFa, ContactPerson, ContactPersonFa,
+                ContactEmail, ContactPhone, AssignedToUserID, Notes, NotesFa,
+                DealSizeValue, DealSizeUnit, CurrencyCode, AmountForeign, ExchangeRate, RateType,
+                CreatedBy, CreatedDateKey, ModifiedBy, ModifiedDateKey, TenantID
             ) VALUES (
-                :opp_id, :name, :name_fa,
-                :customer_id, :project_id, :value, :probability,
-                'Open', :stage, :close_date,
-                :win_loss_reason, :win_loss_reason_fa,
-                :contact_person, :contact_person_fa,
-                :contact_email, :contact_phone, :assigned_to,
-                :notes, :notes_fa,
-                :deal_size_value, :deal_size_unit,
-                :user_id, :created_date, :user_id, :created_date,
-                :tenant_id
+                :opp_id, :name, :name_fa, :customer_id, :project_id, :value, :probability,
+                'Open', :stage, :close_date, :win_loss_reason, :win_loss_reason_fa,
+                :contact_person, :contact_person_fa, :contact_email, :contact_phone, :assigned_to,
+                :notes, :notes_fa, :deal_size_value, :deal_size_unit,
+                :currency, :amount_foreign, :exchange_rate, :rate_type,
+                :user_id, :created_date, :user_id, :created_date, :tenant_id
             )
         """), {
             'opp_id': new_opp_id,
-            'name': new_name,
-            'name_fa': new_name_fa,
-            'customer_id': m.get('CustomerID'),
-            'project_id': m.get('ProjectID'),
-            'value': m.get('Value'),
-            'probability': m.get('Probability'),
-            'stage': m.get('Stage'),
-            'close_date': m.get('ExpectedCloseDateKey'),
-            'win_loss_reason': m.get('WinLossReason'),
-            'win_loss_reason_fa': m.get('WinLossReasonFa'),
-            'contact_person': m.get('ContactPerson'),
-            'contact_person_fa': m.get('ContactPersonFa'),
-            'contact_email': m.get('ContactEmail'),
-            'contact_phone': m.get('ContactPhone'),
-            'assigned_to': m.get('AssignedToUserID'),
-            'notes': m.get('Notes'),
-            'notes_fa': m.get('NotesFa'),
-            'deal_size_value': m.get('DealSizeValue'),
-            'deal_size_unit': m.get('DealSizeUnit'),
-            'user_id': current_user.get_id(),
-            'created_date': today_key,
-            'tenant_id': tenant_id,
+            'name': 'Copy of ' + (m.get('OpportunityName') or ''),
+            'name_fa': 'کپی از ' + (m.get('OpportunityNameFa') or m.get('OpportunityName') or ''),
+            'customer_id': m.get('CustomerID'), 'project_id': m.get('ProjectID'),
+            'value': m.get('Value'), 'probability': m.get('Probability'),
+            'stage': m.get('Stage'), 'close_date': m.get('ExpectedCloseDateKey'),
+            'win_loss_reason': m.get('WinLossReason'), 'win_loss_reason_fa': m.get('WinLossReasonFa'),
+            'contact_person': m.get('ContactPerson'), 'contact_person_fa': m.get('ContactPersonFa'),
+            'contact_email': m.get('ContactEmail'), 'contact_phone': m.get('ContactPhone'),
+            'assigned_to': m.get('AssignedToUserID'), 'notes': m.get('Notes'), 'notes_fa': m.get('NotesFa'),
+            'deal_size_value': m.get('DealSizeValue'), 'deal_size_unit': m.get('DealSizeUnit'),
+            'currency': m.get('CurrencyCode') or 'IRR', 'amount_foreign': m.get('AmountForeign'),
+            'exchange_rate': m.get('ExchangeRate'), 'rate_type': m.get('RateType') or 'HISTORICAL',
+            'user_id': current_user.get_id(), 'created_date': today_key, 'tenant_id': tenant_id,
         })
         conn.commit()
     return jsonify({'message': 'Opportunity duplicated', 'opportunity_id': new_opp_id}), 201
@@ -894,52 +945,59 @@ def duplicate_opportunity(opportunity_id):
 @require_permission('SALES_EDIT')
 def inline_update_opportunity(opportunity_id):
     tenant_id = _tenant_id()
-    data = request.get_json()
-    today_key = int(datetime.now().strftime('%Y%m%d'))
-
+    data = request.get_json() or {}
+    today_key = _today_key()
     allowed_fields = ['probability', 'stage', 'value']
     updates = []
-    params = {'id': opportunity_id, 'modified_date': today_key, 'user_id': current_user.get_id()}
-
-    for field in allowed_fields:
-        if field in data:
-            if field == 'probability':
-                updates.append("Probability = :probability")
-                params['probability'] = data[field]
-            elif field == 'stage':
-                updates.append("Stage = :stage")
-                params['stage'] = data[field]
-                if data[field] == 'Closed Won':
-                    updates.append("Status = 'Closed Won'")
-                elif data[field] == 'Closed Lost':
-                    updates.append("Status = 'Closed Lost'")
-                else:
-                    updates.append("Status = 'Open'")
-            elif field == 'value':
-                updates.append("Value = :value")
-                params['value'] = data[field]
-
-    if not updates:
-        return jsonify({'error': 'No valid fields to update'}), 400
-
-    updates.append("ModifiedDateKey = :modified_date")
-    updates.append("ModifiedBy = :user_id")
+    params = {'id': opportunity_id, 'tenant_id': tenant_id,
+              'modified_date': today_key, 'user_id': current_user.get_id()}
 
     engine = get_engine()
     with engine.connect() as conn:
         exists = conn.execute(text("""
-            SELECT 1 FROM t_Opportunity
+            SELECT CurrencyCode, AmountForeign, ExchangeRate, RateType
+            FROM t_Opportunity
             WHERE OpportunityID = :id
               AND (TenantID = :tenant_id OR :tenant_id = 0)
               AND (IsActive IS NULL OR IsActive = '1')
-        """), {'id': opportunity_id, 'tenant_id': tenant_id}).first()
+        """), {'id': opportunity_id, 'tenant_id': tenant_id}).fetchone()
         if not exists:
             return jsonify({'error': 'Opportunity not found'}), 404
 
+        for field in allowed_fields:
+            if field not in data:
+                continue
+            if field == 'probability':
+                updates.append("Probability = :probability")
+                params['probability'] = data[field]
+            elif field == 'stage':
+                updates.extend(["Stage = :stage"])
+                params['stage'] = data[field]
+                if data[field] == 'Closed Won':
+                    updates.append("Status = 'Closed Won'")
+                    currency = (exists[0] or 'IRR').upper()
+                    if currency != 'IRR' and (exists[3] or '') != 'HISTORICAL':
+                        rate, _ = _freeze_rate(conn, currency, today_key)
+                        updates.extend([
+                            "ExchangeRate = :freeze_rate",
+                            "RateType = 'HISTORICAL'",
+                            "Value = CAST(CAST(AmountForeign AS DECIMAL(28,4)) * :freeze_rate AS VARCHAR(40))"
+                        ])
+                        params['freeze_rate'] = str(round(rate, 6))
+                elif data[field] == 'Closed Lost':
+                    updates.append("Status = 'Closed Lost'")
+                else:
+                    updates.extend(["Status = 'Open'", "RateType = 'SPOT'"])
+            elif field == 'value':
+                updates.append("Value = :value")
+                params['value'] = data[field]
+
+        if not updates:
+            return jsonify({'error': 'No valid fields to update'}), 400
+        updates.extend(["ModifiedDateKey = :modified_date", "ModifiedBy = :user_id"])
         conn.execute(text(f"""
-            UPDATE t_Opportunity
-            SET {', '.join(updates)}
-            WHERE OpportunityID = :id
+            UPDATE t_Opportunity SET {', '.join(updates)}
+            WHERE OpportunityID = :id AND (TenantID = :tenant_id OR :tenant_id = 0)
         """), params)
         conn.commit()
     return jsonify({'message': 'Updated successfully'})

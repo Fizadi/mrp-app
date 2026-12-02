@@ -26,10 +26,10 @@
             <button class="btn btn-outline-success" id="logActivityBtn">
                 <i class="fas fa-clock me-1"></i>{{ get_translation('crm.opportunities.btn.log_activity', 'Log Activity') }}
             </button>
-            <button class="btn btn-outline-warning sync-btn" data-scope="products" type="button">
+            <button class="btn btn-success sync-btn" data-scope="products" type="button">
                 <i class="fas fa-sync-alt me-1"></i>{{ get_translation('crm.products.sync', 'Sync Products') }}
             </button>
-            <button class="btn btn-warning sync-btn" data-scope="all" type="button">
+            <button class="btn btn-success sync-btn" data-scope="all" type="button">
                 <i class="fas fa-sync-alt me-1"></i>{{ get_translation('crm.sync.all', 'Sync All') }}
             </button>
             <button class="btn btn-secondary" onclick="window.history.back()">
@@ -1157,8 +1157,8 @@ function roleLabel(raw) {
                         '<td>' + esc(c.email || '') + '</td>' +
                         '<td><span class="badge bg-secondary">' + esc(roleLabel(c.role)) + '</span></td>' +
                         '<td>' +
-                            '<button class="btn btn-sm btn-outline-success add-channel-btn me-1" data-contact-id="' + esc(c.contact_id) + '" data-contact-name="' + esc(c.full_name) + '" title="' + t('crm.channel.add_title', 'Add Channel') + '"><i class="fas fa-plus"></i></button>' +
-                            '<button class="btn btn-sm btn-outline-danger unlink-btn" data-link="' + esc(c.link_id) + '" title="' + t('crm.opportunity.confirm_unlink', 'Unlink this contact?') + '"><i class="fas fa-unlink"></i></button>' +
+                            '<button class="btn btn-primary btn-sm add-channel-btn me-1" data-contact-id="' + esc(c.contact_id) + '" data-contact-name="' + esc(c.full_name) + '" title="' + t('crm.channel.add_title', 'Add Channel') + '"><i class="fas fa-plus me-1"></i> {{ get_translation('global.add', 'Add') }}</button>' +
+                            '<button class="btn btn-danger btn-sm unlink-btn" data-link="' + esc(c.link_id) + '" title="' + t('crm.opportunity.confirm_unlink', 'Unlink this contact?') + '"><i class="fas fa-unlink me-1"></i> {{ get_translation('global.unlink', 'Unlink') }}</button>' +
                         '</td>' +
                     '</tr>';
 
@@ -1242,9 +1242,9 @@ function roleLabel(raw) {
                                 '<div class="mt-1">' + primary + preferred + '</div>' +
                             '</div>' +
                             '<div class="d-flex flex-column gap-1">' +
-                                '<button class="btn btn-sm btn-outline-secondary copy-channel-btn" data-value="' + esc(ch.value) + '" title="Copy"><i class="fas fa-copy"></i></button>' +
-                                (openUrl ? '<a class="btn btn-sm btn-outline-primary" href="' + openUrl + '" target="_blank" rel="noopener" title="Open"><i class="fas fa-external-link-alt"></i></a>' : '') +
-                                '<button class="btn btn-sm btn-outline-danger del-channel-btn" data-id="' + esc(ch.channel_id) + '" title="' + t('global.delete', 'Delete') + '"><i class="fas fa-trash"></i></button>' +
+                                '<button class="btn btn-secondary btn-sm copy-channel-btn" data-value="' + esc(ch.value) + '" title="Copy"><i class="fas fa-copy me-1"></i> {{ get_translation('global.copy', 'Copy') }}</button>' +
+                                (openUrl ? '<a class="btn btn-sm btn-outline-primary" href="' + openUrl + '" target="_blank" rel="noopener" title="Open"><i class="fas fa-external-link-alt me-1"></i> {{ get_translation('global.open_link', 'Open') }}</a>' : '') +
+                                '<button class="btn btn-danger btn-sm del-channel-btn" data-id="' + esc(ch.channel_id) + '" title="' + t('global.delete', 'Delete') + '"><i class="fas fa-trash me-1"></i> {{ get_translation('global.delete', 'Delete') }}</button>' +
                             '</div>' +
                         '</div>' +
                     '</div>';
@@ -1338,7 +1338,7 @@ function roleLabel(raw) {
                     '<td>' + esc(tk.due_date_formatted || '—') + '</td>' +
                     '<td><span class="badge bg-' + priBadge + '">' + esc(priorityLabel(tk.priority)) + '</span></td>' +
                     '<td>' + statusBadge + '</td>' +
-                    '<td><button class="btn btn-sm btn-outline-danger del-task" data-id="' + esc(tk.task_id) + '"><i class="fas fa-trash"></i></button></td>' +
+                    '<td><button class="btn btn-danger btn-sm del-task" data-id="' + esc(tk.task_id) + '"><i class="fas fa-trash me-1"></i> {{ get_translation('global.delete', 'Delete') }}</button></td>' +
                     '</tr>';
             }).join('');
 
@@ -1400,7 +1400,7 @@ function roleLabel(raw) {
                     '<td><span class="badge ' + dirClass + '">' + esc(docDirectionLabel(d.direction)) + '</span></td>' +
                     '<td>' + esc(docChannelLabel(d.channel)) + '</td>' +
                     '<td>' + esc(d.created_date_formatted || '') + '</td>' +
-                    '<td><button class="btn btn-sm btn-outline-danger del-doc" data-id="' + esc(d.doc_id) + '"><i class="fas fa-trash"></i></button></td>' +
+                    '<td><button class="btn btn-danger btn-sm del-doc" data-id="' + esc(d.doc_id) + '"><i class="fas fa-trash me-1"></i> {{ get_translation('global.delete', 'Delete') }}</button></td>' +
                 '</tr>';
             }).join('');
 
@@ -1465,8 +1465,8 @@ function roleLabel(raw) {
                     '<td>' + Number(p.line_total || 0).toLocaleString() + '</td>' +
                     '<td>' + esc(p.currency || 'USD') + '</td>' +
                     '<td>' +
-                        '<button class="btn btn-sm btn-outline-warning me-1 edit-product-btn" data-link="' + esc(p.link_id) + '"><i class="fas fa-edit"></i></button>' +
-                        '<button class="btn btn-sm btn-outline-danger del-product-btn" data-link="' + esc(p.link_id) + '"><i class="fas fa-trash"></i></button>' +
+                        '<button class="btn btn-info btn-sm me-1 edit-product-btn" data-link="' + esc(p.link_id) + '"><i class="fas fa-edit me-1"></i> {{ get_translation('global.edit', 'Edit') }}</button>' +
+                        '<button class="btn btn-danger btn-sm del-product-btn" data-link="' + esc(p.link_id) + '"><i class="fas fa-trash me-1"></i> {{ get_translation('global.delete', 'Delete') }}</button>' +
                     '</td>' +
                 '</tr>';
             }).join('');
@@ -1657,7 +1657,7 @@ function roleLabel(raw) {
                     '<td><i class="fas fa-phone me-1 text-muted"></i>' + esc(p.phone_number) + range + ext + primary + '</td>' +
                     '<td>' + esc(phoneTypeLabel(p.phone_type)) + '</td>' +
                     '<td>' + esc(p.label || '') + '</td>' +
-                    '<td><button class="btn btn-sm btn-outline-danger del-phone-btn" data-id="' + esc(p.phone_id) + '"><i class="fas fa-trash"></i></button></td>' +
+                    '<td><button class="btn btn-danger btn-sm del-phone-btn" data-id="' + esc(p.phone_id) + '"><i class="fas fa-trash me-1"></i> {{ get_translation('global.delete', 'Delete') }}</button></td>' +
                 '</tr>';
             }).join('');
 

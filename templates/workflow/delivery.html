@@ -395,7 +395,7 @@ function renderDeliveries(deliveries) {
         var deliveryDate = d.DeliveryDate ? formatDateKey(d.DeliveryDate) : '-';
         
         var actions = '';
-        actions += '<button class="btn btn-outline-secondary btn-sm view-delivery me-1" data-id="' + d.DeliveryID + '">' + t('view', 'View') + '</button> ';
+        actions += '<button class="btn btn-secondary btn-sm view-delivery me-1" data-id="' + d.DeliveryID + '"><i class="fas fa-eye me-1"></i> ' + t('view', 'View') + '</button> ';
         if (d.Status === 'Preparing') {
             actions += '<button class="btn btn-primary btn-sm ship-delivery me-1" data-id="' + d.DeliveryID + '">' + t('delivery_ship', 'Ship') + '</button> ';
         }

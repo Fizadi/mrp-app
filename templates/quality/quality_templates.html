@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Quality Templates{% endblock %}
+{% block title %}{{ get_translation('quality.templates.title', 'Quality Templates') }}{% endblock %}
 
 {% block head %}
 <link href="{{ url_for('static', filename='css/app.css') }}" rel="stylesheet"/>
@@ -249,8 +249,8 @@ function loadTemplates() {
                 <td>${t.IsActive ? '<span class="badge bg-success">Active</span>' : '<span class="badge bg-secondary">Inactive</span>'}</td>
                 <td>${t.CreatedDate || ''}</td>
                 <td>
-                    <button class="btn btn-sm btn-info edit-template" data-id="${t.TemplateID}">Edit</button>
-                    <button class="btn btn-sm btn-success copy-template" data-id="${t.TemplateID}">Copy</button>
+                    <button class="btn btn-info btn-sm edit-template" data-id="${t.TemplateID}"><i class="fas fa-edit me-1"></i> {{ get_translation('global.edit', 'Edit') }}</button>
+                    <button class="btn btn-secondary btn-sm copy-template" data-id="${t.TemplateID}"><i class="fas fa-copy me-1"></i> {{ get_translation('global.copy', 'Copy') }}</button>
                 </td>
             </tr>`;
             tbody.append(row);

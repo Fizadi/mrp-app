@@ -547,15 +547,15 @@ function renderRequests(requests) {
         var issueDisplay = getTranslatedIssueType(r.IssueType || 'Other');
         
         var actions = '';
-        actions += '<button class="btn btn-outline-secondary btn-sm view-request me-1" data-id="' + r.ServiceRequestID + '">' + t('service.view', 'View') + '</button> ';
+        actions += '<button class="btn btn-secondary btn-sm view-request me-1" data-id="' + r.ServiceRequestID + '"><i class="fas fa-eye me-1"></i> ' + t('service.view', 'View') + '</button> ';
         if (r.Status === 'Open') {
-            actions += '<button class="btn btn-primary btn-sm assign-request me-1" data-id="' + r.ServiceRequestID + '">' + t('service.assign_technician', 'Assign') + '</button> ';
+            actions += '<button class="btn btn-primary btn-sm assign-request me-1" data-id="' + r.ServiceRequestID + '"><i class="fas fa-user-check me-1"></i> ' + t('service.assign_technician', 'Assign') + '</button> ';
         }
         if (r.Status === 'InProgress') {
-            actions += '<button class="btn btn-success btn-sm complete-request me-1" data-id="' + r.ServiceRequestID + '">' + t('service.complete', 'Complete') + '</button> ';
+            actions += '<button class="btn btn-success btn-sm complete-request me-1" data-id="' + r.ServiceRequestID + '"><i class="fas fa-check me-1"></i> ' + t('service.complete', 'Complete') + '</button> ';
         }
         if (r.Status === 'Resolved') {
-            actions += '<button class="btn btn-secondary btn-sm close-request me-1" data-id="' + r.ServiceRequestID + '">' + t('service.close', 'Close') + '</button> ';
+            actions += '<button class="btn btn-secondary btn-sm close-request me-1" data-id="' + r.ServiceRequestID + '"><i class="fas fa-times me-1"></i> ' + t('service.close', 'Close') + '</button> ';
         }
         
         html += '<tr>' +

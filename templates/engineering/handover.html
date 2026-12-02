@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Engineering Handover{% endblock %}
+{% block title %}{{ get_translation('engineering.handover.title', 'Engineering Handover') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid mt-3">
@@ -165,10 +165,10 @@ $(document).ready(function() {
                         '<td>' + bomStatus + '</td>' +
                         '<td>' + (item.handoverDate || '-') + '</td>' +
                         '<td>' +
-                        (!item.hasProduct ? '<button class="btn btn-sm btn-success create-product me-1" data-id="' + item.productId + '">Create Product</button>' : '') +
-                        (!item.hasProduct && item.productId ? '<button class="btn btn-sm btn-info link-product me-1" data-id="' + item.productId + '">Link Existing</button>' : '') +
-                        (item.hasProduct && !item.hasBOM ? '<button class="btn btn-sm btn-warning create-bom me-1" data-id="' + item.productId + '">Create BOM</button>' : '') +
-                        (item.hasBOM ? '<button class="btn btn-sm btn-primary release" data-id="' + item.productId + '">Release to Manufacturing</button>' : '') +
+                        (!item.hasProduct ? '<button class="btn btn-primary btn-sm create-product me-1" data-id="' + item.productId + '"><i class="fas fa-plus me-1"></i> {{ get_translation('global.create_product', 'Create Product') }}</button>' : '') +
+                        (!item.hasProduct && item.productId ? '<button class="btn btn-info btn-sm link-product me-1" data-id="' + item.productId + '"><i class="fas fa-link me-1"></i> {{ get_translation('global.link_existing', 'Link Existing') }}</button>' : '') +
+                        (item.hasProduct && !item.hasBOM ? '<button class="btn btn-primary btn-sm create-bom me-1" data-id="' + item.productId + '"><i class="fas fa-sitemap me-1"></i> {{ get_translation('global.create_bom', 'Create BOM') }}</button>' : '') +
+                        (item.hasBOM ? '<button class="btn btn-primary btn-sm release" data-id="' + item.productId + '"><i class="fas fa-play me-1"></i> {{ get_translation('global.release_to_manufacturing', 'Release to Manufacturing') }}</button>' : '') +
                         '</td>' +
                         '</tr>';
                     $tbody.append(row);

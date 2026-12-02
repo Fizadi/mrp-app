@@ -164,7 +164,7 @@
                                 <input type="text" class="form-control unit-input" placeholder="Unit" value="EA">
                             </div>
                             <div class="col-md-1">
-                                <button type="button" class="btn btn-danger btn-sm remove-item">×</button>
+                                <button type="button" class="btn btn-danger btn-sm remove-item"><i class="fas fa-trash me-1"></i> {{ get_translation('global.remove', 'Remove') }}</button>
                             </div>
                         </div>
                     </div>
@@ -370,7 +370,7 @@ function getActions(item) {
         html += '<button class="btn btn-sm btn-info me-1" onclick="compareQuotes(\'' + item.id + '\')"><i class="fas fa-balance-scale"></i> ' + trans.compare + '</button>';
         html += '<button class="btn btn-sm btn-warning me-1" onclick="convertToPO(\'' + item.id + '\')"><i class="fas fa-exchange-alt"></i> ' + trans.convert + '</button>';
     }
-    html += '<button class="btn btn-sm btn-secondary" onclick="viewRFQ(\'' + item.id + '\')"><i class="fas fa-eye"></i></button>';
+    html += '<button class="btn btn-secondary btn-sm" onclick="viewRFQ(\'' + item.id + '\')"><i class="fas fa-eye me-1"></i> {{ get_translation('global.view', 'View') }}</button>';
     return html;
 }
 
@@ -598,7 +598,7 @@ function compareQuotes(rfqId) {
                 '<td>' + formatDate(r.validityDateKey) + '</td>' +
                 '<td>' + (r.leadTime || '-') + '</td>' +
                 '<td>' + (r.notes || '-') + '</td>' +
-                '<td><button class="btn btn-sm btn-primary" onclick="selectSupplier(\'' + rfqId + '\', \'' + r.supplierId + '\')">Select</button></td>' +
+                '<td><button class="btn btn-primary btn-sm" onclick="selectSupplier(\'' + rfqId + '\', \'' + r.supplierId + '\')"><i class="fas fa-check me-1"></i> {{ get_translation('global.choose', 'Select') }}</button></td>' +
                 '</tr>';
         });
         $('#compareBody').html(html);

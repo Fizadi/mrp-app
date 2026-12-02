@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Audit Log{% endblock %}
+{% block title %}{{ get_translation('admin.audit_log.title', 'Audit Log') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid px-4 py-3">
@@ -95,23 +95,31 @@
 
 {% block scripts %}
 <script>
+function t(key, fallback) {
+    if (window.i18n && typeof window.i18n.t === 'function') {
+        var v = window.i18n.t(key, null);
+        if (v && v !== key) return v;
+    }
+    return fallback || key;
+}
+
 let currentFilters = { user_id: '', module: '', action_type: '', date_from: '', date_to: '' };
 
 async function loadFilters() {
     const res = await fetch('/api/admin/audit-log/filters');
     const data = await res.json();
     const userSelect = $('#filterUser');
-    userSelect.empty().append('<option value="">All users</option>');
+    userSelect.empty().append(`<option value="">${t('auto.346dc81b', 'All users')}</option>`);
     data.users.forEach(u => {
         userSelect.append(`<option value="${u.id}">${escapeHtml(u.username)} (${escapeHtml(u.fullName || '')})</option>`);
     });
     const moduleSelect = $('#filterModule');
-    moduleSelect.empty().append('<option value="">All modules</option>');
+    moduleSelect.empty().append(`<option value="">${t('auto.1f2df9c9', 'All modules')}</option>`);
     data.modules.forEach(m => {
         moduleSelect.append(`<option value="${m}">${m}</option>`);
     });
     const actionSelect = $('#filterAction');
-    actionSelect.empty().append('<option value="">All actions</option>');
+    actionSelect.empty().append(`<option value="">${t('auto.d119f02c', 'All actions')}</option>`);
     data.actions.forEach(a => {
         actionSelect.append(`<option value="${a}">${a}</option>`);
     });
@@ -133,12 +141,12 @@ async function loadLogs() {
     if (data.kpi.by_user.length) {
         usersDiv.innerHTML = data.kpi.by_user.map(u => `<span class="badge bg-secondary me-2">${escapeHtml(u.username)}: ${u.count}</span>`).join('');
     } else {
-        usersDiv.innerHTML = '<span class="text-muted">No data</span>';
+        usersDiv.innerHTML = `<span class="text-muted">${t('admin.audit.no_data', 'No data')}</span>`;
     }
 
     const tbody = document.getElementById('logTableBody');
     if (!data.logs.length) {
-        tbody.innerHTML = '<tr><td colspan="6" class="text-muted">No audit records found</td></tr>';
+        tbody.innerHTML = `<tr><td colspan="6" class="text-muted">${t('admin.audit.no_records', 'No audit records found')}</td></tr>`;
         return;
     }
     let html = '';
@@ -149,7 +157,7 @@ async function loadLogs() {
             <td><span class="badge bg-info">${escapeHtml(log.action)}</span></td>
             <td>${escapeHtml(log.module)}</td>
             <td><code>${escapeHtml(log.recordId || '-')}</code></td>
-            <td><button class="btn btn-sm btn-outline-secondary view-details" data-id="${log.id}"><i class="fas fa-eye"></i></button></td>
+            <td><button class="btn btn-secondary btn-sm view-details" data-id="${log.id}"><i class="fas fa-eye me-1"></i> {{ get_translation('global.view', 'View') }}</button></td>
         </tr>`;
     });
     tbody.innerHTML = html;
@@ -163,16 +171,16 @@ $(document).on('click', '.view-details', async function() {
     if (log) {
         let details = `
             <table class="table table-bordered">
-                <tr><th>Timestamp</th><td>${escapeHtml(log.timestamp)}</td></tr>
-                <tr><th>User</th><td>${escapeHtml(log.username)} (${escapeHtml(log.fullName || '')})</td></tr>
-                <tr><th>Action</th><td>${escapeHtml(log.action)}</td></tr>
-                <tr><th>Module</th><td>${escapeHtml(log.module)}</td></tr>
-                <tr><th>Table</th><td>${escapeHtml(log.tableName)}</td></tr>
-                <tr><th>Record ID</th><td><code>${escapeHtml(log.recordId)}</code></td></tr>
-                <tr><th>IP Address</th><td>${escapeHtml(log.ipAddress)}</td></tr>
-                <tr><th>Description</th><td>${escapeHtml(log.description)}</td></tr>
-                <tr><th>Old Values</th><td><pre class="small">${escapeHtml(log.oldValues || '-')}</pre></td></tr>
-                <tr><th>New Values</th><td><pre class="small">${escapeHtml(log.newValues || '-')}</pre></td></tr>
+                <tr><th>${t('auto.1580b428', 'Timestamp')}</th><td>${escapeHtml(log.timestamp)}</td></tr>
+                <tr><th>${t('auto.c652cbfd', 'User')}</th><td>${escapeHtml(log.username)} (${escapeHtml(log.fullName || '')})</td></tr>
+                <tr><th>${t('auto.9c2d757a', 'Action')}</th><td>${escapeHtml(log.action)}</td></tr>
+                <tr><th>${t('auto.b1b77108', 'Module')}</th><td>${escapeHtml(log.module)}</td></tr>
+                <tr><th>${t('admin.audit.table', 'Table')}</th><td>${escapeHtml(log.tableName)}</td></tr>
+                <tr><th>${t('auto.9b4d6566', 'Record ID')}</th><td><code>${escapeHtml(log.recordId)}</code></td></tr>
+                <tr><th>${t('admin.audit.ip_address', 'IP Address')}</th><td>${escapeHtml(log.ipAddress)}</td></tr>
+                <tr><th>${t('admin.audit.description', 'Description')}</th><td>${escapeHtml(log.description)}</td></tr>
+                <tr><th>${t('admin.audit.old_values', 'Old Values')}</th><td><pre class="small">${escapeHtml(log.oldValues || '-')}</pre></td></tr>
+                <tr><th>${t('admin.audit.new_values', 'New Values')}</th><td><pre class="small">${escapeHtml(log.newValues || '-')}</pre></td></tr>
             </table>
         `;
         $('#detailContent').html(details);

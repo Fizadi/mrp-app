@@ -1533,6 +1533,44 @@ def get_audit_filters():
         'modules': [m[0] for m in modules], 'actions': [a[0] for a in actions]
     })
 
+@api_bp.route('/audit-log/export')
+@login_required
+@admin_required
+def export_audit_log():
+    tenant_id = _get_tenant_id()
+    user_id, module, action_type = request.args.get('user_id'), request.args.get('module'), request.args.get('action_type')
+    date_from, date_to = request.args.get('date_from'), request.args.get('date_to')
+
+    query = """
+        SELECT a.Timestamp, u.Username, a.ActionType, a.Module, a.TableName,
+               a.RecordID, a.IPAddress, a.Description, a.OldValues, a.NewValues
+        FROM t_AuditLog a
+        LEFT JOIN t_Users u ON a.UserID = u.UserID
+        WHERE (a.TenantID IS NULL OR a.TenantID = :tenant_id OR :tenant_id = 0)
+    """
+    params = {'tenant_id': tenant_id}
+    if user_id: query += " AND a.UserID = :uid"; params['uid'] = user_id
+    if module: query += " AND a.Module = :mod"; params['mod'] = module
+    if action_type: query += " AND a.ActionType = :act"; params['act'] = action_type
+    if date_from: query += " AND TRY_CAST(a.DateKey AS INT) >= :df"; params['df'] = int(date_from.replace('-', ''))
+    if date_to: query += " AND TRY_CAST(a.DateKey AS INT) <= :dt"; params['dt'] = int(date_to.replace('-', ''))
+    query += " ORDER BY a.Timestamp DESC"
+
+    engine = get_engine()
+    with engine.connect() as conn:
+        rows = conn.execute(text(query), params).fetchall()
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(['Timestamp', 'User', 'Action', 'Module', 'Table', 'RecordID',
+                     'IPAddress', 'Description', 'OldValues', 'NewValues'])
+    for r in rows:
+        writer.writerow([r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9]])
+    return current_app.response_class(
+        output.getvalue().encode('utf-8-sig'), mimetype='text/csv',
+        headers={'Content-Disposition': 'attachment; filename=audit_log.csv'}
+    )
+
 # ----------------------------------------------------------------------
 # Document Types
 # ----------------------------------------------------------------------

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Inspection Workbench - Quality Management{% endblock %}
+{% block title %}{{ get_translation('quality.inspection_workbench.title', 'Inspection Workbench - Quality Management') }}{% endblock %}
 
 {% block head %}
 <link href="{{ url_for('static', filename='css/app.css') }}" rel="stylesheet"/>
@@ -118,9 +118,9 @@ $(document).ready(function() {
                 <td>${dueDate}</td>           <!-- Due Date -->
                 <td>${criticalBadge}</td>    <!-- Critical -->
                 <td>
-                    <button class="btn btn-sm btn-primary enter-result" data-id="${b.BatchID}"><i class="fas fa-pen"></i> Result</button>
-                    <button class="btn btn-sm btn-warning report-defect" data-id="${b.BatchID}"><i class="fas fa-exclamation-triangle"></i> Defect</button>
-                    <button class="btn btn-sm btn-success signoff" data-id="${b.BatchID}" ${b.Status !== 'Pending' ? 'disabled' : ''}><i class="fas fa-signature"></i> Sign Off</button>
+                    <button class="btn btn-sm btn-primary enter-result" data-id="${b.BatchID}"><i class="fas fa-pen me-1"></i> {{ get_translation('global.result', 'Result') }}</button>
+                    <button class="btn btn-sm btn-warning report-defect" data-id="${b.BatchID}"><i class="fas fa-exclamation-triangle me-1"></i> {{ get_translation('global.defect', 'Defect') }}</button>
+                    <button class="btn btn-sm btn-success signoff" data-id="${b.BatchID}" ${b.Status !== 'Pending' ? 'disabled' : ''}><i class="fas fa-signature me-1"></i> {{ get_translation('global.sign_off', 'Sign Off') }}</button>
                 </td>
             </tr>`;
             tbody.append(row);

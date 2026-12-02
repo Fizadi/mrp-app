@@ -349,6 +349,21 @@
             return defaultValue || key;
         }
     };
+
+    // Translate a literal English string. The same text is seeded in
+    // t_Translations as its own key, so `tr('Save')` returns "ذخیره" in fa.
+    window.tr = function(text, defaultValue) {
+        if (!text) return text === 0 ? text : '';
+        return window.i18n.t(text, defaultValue || text);
+    };
+
+    // Locale-aware number formatting (Persian digits in fa).
+    window.fmtNum = function(value) {
+        var n = Number(value);
+        if (!isFinite(n)) return value;
+        var locale = (window.i18n && window.i18n.currentLang === 'fa') ? 'fa-IR' : 'en-US';
+        try { return n.toLocaleString(locale); } catch (e) { return n.toLocaleString(); }
+    };
     
     // ============================================================
     // Debug logging

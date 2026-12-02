@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block title %}{{ get_translation('project.customer_project.title', 'Customer Project') }}{% endblock %}
 {% block content %}
 <div class="container-fluid px-3 py-3">
 <nav aria-label="breadcrumb">
@@ -105,7 +106,7 @@ function loadDetail() {
             data.internal_projects.forEach(p => {
                 const li = document.createElement('li');
                 li.className = 'list-group-item d-flex justify-content-between align-items-center';
-                li.innerHTML = `<a href="/project/dashboard/${p.id}">${p.name}</a> (${p.status}, ${p.progress}%) <button class="btn btn-sm btn-danger unlink-internal" data-id="${p.id}">Unlink</button>`;
+                li.innerHTML = `<a href="/project/dashboard/${p.id}">${p.name}</a> (${p.status}, ${p.progress}%) <button class="btn btn-danger btn-sm unlink-internal" data-id="${p.id}"><i class="fas fa-unlink me-1"></i> {{ get_translation('global.unlink', 'Unlink') }}</button>`;
                 internalList.appendChild(li);
             });
 
@@ -114,7 +115,7 @@ function loadDetail() {
             data.contacts.forEach(c => {
                 const li = document.createElement('li');
                 li.className = 'list-group-item d-flex justify-content-between align-items-center';
-                li.innerHTML = `${c.name} (${c.role}) ${c.active ? '' : '[Inactive]'} <button class="btn btn-sm btn-warning edit-contact" data-id="${c.id}" data-name="${c.name}" data-role="${c.role}" data-active="${c.active}">Edit</button>`;
+                li.innerHTML = `${c.name} (${c.role}) ${c.active ? '' : '[Inactive]'} <button class="btn btn-info btn-sm edit-contact" data-id="${c.id}" data-name="${c.name}" data-role="${c.role}" data-active="${c.active}"><i class="fas fa-edit me-1"></i> {{ get_translation('global.edit', 'Edit') }}</button>`;
                 contactsList.appendChild(li);
             });
         });

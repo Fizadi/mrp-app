@@ -275,8 +275,8 @@ function renderSubcontractors(data) {
             '<td>' + ratingStars + '</td>' +
             '<td>' + statusBadge + '</td>' +
             '<td>' +
-                '<button class="btn btn-sm btn-outline-primary edit-subcontractor" data-id="' + s.id + '"><i class="fas fa-edit"></i></button> ' +
-                '<button class="btn btn-sm btn-outline-danger delete-subcontractor" data-id="' + s.id + '"><i class="fas fa-trash"></i></button>' +
+                '<button class="btn btn-info btn-sm edit-subcontractor" data-id="' + s.id + '"><i class="fas fa-edit me-1"></i> {{ get_translation('global.edit', 'Edit') }}</button> ' +
+                '<button class="btn btn-danger btn-sm delete-subcontractor" data-id="' + s.id + '"><i class="fas fa-trash me-1"></i> {{ get_translation('global.delete', 'Delete') }}</button>' +
             '</td>' +
         '</tr>';
     });

@@ -359,33 +359,33 @@ $(document).ready(function() {
     function getActionButtons(eco) {
         var buttons = '';
         // View always available
-        buttons += '<button class="btn btn-sm btn-info view-eco me-1" data-id="' + eco.ecoId + '" title="View"><i class="fas fa-eye"></i></button> ';
+        buttons += '<button class="btn btn-secondary btn-sm view-eco me-1" data-id="' + eco.ecoId + '" title="View"><i class="fas fa-eye me-1"></i> {{ get_translation('global.view_eco', 'View ECO') }}</button> ';
         
         // Edit only in Draft
         if (eco.status === 'Draft') {
-            buttons += '<button class="btn btn-sm btn-warning edit-eco me-1" data-id="' + eco.ecoId + '" title="Edit"><i class="fas fa-edit"></i></button> ';
-            buttons += '<button class="btn btn-sm btn-primary submit-eco me-1" data-id="' + eco.ecoId + '" title="Submit for Review"><i class="fas fa-paper-plane"></i></button> ';
+            buttons += '<button class="btn btn-info btn-sm edit-eco me-1" data-id="' + eco.ecoId + '" title="Edit"><i class="fas fa-edit me-1"></i> {{ get_translation('global.edit', 'Edit') }}</button> ';
+            buttons += '<button class="btn btn-primary btn-sm submit-eco me-1" data-id="' + eco.ecoId + '" title="Submit for Review"><i class="fas fa-paper-plane me-1"></i> {{ get_translation('global.submit', 'Submit') }}</button> ';
         }
         
         // Approve/Reject only in Review
         if (eco.status === 'Review') {
-            buttons += '<button class="btn btn-sm btn-success approve-eco me-1" data-id="' + eco.ecoId + '" title="Approve"><i class="fas fa-check"></i></button> ';
-            buttons += '<button class="btn btn-sm btn-danger reject-eco me-1" data-id="' + eco.ecoId + '" title="Reject"><i class="fas fa-times"></i></button> ';
+            buttons += '<button class="btn btn-success btn-sm approve-eco me-1" data-id="' + eco.ecoId + '" title="Approve"><i class="fas fa-check me-1"></i> {{ get_translation('global.approve', 'Approve') }}</button> ';
+            buttons += '<button class="btn btn-danger btn-sm reject-eco me-1" data-id="' + eco.ecoId + '" title="Reject"><i class="fas fa-times me-1"></i> {{ get_translation('global.reject', 'Reject') }}</button> ';
         }
         
         // Implement only in Approved
         if (eco.status === 'Approved') {
-            buttons += '<button class="btn btn-sm btn-primary implement-eco me-1" data-id="' + eco.ecoId + '" title="Implement"><i class="fas fa-play"></i></button> ';
+            buttons += '<button class="btn btn-primary btn-sm implement-eco me-1" data-id="' + eco.ecoId + '" title="Implement"><i class="fas fa-play me-1"></i> {{ get_translation('global.implement', 'Implement') }}</button> ';
         }
         
         // Cancel for Draft/Review/Approved
         if (['Draft', 'Review', 'Approved'].includes(eco.status)) {
-            buttons += '<button class="btn btn-sm btn-secondary cancel-eco me-1" data-id="' + eco.ecoId + '" title="Cancel"><i class="fas fa-ban"></i></button> ';
+            buttons += '<button class="btn btn-secondary btn-sm cancel-eco me-1" data-id="' + eco.ecoId + '" title="Cancel"><i class="fas fa-ban me-1"></i> {{ get_translation('global.cancel', 'Cancel') }}</button> ';
         }
         
         // Delete for Draft/Rejected/Cancelled
         if (['Draft', 'Rejected', 'Cancelled'].includes(eco.status)) {
-            buttons += '<button class="btn btn-sm btn-danger delete-eco me-1" data-id="' + eco.ecoId + '" title="Delete"><i class="fas fa-trash"></i></button> ';
+            buttons += '<button class="btn btn-danger btn-sm delete-eco me-1" data-id="' + eco.ecoId + '" title="Delete"><i class="fas fa-trash me-1"></i> {{ get_translation('global.delete', 'Delete') }}</button> ';
         }
         
         return buttons;

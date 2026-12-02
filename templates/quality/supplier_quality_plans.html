@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Supplier Quality Plans - Quality Management{% endblock %}
+{% block title %}{{ get_translation('quality.supplier_quality_plans.title', 'Supplier Quality Plans - Quality Management') }}{% endblock %}
 
 {% block head %}
 <link href="{{ url_for('static', filename='css/app.css') }}" rel="stylesheet"/>
@@ -256,8 +256,8 @@ $(document).ready(function() {
                     <td>${a.isCritical ? 'Yes' : 'No'}</td>
                     <td>${a.certificateRequired ? 'Yes' : 'No'}</td>
                     <td>
-                        <button class="btn btn-sm btn-info edit-assignment" data-id="${a.assignmentId}"><i class="fas fa-edit"></i> Edit</button>
-                        <button class="btn btn-sm btn-danger delete-assignment" data-id="${a.assignmentId}"><i class="fas fa-trash"></i> Delete</button>
+                        <button class="btn btn-info btn-sm edit-assignment" data-id="${a.assignmentId}"><i class="fas fa-edit me-1"></i> {{ get_translation('global.edit', 'Edit') }}</button>
+                        <button class="btn btn-danger btn-sm delete-assignment" data-id="${a.assignmentId}"><i class="fas fa-trash me-1"></i> {{ get_translation('global.delete', 'Delete') }}</button>
                     </td>
                 </tr>`;
                 tbody.append(row);

@@ -1,0 +1,12 @@
+
+model = "gpt-5.3-codex"
+model_reasoning_effort = "medium"
+model_provider = "avalai"
+
+[model_providers.avalai]
+name = "AvalAI"
+base_url = "https://api.avalai.ir/v1"
+env_key = "aa-ri8oCqthTivusBKijuwpqQUM7WDMyDCKGizSpbZU3BfDewc4"
+
+[projects."/mnt/d/projects/mrp/mrp-app"]
+trust_level = "trusted"

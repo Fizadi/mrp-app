@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block title %}{{ get_translation('boq.title', 'Bill of Quantities') }}{% endblock %}
 {% block content %}
 <div class="container-fluid px-3 py-3">
     <div class="d-flex justify-content-between align-items-center mb-3">
@@ -134,7 +135,7 @@ function loadBOQ() {
                 html += '<td>' + Number(i.unit_price).toLocaleString() + '</td>';
                 html += '<td>' + Number(i.total_price).toLocaleString() + '</td>';
                 html += '<td>';
-                html += '<button class="btn btn-sm btn-primary edit-item"';
+                html += '<button class="btn btn-info btn-sm edit-item"';
                 html += ' data-id="' + i.id + '"';
                 html += ' data-prod="' + (i.product_id || '') + '"';
                 html += ' data-desc="' + escapeHtml(i.description) + '"';
@@ -142,7 +143,7 @@ function loadBOQ() {
                 html += ' data-unit="' + escapeHtml(i.unit || '') + '"';
                 html += ' data-price="' + i.unit_price + '"';
                 html += ' data-notes="' + escapeHtml(i.notes || '') + '"';
-                html += '>' + trans.edit + '</button>';
+                html += '><i class="fas fa-edit me-1"></i> ' + trans.edit + '</button>';
                 html += '</td>';
                 html += '</tr>';
             });

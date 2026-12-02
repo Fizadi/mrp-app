@@ -521,13 +521,13 @@ document.addEventListener('DOMContentLoaded', function() {
                         
                         var actions = '';
                         if (j.status === 'InProgress') {
-                            actions += '<button class="btn btn-sm btn-primary report-qty" data-id="' + j.id + '" title="' + t('manufacturing.shop_floor.report_qty', 'Report Quantity') + '"><i class="fas fa-clipboard-check"></i></button> ';
-                            actions += '<button class="btn btn-sm btn-info inspect-job" data-id="' + j.id + '" title="' + t('manufacturing.shop_floor.self_inspect', 'Self Inspection') + '"><i class="fas fa-search"></i></button> ';
-                            actions += '<button class="btn btn-sm btn-success complete-job" data-id="' + j.id + '" title="' + t('manufacturing.shop_floor.complete_job', 'Complete Job') + '"><i class="fas fa-check"></i></button> ';
+                            actions += '<button class="btn btn-primary btn-sm report-qty" data-id="' + j.id + '" title="' + t('manufacturing.shop_floor.report_qty', 'Report Quantity') + '"><i class="fas fa-clipboard-check me-1"></i> {{ get_translation('manufacturing.shop_floor.report_qty', 'Report Quantity') }}</button> ';
+                            actions += '<button class="btn btn-primary btn-sm inspect-job" data-id="' + j.id + '" title="' + t('manufacturing.shop_floor.self_inspect', 'Self Inspection') + '"><i class="fas fa-search me-1"></i> {{ get_translation('global.inspect', 'Inspect') }}</button> ';
+                            actions += '<button class="btn btn-success btn-sm complete-job" data-id="' + j.id + '" title="' + t('manufacturing.shop_floor.complete_job', 'Complete Job') + '"><i class="fas fa-check me-1"></i> {{ get_translation('global.complete', 'Complete') }}</button> ';
                         } else if (j.status === 'Released') {
-                            actions += '<button class="btn btn-sm btn-success start-job" data-id="' + j.id + '" title="' + t('manufacturing.shop_floor.start', 'Start') + '"><i class="fas fa-play"></i></button> ';
+                            actions += '<button class="btn btn-success btn-sm start-job" data-id="' + j.id + '" title="' + t('manufacturing.shop_floor.start', 'Start') + '"><i class="fas fa-play me-1"></i> {{ get_translation('global.start', 'Start') }}</button> ';
                         }
-                        actions += '<button class="btn btn-sm btn-danger downtime-job" data-id="' + j.id + '" title="' + t('manufacturing.shop_floor.downtime', 'Log Downtime') + '"><i class="fas fa-exclamation-triangle"></i></button>';
+                        actions += '<button class="btn btn-danger btn-sm downtime-job" data-id="' + j.id + '" title="' + t('manufacturing.shop_floor.downtime', 'Log Downtime') + '"><i class="fas fa-exclamation-triangle me-1"></i> {{ get_translation('global.downtime', 'Log Downtime') }}</button>';
                         
                         var statusDisplay = j.status;
                         if (j.status === 'InProgress') statusDisplay = t('manufacturing.shop_floor.status.in_progress', 'In Progress');

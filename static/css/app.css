@@ -329,6 +329,15 @@
     color: white;
     filter: brightness(0) invert(1);
 }
+
+/* RTL fix: the bundled Bootstrap build is LTR, so its physical
+   `margin-left: auto` on the close button pulls the X next to the title
+   when dir="rtl". Push it to the far left instead (mirror of LTR). */
+[dir="rtl"] .modal-header .btn-close {
+    margin-right: auto;
+    margin-left: -0.5rem;
+}
+
 .modal-header h5 {
     color: white;
     margin: 0;

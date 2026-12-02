@@ -279,8 +279,8 @@ $(document).ready(function() {
                         '<td>' + escapeHtml(currency) + ' ' + formatNumber(p.StandardCost) + '</td>' +
                         '<td>' + escapeHtml(procurementType) + '</td>' +
                         '<td>' + (p.WarrantyMonths || 0) + '</td>' +
-                        '<td><button class="btn btn-sm btn-warning edit-product" data-id="' + escapeHtml(p.ProductId) + '">' + window.i18n.t('edit', 'Edit') + '</button> ' +
-                        '<button class="btn btn-sm btn-danger delete-product" data-id="' + escapeHtml(p.ProductId) + '">' + window.i18n.t('delete', 'Delete') + '</button></td>' +
+                        '<td><button class="btn btn-info btn-sm edit-product" data-id="' + escapeHtml(p.ProductId) + '"><i class="fas fa-edit me-1"></i> ' + window.i18n.t('edit', 'Edit') + '</button> ' +
+                        '<button class="btn btn-danger btn-sm delete-product" data-id="' + escapeHtml(p.ProductId) + '"><i class="fas fa-trash me-1"></i> ' + window.i18n.t('delete', 'Delete') + '</button></td>' +
                         '</tr>';
                     $tbody.append(row);
                 });

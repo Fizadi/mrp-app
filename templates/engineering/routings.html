@@ -487,12 +487,12 @@ $(document).ready(function() {
                         '<td>' + r.setupTimeHours.toFixed(2) + '</td>' +
                         '<td>' + r.runTimeHoursPerUnit.toFixed(2) + '</td>' +
                         '<td>' + sourcingBadge + '</td>' +
-                        '<td><button class="btn btn-sm btn-info view-instructions" data-id="' + r.routingId + '">' + r.instructionCount + ' <i class="fas fa-list"></i></button></td>' +
+                        '<td><button class="btn btn-secondary btn-sm view-instructions" data-id="' + r.routingId + '">' + r.instructionCount + ' <i class="fas fa-list"></i></button></td>' +
                         '<td>' + statusBadge + '</td>' +
                         '<td>' +
-                        '<button class="btn btn-sm btn-secondary view-routing me-1" data-id="' + r.routingId + '" title="View Routing"><i class="fas fa-eye"></i></button> ' +
-                        '<button class="btn btn-sm btn-warning edit-routing me-1" data-id="' + r.routingId + '"><i class="fas fa-edit"></i></button> ' +
-                        '<button class="btn btn-sm btn-danger delete-routing" data-id="' + r.routingId + '"><i class="fas fa-trash"></i></button>' +
+                        '<button class="btn btn-secondary btn-sm view-routing me-1" data-id="' + r.routingId + '" title="View Routing"><i class="fas fa-eye me-1"></i> {{ get_translation('global.view_routing', 'View Routing') }}</button> ' +
+                        '<button class="btn btn-info btn-sm edit-routing me-1" data-id="' + r.routingId + '"><i class="fas fa-edit me-1"></i> {{ get_translation('global.edit', 'Edit') }}</button> ' +
+                        '<button class="btn btn-danger btn-sm delete-routing" data-id="' + r.routingId + '"><i class="fas fa-trash me-1"></i> {{ get_translation('global.delete', 'Delete') }}</button>' +
                         '</td>' +
                         '</tr>';
                     $tbody.append(row);
@@ -631,8 +631,8 @@ $(document).ready(function() {
                             '<td>' + instr.stepNumber + '</td>' +
                             '<td>' + escapeHtml(instr.description || '-') + '</td>' +
                             '<td>' +
-                            '<button class="btn btn-sm btn-warning edit-instruction me-1" data-id="' + instr.instructionId + '"><i class="fas fa-edit"></i></button>' +
-                            '<button class="btn btn-sm btn-danger delete-instruction" data-id="' + instr.instructionId + '"><i class="fas fa-trash"></i></button>' +
+                            '<button class="btn btn-info btn-sm edit-instruction me-1" data-id="' + instr.instructionId + '"><i class="fas fa-edit me-1"></i> {{ get_translation('global.edit', 'Edit') }}</button>' +
+                            '<button class="btn btn-danger btn-sm delete-instruction" data-id="' + instr.instructionId + '"><i class="fas fa-trash me-1"></i> {{ get_translation('global.delete', 'Delete') }}</button>' +
                             '</td>' +
                             '</tr>';
                     });

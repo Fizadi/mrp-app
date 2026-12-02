@@ -218,9 +218,9 @@ function renderProjections(projections) {
             '<td class="text-end ' + netColor + '">' + formatCurrency(p.TotalNetCash) + '</td>' +
             '<td class="text-end fw-bold">' + formatCurrency(p.ClosingBalance) + '</td>' +
             '<td>' +
-                '<a href="/finance/cash-flow/' + p.ProjectionID + '/view" class="btn btn-sm btn-info" title="' + t('view', 'View') + '"><i class="fas fa-eye"></i></a> ' +
-                '<button class="btn btn-sm btn-primary duplicate-btn" data-id="' + p.ProjectionID + '" title="' + t('duplicate', 'Duplicate') + '"><i class="fas fa-copy"></i></button> ' +
-                '<button class="btn btn-sm btn-danger delete-btn" data-id="' + p.ProjectionID + '" title="' + t('delete', 'Delete') + '"><i class="fas fa-trash"></i></button>' +
+                '<a href="/finance/cash-flow/' + p.ProjectionID + '/view" class="btn btn-secondary btn-sm" title="' + t('view', 'View') + '"><i class="fas fa-eye me-1"></i> {{ get_translation('global.view', 'View') }}</a> ' +
+                '<button class="btn btn-secondary btn-sm duplicate-btn" data-id="' + p.ProjectionID + '" title="' + t('duplicate', 'Duplicate') + '"><i class="fas fa-copy me-1"></i> {{ get_translation('global.duplicate', 'Duplicate') }}</button> ' +
+                '<button class="btn btn-danger btn-sm delete-btn" data-id="' + p.ProjectionID + '" title="' + t('delete', 'Delete') + '"><i class="fas fa-trash me-1"></i> {{ get_translation('global.delete', 'Delete') }}</button>' +
             '</td>' +
         '</tr>';
     });

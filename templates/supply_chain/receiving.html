@@ -1,54 +1,54 @@
 {% extends "base.html" %}
-{% block title %}Receiving Dashboard{% endblock %}
+{% block title %}{{ get_translation('supply_chain.receiving_dashboard', 'Receiving Dashboard') }}{% endblock %}
 {% block content %}
 <div class="container-fluid mt-4">
 <nav aria-label="breadcrumb">
 <ol class="breadcrumb">
-<li class="breadcrumb-item"><a href="#">{{ get_translation('auto.1ec1ecb0', 'Supply Chain') }}</a></li>
-<li class="breadcrumb-item active">{{ get_translation('auto.a5f7c443', 'Receiving') }}</li>
+<li class="breadcrumb-item"><a href="#">{{ get_translation('supply_chain.supply_chain', 'Supply Chain') }}</a></li>
+<li class="breadcrumb-item active">{{ get_translation('supply_chain.receiving', 'Receiving') }}</li>
 </ol>
 </nav>
-<h2>{{ get_translation('auto.c1c1aef9', 'Goods Receipt') }}</h2>
+<h2>{{ get_translation('supply_chain.goods_receipt', 'Goods Receipt') }}</h2>
 <!-- Filters -->
 <div class="row mb-3">
 <div class="col-md-3">
-<label>{{ get_translation('auto.3e0c14ff', 'Supplier') }}</label>
-<input class="form-control" id="filterSupplier" placeholder="Supplier name or code" type="text"/>
+<label>{{ get_translation('supply_chain.supplier', 'Supplier') }}</label>
+<input class="form-control" id="filterSupplier" placeholder="{{ get_translation('supply_chain.supplier_name_or_code', 'Supplier name or code') }}" type="text"/>
 </div>
 <div class="col-md-2">
-<label>{{ get_translation('auto.1927b36f', 'Date From') }}</label>
+<label>{{ get_translation('supply_chain.date_from', 'Date From') }}</label>
 <input class="form-control" id="filterDateFrom" type="date"/>
 </div>
 <div class="col-md-2">
-<label>{{ get_translation('auto.b596b6a6', 'Date To') }}</label>
+<label>{{ get_translation('supply_chain.date_to', 'Date To') }}</label>
 <input class="form-control" id="filterDateTo" type="date"/>
 </div>
 <div class="col-md-2">
-<label>{{ get_translation('auto.801ee5e6', 'PO#') }}</label>
-<input class="form-control" id="filterPo" placeholder="PO number" type="text"/>
+<label>{{ get_translation('supply_chain.po', 'PO#') }}</label>
+<input class="form-control" id="filterPo" placeholder="{{ get_translation('supply_chain.po_number', 'PO number') }}" type="text"/>
 </div>
 <div class="col-md-3 d-flex align-items-end">
-<button class="btn btn-primary w-100" id="refreshBtn">{{ get_translation('auto.02a06071', 'Refresh') }}</button>
+<button class="btn btn-primary w-100" id="refreshBtn">{{ get_translation('global.refresh', 'Refresh') }}</button>
 </div>
 </div>
 <!-- KPI Cards -->
 <div class="row mb-4">
-<div class="col-md-4"><div class="card text-white bg-info"><div class="card-body"><h6>{{ get_translation('auto.22d4de3f', 'Expected Today') }}</h6><h3 id="kpiExpectedToday">{{ get_translation('auto.646e3fd5', '0') }}</h3></div></div></div>
-<div class="col-md-4"><div class="card text-white bg-danger"><div class="card-body"><h6>{{ get_translation('auto.535e1cf9', 'Overdue Receipts') }}</h6><h3 id="kpiOverdue">{{ get_translation('auto.5ee9ecc1', '0') }}</h3></div></div></div>
-<div class="col-md-4"><div class="card text-white bg-warning"><div class="card-body"><h6>{{ get_translation('auto.fa12faa1', 'Pending Inspection') }}</h6><h3 id="kpiPendingInspection">{{ get_translation('auto.bfc4e066', '0') }}</h3></div></div></div>
+<div class="col-md-4"><div class="card text-white bg-info"><div class="card-body"><h6>{{ get_translation('supply_chain.expected_today', 'Expected Today') }}</h6><h3 id="kpiExpectedToday">0</h3></div></div></div>
+<div class="col-md-4"><div class="card text-white bg-danger"><div class="card-body"><h6>{{ get_translation('supply_chain.overdue_receipts', 'Overdue Receipts') }}</h6><h3 id="kpiOverdue">0</h3></div></div></div>
+<div class="col-md-4"><div class="card text-white bg-warning"><div class="card-body"><h6>{{ get_translation('supply_chain.pending_inspection', 'Pending Inspection') }}</h6><h3 id="kpiPendingInspection">0</h3></div></div></div>
 </div>
 <!-- Expected Receipts Table -->
 <div class="card">
 <div class="card-header">
-<span>{{ get_translation('auto.fb0b1ad3', 'Expected Receipts (Open POs)') }}</span>
+<span>{{ get_translation('supply_chain.expected_receipts_open_pos', 'Expected Receipts (Open POs)') }}</span>
 </div>
 <div class="card-body table-responsive">
 <table class="table table-bordered table-hover">
 <thead>
-<tr><th>{{ get_translation('auto.6a37190e', 'PO#') }}</th><th>{{ get_translation('auto.a9063135', 'Supplier') }}</th><th>{{ get_translation('auto.de0c7917', 'Expected Date') }}</th><th>{{ get_translation('auto.d8812261', 'Outstanding Qty') }}</th><th>{{ get_translation('auto.08e521de', 'Status') }}</th><th>{{ get_translation('auto.46171f5a', 'Actions') }}</th></tr>
+<tr><th>{{ get_translation('supply_chain.po', 'PO#') }}</th><th>{{ get_translation('supply_chain.supplier', 'Supplier') }}</th><th>{{ get_translation('supply_chain.expected_date', 'Expected Date') }}</th><th>{{ get_translation('supply_chain.outstanding_qty', 'Outstanding Qty') }}</th><th>{{ get_translation('global.status', 'Status') }}</th><th>{{ get_translation('global.actions', 'Actions') }}</th></tr>
 </thead>
 <tbody id="receivingBody">
-<tr><td class="text-center" colspan="6">{{ get_translation('auto.dabbf1d6', 'Loading...') }}</td></tr>
+<tr><td class="text-center" colspan="6">{{ get_translation('global.loading', 'Loading...') }}</td></tr>
 </tbody>
 </table>
 </div>
@@ -58,20 +58,20 @@
 <div class="modal fade" id="receiveModal" tabindex="-1">
 <div class="modal-dialog modal-lg">
 <div class="modal-content">
-<div class="modal-header"><h5>{{ get_translation('auto.89421cf1', 'Receive Against PO') }}</h5><button class="btn-close" data-bs-dismiss="modal" type="button"></button></div>
+<div class="modal-header"><h5>{{ get_translation('supply_chain.receive_against_po', 'Receive Against PO') }}</h5><button class="btn-close" data-bs-dismiss="modal" type="button"></button></div>
 <div class="modal-body">
 <input id="receivePoId" type="hidden"/>
 <div id="receiveLinesContainer"></div>
-<div class="mb-3 mt-3"><label>{{ get_translation('auto.982f184b', 'Warehouse') }}</label><input class="form-control" id="receiveWarehouse" type="text" value="RAW"/></div>
-<div class="mb-3"><label>{{ get_translation('auto.bcdd899d', 'Notes') }}</label><textarea class="form-control" id="receiveNotes"></textarea></div>
+<div class="mb-3 mt-3"><label>{{ get_translation('supply_chain.warehouse', 'Warehouse') }}</label><input class="form-control" id="receiveWarehouse" type="text" value="RAW"/></div>
+<div class="mb-3"><label>{{ get_translation('global.notes', 'Notes') }}</label><textarea class="form-control" id="receiveNotes"></textarea></div>
 <div class="form-check mb-3">
 <input class="form-check-input" id="createInspection" type="checkbox"/>
-<label class="form-check-label">{{ get_translation('auto.18610973', 'Create Quality Inspection Batch') }}</label>
+<label class="form-check-label">{{ get_translation('supply_chain.create_quality_inspection_batch', 'Create Quality Inspection Batch') }}</label>
 </div>
 <hr/>
-<div class="mb-3"><label>{{ get_translation('auto.15fee99f', 'Attach Documents (optional)') }}</label><input class="form-control" id="attachFile" type="file"/></div>
+<div class="mb-3"><label>{{ get_translation('supply_chain.attach_documents_optional', 'Attach Documents (optional)') }}</label><input class="form-control" id="attachFile" type="file"/></div>
 </div>
-<div class="modal-footer"><button class="btn btn-primary" id="confirmReceiveBtn" type="button">{{ get_translation('auto.79760507', 'Confirm Receipt') }}</button></div>
+<div class="modal-footer"><button class="btn btn-primary" id="confirmReceiveBtn" type="button">{{ get_translation('supply_chain.confirm_receipt', 'Confirm Receipt') }}</button></div>
 </div>
 </div>
 </div>
@@ -80,8 +80,27 @@
 {% block scripts %}
 <script>
 $(document).ready(function() {
+    // Translation helper (same shape as /crm/opportunities)
+    function t(key, fallback) {
+        if (window.i18n && typeof window.i18n.t === 'function') {
+            var v = window.i18n.t(key, null);
+            if (v && v !== key) return v;
+        }
+        return fallback || key;
+    }
+
+    function labelOf(raw) {
+        if (!raw) return '';
+        var slug = String(raw).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+        var keys = ['supply_chain.' + slug, 'global.' + slug];
+        for (var i = 0; i < keys.length; i++) {
+            if (window.i18n && window.i18n.translations[keys[i]]) return window.i18n.translations[keys[i]];
+        }
+        return raw;
+    }
+
     function loadKPI() {
-        // ✅ Fixed: /api/receiving/kpi → /api/supply-chain/receiving/kpi
+        // âœ… Fixed: /api/receiving/kpi â†’ /api/supply-chain/receiving/kpi
         $.get('/api/supply-chain/receiving/kpi', function(data) {
             $('#kpiExpectedToday').text(data.expected_today);
             $('#kpiOverdue').text(data.overdue);
@@ -95,11 +114,11 @@ $(document).ready(function() {
         if ($('#filterDateFrom').val()) params.date_from = $('#filterDateFrom').val();
         if ($('#filterDateTo').val()) params.date_to = $('#filterDateTo').val();
         if ($('#filterPo').val()) params.po_number = $('#filterPo').val();
-        // ✅ Fixed: /api/receiving/expected-list → /api/supply-chain/receiving/expected-list
+        // âœ… Fixed: /api/receiving/expected-list â†’ /api/supply-chain/receiving/expected-list
         $.get('/api/supply-chain/receiving/expected-list', params, function(data) {
             var tbody = $('#receivingBody');
             if (!data.length) {
-                tbody.html('<tr><td colspan="6" class="text-center">No pending receipts found</td></tr>');
+                tbody.html('<tr><td colspan="6" class="text-center">' + t('supply_chain.no_pending_receipts_found', 'No pending receipts found') + '</td></tr>');
                 return;
             }
             var rows = '';
@@ -109,8 +128,8 @@ $(document).ready(function() {
                     <td>${po.supplierName}</td>
                     <td>${po.expectedDateKey || '-'}</td>
                     <td>${po.outstandingQty}</td>
-                    <td>${po.status}</td>
-                    <td><button class="btn btn-sm btn-primary receive-po" data-id="${po.poId}">Receive</button></td>
+                    <td>${labelOf(po.status)}</td>
+                    <td><button class="btn btn-sm btn-primary receive-po" data-id="${po.poId}">${t('supply_chain.receive', 'Receive')}</button></td>
                 </tr>`;
             });
             tbody.html(rows);
@@ -125,12 +144,12 @@ $(document).ready(function() {
         $('#createInspection').prop('checked', false);
         $('#attachFile').val('');
         // Fetch PO details
-        // ✅ Fixed: /api/receiving/po-details/ → /api/supply-chain/receiving/po-details/
+        // âœ… Fixed: /api/receiving/po-details/ â†’ /api/supply-chain/receiving/po-details/
         $.get('/api/supply-chain/receiving/po-details/' + poId, function(po) {
             var container = $('#receiveLinesContainer');
             container.empty();
             if (!po.lines.length) {
-                container.html('<div class="alert alert-warning">All lines already received</div>');
+                container.html('<div class="alert alert-warning">' + t('supply_chain.all_lines_already_received', 'All lines already received') + '</div>');
                 $('#confirmReceiveBtn').prop('disabled', true);
                 return;
             }
@@ -140,14 +159,14 @@ $(document).ready(function() {
                 var div = $('<div>').addClass('border p-2 mb-2');
                 div.html(`
                     <strong>${line.productId}</strong><br>
-                    Ordered: ${line.orderedQty}, Received: ${line.receivedQty}, Remaining: ${remaining}<br>
-                    <label>Quantity to receive:</label>
+                    ${t('supply_chain.ordered', 'Ordered')}: ${line.orderedQty}, ${t('supply_chain.received', 'Received')}: ${line.receivedQty}, ${t('supply_chain.remaining', 'Remaining')}: ${remaining}<br>
+                    <label>${t('supply_chain.quantity_to_receive', 'Quantity to receive:')}</label>
                     <input type="number" class="form-control receive-qty" data-lineid="${line.lineId}" data-max="${remaining}" step="any" min="0" max="${remaining}" value="${remaining}">
                 `);
                 container.append(div);
             });
             $('#receiveModal').modal('show');
-        }).fail(function() { alert('Error loading PO details'); });
+        }).fail(function() { alert(t('supply_chain.error_loading_po_details', 'Error loading PO details')); });
     }
 
     // Confirm receipt
@@ -167,14 +186,14 @@ $(document).ready(function() {
             }
         });
         if (receipts.length === 0) {
-            alert('No quantity entered');
+            alert(t('supply_chain.no_quantity_entered', 'No quantity entered'));
             return;
         }
         // First upload attachment if present
         var file = $('#attachFile')[0].files[0];
         function proceedWithReceipt() {
             $.ajax({
-                // ✅ Fixed: /api/receiving/receive → /api/supply-chain/receiving/receive
+                // âœ… Fixed: /api/receiving/receive â†’ /api/supply-chain/receiving/receive
                 url: '/api/supply-chain/receiving/receive',
                 method: 'POST',
                 contentType: 'application/json',
@@ -198,10 +217,10 @@ $(document).ready(function() {
             var formData = new FormData();
             formData.append('poId', poId);
             formData.append('file', file);
-            formData.append('title', 'Receiving attachment');
+            formData.append('title', t('supply_chain.receiving_attachment', 'Receiving attachment'));
             $.ajax({
-                // ✅ Fixed: /api/receiving/upload-attachment → /api/supply-chain/receiving/upload-attachment
-                // ⚠️ This endpoint is NOT implemented in api.py. The request will
+                // âœ… Fixed: /api/receiving/upload-attachment â†’ /api/supply-chain/receiving/upload-attachment
+                // âڑ ï¸ڈ This endpoint is NOT implemented in api.py. The request will
                 //    404, the error handler fires, and proceedWithReceipt() runs
                 //    anyway. Receipt succeeds; attachment is simply not saved.
                 url: '/api/supply-chain/receiving/upload-attachment',
@@ -210,7 +229,7 @@ $(document).ready(function() {
                 processData: false,
                 contentType: false,
                 success: proceedWithReceipt,
-                error: function() { alert('Attachment upload failed, but receipt will continue'); proceedWithReceipt(); }
+                error: function() { alert(t('supply_chain.attachment_upload_failed_but_receipt_will_continue', 'Attachment upload failed, but receipt will continue')); proceedWithReceipt(); }
             });
         } else {
             proceedWithReceipt();

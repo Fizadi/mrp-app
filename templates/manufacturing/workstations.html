@@ -421,9 +421,9 @@ function renderWorkstations(data) {
     var html = '';
     data.forEach(function(w) {
         var rowClass = w.isArchived ? 'table-secondary' : '';
-        var editBtn = '<button class="btn btn-sm btn-outline-primary edit-workstation" data-id="' + w.id + '" title="' + t('global.edit', 'Edit') + '"><i class="fas fa-edit"></i></button> ';
-        var archiveBtn = (!w.isArchived ? '<button class="btn btn-sm btn-outline-danger archive-workstation" data-id="' + w.id + '" title="' + t('global.delete', 'Delete') + '"><i class="fas fa-archive"></i></button> ' : '');
-        var routingBtn = '<button class="btn btn-sm btn-outline-info view-routing" data-id="' + w.id + '" title="' + t('global.view', 'View') + ' Routing"><i class="fas fa-route"></i></button>';
+        var editBtn = '<button class="btn btn-info btn-sm edit-workstation" data-id="' + w.id + '" title="' + t('global.edit', 'Edit') + '"><i class="fas fa-edit me-1"></i> {{ get_translation('global.edit', 'Edit') }}</button> ';
+        var archiveBtn = (!w.isArchived ? '<button class="btn btn-danger btn-sm archive-workstation" data-id="' + w.id + '" title="' + t('global.delete', 'Delete') + '"><i class="fas fa-archive me-1"></i> {{ get_translation('global.archive', 'Archive') }}</button> ' : '');
+        var routingBtn = '<button class="btn btn-secondary btn-sm view-routing" data-id="' + w.id + '" title="' + t('global.view', 'View') + ' Routing"><i class="fas fa-route me-1"></i> {{ get_translation('global.view_routing', 'View Routing') }}</button>';
         
         html += '<tr class="' + rowClass + '">' +
             '<td><strong>' + w.id + '</strong></td>' +

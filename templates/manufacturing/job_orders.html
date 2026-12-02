@@ -1186,25 +1186,25 @@ function renderOrders(orders) {
         
         // FIX: Use full translation keys for action buttons
         var actions = '';
-        actions += '<button class="btn btn-outline-secondary btn-sm view-order me-1" data-id="' + o.id + '">' + t('global.view', 'View') + '</button> ';
+        actions += '<button class="btn btn-secondary btn-sm view-order me-1" data-id="' + o.id + '"><i class="fas fa-eye me-1"></i> ' + t('global.view', 'View') + '</button> ';
         
         if (o.status === 'Draft') {
-            actions += '<button class="btn btn-warning btn-sm edit-order me-1" data-id="' + o.id + '">' + t('global.edit', 'Edit') + '</button> ';
-            actions += '<button class="btn btn-primary btn-sm release-order me-1" data-id="' + o.id + '">' + t('global.release', 'Release') + '</button> ';
+            actions += '<button class="btn btn-info btn-sm edit-order me-1" data-id="' + o.id + '"><i class="fas fa-edit me-1"></i> ' + t('global.edit', 'Edit') + '</button> ';
+            actions += '<button class="btn btn-primary btn-sm release-order me-1" data-id="' + o.id + '"><i class="fas fa-play me-1"></i> ' + t('global.release', 'Release') + '</button> ';
         }
         if (o.status === 'Released') {
-            actions += '<button class="btn btn-success btn-sm start-order me-1" data-id="' + o.id + '">' + t('global.start', 'Start') + '</button> ';
+            actions += '<button class="btn btn-success btn-sm start-order me-1" data-id="' + o.id + '"><i class="fas fa-play me-1"></i> ' + t('global.start', 'Start') + '</button> ';
             actions += '<button class="btn btn-secondary btn-sm issue-materials me-1" data-id="' + o.id + '">' + t('global.issue', 'Issue') + '</button> ';
             actions += '<button class="btn btn-warning btn-sm hold-order me-1" data-id="' + o.id + '">' + t('global.hold', 'Hold') + '</button> ';
         }
         if (o.status === 'InProgress') {
             actions += '<button class="btn btn-secondary btn-sm issue-materials me-1" data-id="' + o.id + '">' + t('global.issue', 'Issue') + '</button> ';
-            actions += '<button class="btn btn-primary btn-sm report-qty me-1" data-id="' + o.id + '">' + t('global.qty', 'Qty') + '</button> ';
-            actions += '<button class="btn btn-success btn-sm complete-order me-1" data-id="' + o.id + '">' + t('global.complete', 'Complete') + '</button> ';
+            actions += '<button class="btn btn-primary btn-sm report-qty me-1" data-id="' + o.id + '"><i class="fas fa-clipboard-check me-1"></i> ' + t('global.qty', 'Qty') + '</button> ';
+            actions += '<button class="btn btn-success btn-sm complete-order me-1" data-id="' + o.id + '"><i class="fas fa-check me-1"></i> ' + t('global.complete', 'Complete') + '</button> ';
             actions += '<button class="btn btn-warning btn-sm hold-order me-1" data-id="' + o.id + '">' + t('global.hold', 'Hold') + '</button> ';
         }
         if (o.status === 'Completed') {
-            actions += '<button class="btn btn-dark btn-sm close-order me-1" data-id="' + o.id + '">' + t('global.close_order', 'Close') + '</button> ';
+            actions += '<button class="btn btn-secondary btn-sm close-order me-1" data-id="' + o.id + '"><i class="fas fa-times me-1"></i> ' + t('global.close_order', 'Close') + '</button> ';
         }
         if (o.status === 'Hold') {
             actions += '<button class="btn btn-success btn-sm resume-order me-1" data-id="' + o.id + '">' + t('global.resume', 'Resume') + '</button> ';
@@ -1213,7 +1213,7 @@ function renderOrders(orders) {
             actions += '<button class="btn btn-warning btn-sm issue-to-supplier me-1" data-id="' + o.id + '">' + t('global.to_supplier', 'To Supplier') + '</button> ';
             actions += '<button class="btn btn-info btn-sm receive-from-supplier me-1" data-id="' + o.id + '">' + t('global.receive', 'Receive') + '</button> ';
         }
-        actions += '<button class="btn btn-outline-info btn-sm view-quality me-1" data-id="' + o.id + '">' + t('global.quality', 'Quality') + '</button> ';
+        actions += '<button class="btn btn-secondary btn-sm view-quality me-1" data-id="' + o.id + '"><i class="fas fa-eye me-1"></i> ' + t('global.quality', 'Quality') + '</button> ';
         
         var productName = o.productName || o.productId;
         

@@ -347,10 +347,10 @@ document.addEventListener('DOMContentLoaded', function() {
                             '<td>' + (m.capacityHours || '-') + '</td>' +
                             '<td>' + (m.hourlyRate ? '$' + m.hourlyRate : '-') + '</td>' +
                             '<td>' +
-                                '<button class="btn btn-warning btn-sm edit-machine" data-id="' + m.id + '"><i class="fas fa-edit"></i></button> ' +
-                                (m.status === 'Available' ? '<button class="btn btn-success btn-sm assign-machine" data-id="' + m.id + '"><i class="fas fa-play"></i></button> ' : '') +
-                                (m.status === 'Running' ? '<button class="btn btn-info btn-sm complete-machine" data-id="' + m.id + '"><i class="fas fa-stop"></i></button> ' : '') +
-                                (m.status !== 'Down' ? '<button class="btn btn-danger btn-sm downtime-machine" data-id="' + m.id + '"><i class="fas fa-exclamation-triangle"></i></button> ' : '') +
+                                '<button class="btn btn-info btn-sm edit-machine" data-id="' + m.id + '"><i class="fas fa-edit me-1"></i> {{ get_translation('global.edit', 'Edit') }}</button> ' +
+                                (m.status === 'Available' ? '<button class="btn btn-primary btn-sm assign-machine" data-id="' + m.id + '"><i class="fas fa-play me-1"></i> {{ get_translation('global.assign', 'Assign') }}</button> ' : '') +
+                                (m.status === 'Running' ? '<button class="btn btn-success btn-sm complete-machine" data-id="' + m.id + '"><i class="fas fa-stop me-1"></i> {{ get_translation('global.complete', 'Complete') }}</button> ' : '') +
+                                (m.status !== 'Down' ? '<button class="btn btn-danger btn-sm downtime-machine" data-id="' + m.id + '"><i class="fas fa-exclamation-triangle me-1"></i> {{ get_translation('global.downtime', 'Log Downtime') }}</button> ' : '') +
                             '</td>' +
                         '</tr>';
                     });

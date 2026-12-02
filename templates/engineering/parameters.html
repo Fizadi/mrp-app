@@ -330,8 +330,8 @@ $(document).ready(function() {
                         '<td>' + requiredBadge + '</td>' +
                         '<td>' + statusBadge + '</td>' +
                         '<td>' +
-                        '<button class="btn btn-sm btn-warning edit-parameter me-1" data-id="' + p.definitionId + '"><i class="fas fa-edit"></i></button>' +
-                        '<button class="btn btn-sm btn-danger delete-parameter" data-id="' + p.definitionId + '"><i class="fas fa-trash"></i></button>' +
+                        '<button class="btn btn-info btn-sm edit-parameter me-1" data-id="' + p.definitionId + '"><i class="fas fa-edit me-1"></i> {{ get_translation('global.edit', 'Edit') }}</button>' +
+                        '<button class="btn btn-danger btn-sm delete-parameter" data-id="' + p.definitionId + '"><i class="fas fa-trash me-1"></i> {{ get_translation('global.delete', 'Delete') }}</button>' +
                         '</td>' +
                         '</tr>';
                     $tbody.append(row);

@@ -44,7 +44,7 @@
             <div class="card border-primary forecast-card">
                 <div class="card-body text-center">
                     <h5 class="card-title text-primary">{{ get_translation('crm.forecast.next_30_days', 'Next 30 Days') }}</h5>
-                    <p class="forecast-value text-primary" id="forecast30">$0</p>
+                    <p class="forecast-value text-primary" id="forecast30">0 IRR</p>
                     <small class="text-muted">{{ get_translation('crm.forecast.based_on_open_opportunities', 'Based on open opportunities') }}</small>
                 </div>
             </div>
@@ -53,7 +53,7 @@
             <div class="card border-info forecast-card">
                 <div class="card-body text-center">
                     <h5 class="card-title text-info">{{ get_translation('crm.forecast.next_60_days', 'Next 60 Days') }}</h5>
-                    <p class="forecast-value text-info" id="forecast60">$0</p>
+                    <p class="forecast-value text-info" id="forecast60">0 IRR</p>
                     <small class="text-muted">{{ get_translation('crm.forecast.cumulative', 'Cumulative forecast') }}</small>
                 </div>
             </div>
@@ -62,7 +62,7 @@
             <div class="card border-success forecast-card">
                 <div class="card-body text-center">
                     <h5 class="card-title text-success">{{ get_translation('crm.forecast.next_90_days', 'Next 90 Days') }}</h5>
-                    <p class="forecast-value text-success" id="forecast90">$0</p>
+                    <p class="forecast-value text-success" id="forecast90">0 IRR</p>
                     <small class="text-muted">{{ get_translation('crm.forecast.cumulative', 'Cumulative forecast') }}</small>
                 </div>
             </div>
@@ -81,21 +81,21 @@
                         <div class="col-md-4">
                             <div class="p-3 rounded probability-high">
                                 <h6>{{ get_translation('crm.forecast.high_confidence', 'High Confidence (≥70%)') }}</h6>
-                                <h3 id="highProb30">$0</h3>
+                                <h3 id="highProb30">0 IRR</h3>
                                 <small>Next 30 days</small>
                             </div>
                         </div>
                         <div class="col-md-4">
                             <div class="p-3 rounded probability-medium">
                                 <h6>{{ get_translation('crm.forecast.medium_confidence', 'Medium Confidence (40-69%)') }}</h6>
-                                <h3 id="medProb30">$0</h3>
+                                <h3 id="medProb30">0 IRR</h3>
                                 <small>Next 30 days</small>
                             </div>
                         </div>
                         <div class="col-md-4">
                             <div class="p-3 rounded probability-low">
                                 <h6>{{ get_translation('crm.forecast.low_confidence', 'Low Confidence (&lt;40%)') }}</h6>
-                                <h3 id="lowProb30">$0</h3>
+                                <h3 id="lowProb30">0 IRR</h3>
                                 <small>Next 30 days</small>
                             </div>
                         </div>
@@ -159,19 +159,23 @@ function formatDate(dateKey) {
     return s.slice(0,4) + '-' + s.slice(4,6) + '-' + s.slice(6,8);
 }
 
+function fmtKpiMoney(n) {
+    return Math.trunc(Number(n || 0)).toLocaleString('en-US') + ' IRR';
+}
+
 function loadForecast() {
     fetch('/api/crm/forecast')
         .then(response => response.json())
         .then(data => {
             // Update KPI cards
-            document.getElementById('forecast30').innerHTML = '$' + (data.next_30_days?.total || 0).toLocaleString();
-            document.getElementById('forecast60').innerHTML = '$' + (data.next_60_days?.total || 0).toLocaleString();
-            document.getElementById('forecast90').innerHTML = '$' + (data.next_90_days?.total || 0).toLocaleString();
+            document.getElementById('forecast30').innerHTML = fmtKpiMoney(data.next_30_days?.total);
+            document.getElementById('forecast60').innerHTML = fmtKpiMoney(data.next_60_days?.total);
+            document.getElementById('forecast90').innerHTML = fmtKpiMoney(data.next_90_days?.total);
             
             // Update probability breakdown
-            document.getElementById('highProb30').innerHTML = '$' + (data.next_30_days?.high_probability || 0).toLocaleString();
-            document.getElementById('medProb30').innerHTML = '$' + (data.next_30_days?.medium_probability || 0).toLocaleString();
-            document.getElementById('lowProb30').innerHTML = '$' + (data.next_30_days?.low_probability || 0).toLocaleString();
+            document.getElementById('highProb30').innerHTML = fmtKpiMoney(data.next_30_days?.high_probability);
+            document.getElementById('medProb30').innerHTML = fmtKpiMoney(data.next_30_days?.medium_probability);
+            document.getElementById('lowProb30').innerHTML = fmtKpiMoney(data.next_30_days?.low_probability);
             
             // Render monthly chart
             if (monthlyChart) monthlyChart.destroy();
@@ -215,9 +219,12 @@ function loadForecast() {
         })
         .catch(error => {
             console.error('Error loading forecast:', error);
-            document.getElementById('forecast30').innerHTML = '$0';
-            document.getElementById('forecast60').innerHTML = '$0';
-            document.getElementById('forecast90').innerHTML = '$0';
+            document.getElementById('forecast30').innerHTML = '0 IRR';
+            document.getElementById('forecast60').innerHTML = '0 IRR';
+            document.getElementById('forecast90').innerHTML = '0 IRR';
+            document.getElementById('highProb30').innerHTML = '0 IRR';
+            document.getElementById('medProb30').innerHTML = '0 IRR';
+            document.getElementById('lowProb30').innerHTML = '0 IRR';
         });
 }
 

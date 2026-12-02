@@ -26,6 +26,23 @@ def _row_dict(row):
     return dict(row._mapping) if row is not None else None
 
 
+def _task_due_date_display(row, lang):
+    """Format a workflow due date.
+
+    Persian uses the Jalali value maintained in DimDate; English keeps an
+    ISO-like Gregorian value. Falls back to the raw DateKey.
+    """
+    key = row.get('DueDateKey')
+    if not key:
+        return None
+    if lang == 'fa' and row.get('DueDatePersian'):
+        return row['DueDatePersian']
+    text = str(key)
+    if len(text) == 8:
+        return f'{text[:4]}-{text[4:6]}-{text[6:]}'
+    return text
+
+
 # ============================================================================
 # MY TASKS
 # ============================================================================
@@ -38,6 +55,7 @@ def get_my_tasks():
         from flask_login import current_user
         engine = get_engine()
         user_id = current_user.get_id()
+        lang = session.get('lang', 'en')
 
         with engine.connect() as conn:
             row = conn.execute(
@@ -71,9 +89,13 @@ def get_my_tasks():
                         w.DueDateKey,
                         w.CreatedDateKey,
                         wf.WorkflowName,
-                        wf.Steps
+                        wf.WorkflowNameLocal,
+                        wf.Module,
+                        wf.Steps,
+                        d.PersianStr AS DueDatePersian
                     FROM t_Workflow w
                     LEFT JOIN t_WorkflowDefinitions wf ON w.WorkflowTemplateID = wf.WorkflowID
+                    LEFT JOIN DimDate d ON d.DateKey = w.DueDateKey
                     WHERE w.AssignedToType = 'User'
                       AND w.AssignedTo = :uid
                       AND w.Status IN ('Pending', 'InProgress')
@@ -100,8 +122,11 @@ def get_my_tasks():
                     'status': m['Status'],
                     'priority': m['Priority'],
                     'dueDateKey': m['DueDateKey'],
+                    'dueDateDisplay': _task_due_date_display(m, lang),
                     'createdDateKey': m['CreatedDateKey'],
                     'workflowName': m['WorkflowName'],
+                    'workflowNameLocal': m['WorkflowNameLocal'],
+                    'module': m['Module'],
                     'steps': steps_data,
                     'assignmentType': 'Direct'
                 })
@@ -124,9 +149,13 @@ def get_my_tasks():
                         w.DueDateKey,
                         w.CreatedDateKey,
                         wf.WorkflowName,
-                        wf.Steps
+                        wf.WorkflowNameLocal,
+                        wf.Module,
+                        wf.Steps,
+                        d.PersianStr AS DueDatePersian
                     FROM t_Workflow w
                     LEFT JOIN t_WorkflowDefinitions wf ON w.WorkflowTemplateID = wf.WorkflowID
+                    LEFT JOIN DimDate d ON d.DateKey = w.DueDateKey
                     WHERE w.AssignedToType = 'Role'
                       AND w.AssignedTo IN ({placeholders})
                       AND w.Status IN ('Pending', 'InProgress')
@@ -152,8 +181,11 @@ def get_my_tasks():
                         'status': m['Status'],
                         'priority': m['Priority'],
                         'dueDateKey': m['DueDateKey'],
+                        'dueDateDisplay': _task_due_date_display(m, lang),
                         'createdDateKey': m['CreatedDateKey'],
                         'workflowName': m['WorkflowName'],
+                        'workflowNameLocal': m['WorkflowNameLocal'],
+                        'module': m['Module'],
                         'steps': steps_data,
                         'assignmentType': 'Role'
                     })

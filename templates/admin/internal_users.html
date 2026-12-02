@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Internal Users Administration{% endblock %}
+{% block title %}{{ get_translation('admin.internal_users.title', 'Internal Users Administration') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid px-4 py-3">
@@ -242,10 +242,10 @@ $(document).ready(function() {
                         <td>${statusBadge}</td>
                         <td><small>${lastLogin}</small></td>
                         <td>
-                            <button class="btn btn-sm btn-outline-primary edit-user" data-id="${u.UserID}" data-username="${escapeHtml(u.Username)}"><i class="fas fa-edit"></i></button>
-                            <button class="btn btn-sm btn-outline-danger reset-pwd" data-id="${u.UserID}" data-name="${escapeHtml(u.Username)}"><i class="fas fa-key"></i></button>
-                            <button class="btn btn-sm btn-outline-info sessions-view" data-id="${u.UserID}" data-name="${escapeHtml(u.Username)}"><i class="fas fa-wifi"></i></button>
-                            <button class="btn btn-sm btn-outline-warning toggle-active" data-id="${u.UserID}" data-active="${u.IsActive}"><i class="fas ${u.IsActive ? 'fa-ban' : 'fa-check-circle'}"></i></button>
+                            <button class="btn btn-info btn-sm edit-user" data-id="${u.UserID}" data-username="${escapeHtml(u.Username)}"><i class="fas fa-edit me-1"></i> {{ get_translation('global.edit', 'Edit') }}</button>
+                            <button class="btn btn-warning btn-sm reset-pwd" data-id="${u.UserID}" data-name="${escapeHtml(u.Username)}"><i class="fas fa-key me-1"></i> {{ get_translation('global.reset_password', 'Reset Password') }}</button>
+                            <button class="btn btn-secondary btn-sm sessions-view" data-id="${u.UserID}" data-name="${escapeHtml(u.Username)}"><i class="fas fa-wifi me-1"></i> {{ get_translation('global.sessions', 'Sessions') }}</button>
+                            <button class="btn btn-sm ${u.IsActive ? 'btn-danger' : 'btn-success'} toggle-active" data-id="${u.UserID}" data-active="${u.IsActive}"><i class="fas ${u.IsActive ? 'fa-ban' : 'fa-check-circle'} me-1"></i>${u.IsActive ? '{{ get_translation('global.deactivate', 'Deactivate') }}' : '{{ get_translation('global.activate', 'Activate') }}'}</button>
                         </td>
                     </tr>
                 `;
@@ -356,7 +356,7 @@ $(document).ready(function() {
                 sessions.forEach(s => {
                     html += `<li class="list-group-item d-flex justify-content-between align-items-center">
                                 <div><i class="fas fa-laptop"></i> ${s.IPAddress}<br><small>${s.UserAgent || ''}</small><br><small>Last activity: ${s.LastActivity ? new Date(s.LastActivity).toLocaleString() : 'unknown'}</small></div>
-                                <button class="btn btn-sm btn-danger terminate-session" data-sid="${s.SessionID}" data-uid="${uid}">Terminate</button>
+                                <button class="btn btn-danger btn-sm terminate-session" data-sid="${s.SessionID}" data-uid="${uid}"><i class="fas fa-user-slash me-1"></i> {{ get_translation('global.terminate', 'Terminate') }}</button>
                             </li>`;
                 });
                 html += '</ul>';

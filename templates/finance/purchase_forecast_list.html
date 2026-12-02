@@ -202,10 +202,10 @@ function renderForecasts(forecasts) {
             '<td>' + formatCurrency(f.TotalAmount) + '</td>' +
             '<td>' + f.CreatedByName + '</td>' +
             '<td>' +
-                '<a href="/finance/purchase-forecast/' + f.ForecastID + '/view" class="btn btn-sm btn-info" title="' + t('view', 'View') + '"><i class="fas fa-eye"></i></a> ' +
+                '<a href="/finance/purchase-forecast/' + f.ForecastID + '/view" class="btn btn-secondary btn-sm" title="' + t('view', 'View') + '"><i class="fas fa-eye me-1"></i> {{ get_translation('global.view', 'View') }}</a> ' +
                 (f.Status === 'Draft' ? 
-                    '<a href="/finance/purchase-forecast/' + f.ForecastID + '/edit" class="btn btn-sm btn-primary" title="' + t('edit', 'Edit') + '"><i class="fas fa-edit"></i></a> ' +
-                    '<button class="btn btn-sm btn-success approve-btn" data-id="' + f.ForecastID + '" title="' + t('approve', 'Approve') + '"><i class="fas fa-check"></i></button>'
+                    '<a href="/finance/purchase-forecast/' + f.ForecastID + '/edit" class="btn btn-info btn-sm" title="' + t('edit', 'Edit') + '"><i class="fas fa-edit me-1"></i> {{ get_translation('global.edit', 'Edit') }}</a> ' +
+                    '<button class="btn btn-success btn-sm approve-btn" data-id="' + f.ForecastID + '" title="' + t('approve', 'Approve') + '"><i class="fas fa-check me-1"></i> {{ get_translation('global.approve', 'Approve') }}</button>'
                 : '') +
             '</td>' +
         '</tr>';

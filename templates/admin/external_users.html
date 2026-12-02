@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}External Users (Portal Accounts){% endblock %}
+{% block title %}{{ get_translation('admin.external_users.title', 'External Users (Portal Accounts)') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid px-4 py-3">
@@ -176,10 +176,10 @@ function renderUserTable(users) {
             <td>${statusBadge}</td>
             <td><small>${lastLogin}</small></td>
             <td>
-                <button class="btn btn-sm btn-outline-primary edit-user" data-id="${u.UserID}" data-name="${escapeHtml(u.Username)}"><i class="fas fa-edit"></i></button>
-                <button class="btn btn-sm btn-outline-danger reset-pwd" data-id="${u.UserID}"><i class="fas fa-key"></i></button>
-                <button class="btn btn-sm btn-outline-info audit-log" data-id="${u.UserID}"><i class="fas fa-history"></i></button>
-                <button class="btn btn-sm btn-outline-warning toggle-active" data-id="${u.UserID}" data-active="${u.IsActive}"><i class="fas ${u.IsActive ? 'fa-ban' : 'fa-check-circle'}"></i></button>
+                <button class="btn btn-info btn-sm edit-user" data-id="${u.UserID}" data-name="${escapeHtml(u.Username)}"><i class="fas fa-edit me-1"></i> {{ get_translation('global.edit', 'Edit') }}</button>
+                <button class="btn btn-warning btn-sm reset-pwd" data-id="${u.UserID}"><i class="fas fa-key me-1"></i> {{ get_translation('global.reset_password', 'Reset Password') }}</button>
+                <button class="btn btn-secondary btn-sm audit-log" data-id="${u.UserID}"><i class="fas fa-history me-1"></i> {{ get_translation('global.audit_log', 'Audit Log') }}</button>
+                <button class="btn btn-sm ${u.IsActive ? 'btn-danger' : 'btn-success'} toggle-active" data-id="${u.UserID}" data-active="${u.IsActive}"><i class="fas ${u.IsActive ? 'fa-ban' : 'fa-check-circle'} me-1"></i>${u.IsActive ? '{{ get_translation('global.deactivate', 'Deactivate') }}' : '{{ get_translation('global.activate', 'Activate') }}'}</button>
             </td>
         </tr>`;
     });

@@ -52,10 +52,10 @@
             <button class="btn btn-primary" id="createCustomerBtn">
                 <i class="fas fa-plus me-1"></i>{{ get_translation('crm.customers.create', 'Create Customer') }}
             </button>
-            <button class="btn btn-outline-warning sync-btn" data-scope="customers" type="button">
+            <button class="btn btn-success sync-btn" data-scope="customers" type="button">
                 <i class="fas fa-sync-alt me-1"></i>{{ get_translation('crm.customers.sync', 'Sync Customers') }}
             </button>
-            <button class="btn btn-warning sync-btn" data-scope="all" type="button">
+            <button class="btn btn-success sync-btn" data-scope="all" type="button">
                 <i class="fas fa-sync-alt me-1"></i>{{ get_translation('crm.sync.all', 'Sync All') }}
             </button>
             <button class="btn btn-outline-primary" id="refreshBtn">
@@ -80,7 +80,7 @@
         <div class="col-md-4 mb-2">
             <div class="card border-info h-100"><div class="card-body text-center">
                 <h5 class="card-title text-info">{{ get_translation('crm.customers.lifetime_value', 'Total Lifetime Value') }}</h5>
-                <p class="card-text display-6" id="kpiTotalRevenue">$0</p>
+                <p class="card-text display-6" id="kpiTotalRevenue">0 IRR</p>
             </div></div>
         </div>
     </div>
@@ -313,6 +313,10 @@ function formatNumber(value) {
     return num.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 4 });
 }
 
+function formatKpiMoney(value) {
+    return Math.trunc(Number(value || 0)).toLocaleString('en-US') + ' IRR';
+}
+
 function quoteStatusBadge(status) {
     var s = String(status || '').toLowerCase();
     if (s === 'sent')       return 'bg-primary';
@@ -411,8 +415,8 @@ function renderCustomers() {
         }
 
         var actions =
-            '<button class="btn btn-sm btn-outline-warning me-1 edit-btn" data-id="' + escapeHtml(c.customer_id) + '" title="' + t('global.edit', 'Edit') + '"><i class="fas fa-edit"></i></button>' +
-            '<button class="btn btn-sm btn-outline-danger delete-btn" data-id="' + escapeHtml(c.customer_id) + '" title="' + t('global.delete', 'Delete') + '"><i class="fas fa-trash-alt"></i></button>';
+            '<button class="btn btn-info btn-sm me-1 edit-btn" data-id="' + escapeHtml(c.customer_id) + '" title="' + t('global.edit', 'Edit') + '"><i class="fas fa-edit me-1"></i> {{ get_translation('global.edit', 'Edit') }}</button>' +
+            '<button class="btn btn-danger btn-sm delete-btn" data-id="' + escapeHtml(c.customer_id) + '" title="' + t('global.delete', 'Delete') + '"><i class="fas fa-trash-alt me-1"></i> {{ get_translation('global.delete', 'Delete') }}</button>';
 
         html += '<tr>' +
             '<td><a href="#" class="clickable view-customer-link" data-id="' + escapeHtml(c.customer_id) + '">' +
@@ -431,7 +435,7 @@ function renderCustomers() {
 function updateKPIs(count, totalOpps, totalRevenue, totalAll) {
     var a = el('kpiTotalCustomers');    if (a) a.textContent = count;
     var b = el('kpiTotalOpportunities'); if (b) b.textContent = totalOpps;
-    var c = el('kpiTotalRevenue');      if (c) c.textContent = '$' + Number(totalRevenue || 0).toLocaleString();
+    var c = el('kpiTotalRevenue');      if (c) c.textContent = formatKpiMoney(totalRevenue);
     var d = el('customersCount');       if (d) d.textContent = totalAll;
 }
 

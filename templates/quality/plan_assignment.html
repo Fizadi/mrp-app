@@ -20,9 +20,7 @@
         </div>
         <div class="d-flex">
             <div class="btn-group">
-                <button class="btn btn-outline-secondary btn-sm" id="refreshBtn" title="Refresh">
-                    <i class="fas fa-sync-alt"></i>
-                </button>
+                <button class="btn btn-success btn-sm" id="refreshBtn" title="Refresh"><i class="fas fa-sync-alt me-1"></i> {{ get_translation('global.refresh', 'Refresh') }}</button>
                 <button class="btn btn-primary btn-sm" id="createBtn">
                     <i class="fas fa-plus me-1"></i> {{ get_translation('auto.qlt_assign_qc', 'Assign QC') }}
                 </button>
@@ -481,11 +479,11 @@ function renderTable(data) {
         // Actions column
         row.append($('<td>').html(`
             <div class="btn-group btn-group-sm">
-                <button class="btn btn-outline-primary edit-btn" title="${trans.edit}"><i class="fas fa-edit"></i></button>
-                <button class="btn btn-outline-info eco-btn" title="${trans.qlt_view_eco}"><i class="fas fa-code-branch"></i></button>
+                <button class="btn btn-info edit-btn" title="${trans.edit}"><i class="fas fa-edit me-1"></i> {{ get_translation('global.edit', 'Edit') }}</button>
+                <button class="btn btn-secondary eco-btn" title="${trans.qlt_view_eco}"><i class="fas fa-code-branch me-1"></i> {{ get_translation('global.view_eco', 'View ECO') }}</button>
                 ${item.IsActive ? 
-                    `<button class="btn btn-outline-danger delete-btn" title="${trans.deactivate}"><i class="fas fa-trash"></i></button>` : 
-                    `<button class="btn btn-outline-success activate-btn" title="${trans.activate}"><i class="fas fa-check"></i></button>`
+                    `<button class="btn btn-danger delete-btn" title="${trans.deactivate}"><i class="fas fa-ban me-1"></i> {{ get_translation('global.deactivate', 'Deactivate') }}</button>` : 
+                    `<button class="btn btn-success activate-btn" title="${trans.activate}"><i class="fas fa-check me-1"></i> {{ get_translation('global.activate', 'Activate') }}</button>`
                 }
             </div>
         `));
@@ -717,7 +715,7 @@ function showErrorState(message) {
         <i class="fas fa-exclamation-triangle fa-3x mb-3 text-danger"></i>
         <h5>Error loading data</h5>
         <p>${escapeHtml(message)}</p>
-        <button class="btn btn-sm btn-primary mt-2" onclick="loadData()"><i class="fas fa-sync-alt me-1"></i> Retry</button>
+        <button class="btn btn-sm btn-primary mt-2" onclick="loadData()"><i class="fas fa-sync-alt me-1"></i> {{ get_translation('global.retry', 'Retry') }}</button>
     `);
 }
 

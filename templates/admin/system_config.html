@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}System Configuration{% endblock %}
+{% block title %}{{ get_translation('admin.system_config.title', 'System Configuration') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid px-4 py-3">
@@ -73,6 +73,14 @@
 
 {% block scripts %}
 <script>
+function t(key, fallback) {
+    if (window.i18n && typeof window.i18n.t === 'function') {
+        var v = window.i18n.t(key, null);
+        if (v && v !== key) return v;
+    }
+    return fallback || key;
+}
+
 let allConfigs = [];
 let categories = [];
 
@@ -86,7 +94,7 @@ async function loadCategories() {
     const res = await fetch('/api/admin/config/categories');
     categories = await res.json();
     const filterSelect = document.getElementById('categoryFilter');
-    filterSelect.innerHTML = '<option value="">All Categories</option>';
+    filterSelect.innerHTML = `<option value="">${t('auto.dba74543', 'All Categories')}</option>`;
     categories.forEach(cat => {
         filterSelect.innerHTML += `<option value="${cat}">${cat}</option>`;
     });
@@ -97,7 +105,7 @@ function renderConfigTable() {
     const filtered = filter ? allConfigs.filter(c => c.category === filter) : allConfigs;
     const tbody = document.getElementById('configTableBody');
     if (!filtered.length) {
-        tbody.innerHTML = '<tr><td colspan="5" class="text-muted">No configurations found</td></tr>';
+        tbody.innerHTML = `<tr><td colspan="5" class="text-muted">${t('admin.system_config.no_configs', 'No configurations found')}</td></tr>`;
         return;
     }
     let html = '';
@@ -108,7 +116,7 @@ function renderConfigTable() {
             <td>${escapeHtml(cfg.category)}</td>
             <td>${escapeHtml(cfg.description || '')}</td>
             <td>
-                <button class="btn btn-sm btn-outline-primary edit-config" data-key="${cfg.key}"><i class="fas fa-edit"></i></button>
+                <button class="btn btn-info btn-sm edit-config" data-key="${cfg.key}"><i class="fas fa-edit me-1"></i> {{ get_translation('global.edit', 'Edit') }}</button>
              </td>
         </tr>`;
     });
@@ -130,7 +138,7 @@ document.getElementById('categoryFilter').addEventListener('change', renderConfi
 
 // Add / Edit
 document.getElementById('addKeyBtn').addEventListener('click', () => {
-    document.getElementById('configModalTitle').innerText = 'Add Configuration Key';
+    document.getElementById('configModalTitle').innerText = t('admin.system_config.add_title', 'Add Configuration Key');
     document.getElementById('originalKey').value = '';
     document.getElementById('configKey').value = '';
     document.getElementById('configKey').readOnly = false;
@@ -145,7 +153,7 @@ $(document).on('click', '.edit-config', function(e) {
     const key = $(this).data('key');
     const config = allConfigs.find(c => c.key === key);
     if (config) {
-        document.getElementById('configModalTitle').innerText = 'Edit Configuration';
+        document.getElementById('configModalTitle').innerText = t('auto.a0e7df17', 'Edit Configuration');
         document.getElementById('originalKey').value = config.key;
         document.getElementById('configKey').value = config.key;
         document.getElementById('configKey').readOnly = true;
@@ -164,7 +172,7 @@ document.getElementById('saveConfigBtn').addEventListener('click', async () => {
     const category = document.getElementById('configCategory').value.trim() || 'General';
     const description = document.getElementById('configDesc').value.trim();
 
-    if (!key || !value) { alert('Key and value are required'); return; }
+    if (!key || !value) { alert(t('admin.system_config.required', 'Key and value are required')); return; }
 
     if (originalKey) {
         // Update existing
@@ -178,7 +186,7 @@ document.getElementById('saveConfigBtn').addEventListener('click', async () => {
             await loadConfigs();
         } else {
             const err = await res.json();
-            alert(err.error || 'Update failed');
+            alert(err.error || t('admin.system_config.update_failed', 'Update failed'));
         }
     } else {
         // Create new
@@ -193,14 +201,14 @@ document.getElementById('saveConfigBtn').addEventListener('click', async () => {
             await loadCategories();
         } else {
             const err = await res.json();
-            alert(err.error || 'Creation failed');
+            alert(err.error || t('admin.system_config.create_failed', 'Creation failed'));
         }
     }
 });
 
 document.getElementById('deleteConfigBtn').addEventListener('click', async () => {
     const key = document.getElementById('originalKey').value;
-    if (!confirm(`Delete configuration key "${key}"?`)) return;
+    if (!confirm(t('admin.system_config.confirm_delete', 'Delete configuration key "{key}"?').replace('{key}', key))) return;
     const res = await fetch(`/api/admin/config/${encodeURIComponent(key)}`, { method: 'DELETE' });
     if (res.ok) {
         $('#configModal').modal('hide');
@@ -208,7 +216,7 @@ document.getElementById('deleteConfigBtn').addEventListener('click', async () =>
         await loadCategories();
     } else {
         const err = await res.json();
-        alert(err.error || 'Delete failed');
+        alert(err.error || t('admin.system_config.delete_failed', 'Delete failed'));
     }
 });
 
@@ -223,18 +231,18 @@ document.getElementById('importBtn').addEventListener('click', () => {
 });
 document.getElementById('doImportBtn').addEventListener('click', async () => {
     const file = document.getElementById('importFile').files[0];
-    if (!file) { alert('Select a JSON file'); return; }
+    if (!file) { alert(t('admin.system_config.select_file', 'Select a JSON file')); return; }
     const formData = new FormData();
     formData.append('file', file);
     const res = await fetch('/api/admin/config/import', { method: 'POST', body: formData });
     if (res.ok) {
-        alert('Configuration imported');
+        alert(t('admin.system_config.imported', 'Configuration imported'));
         $('#importModal').modal('hide');
         await loadConfigs();
         await loadCategories();
     } else {
         const err = await res.json();
-        alert(err.error || 'Import failed');
+        alert(err.error || t('admin.system_config.import_failed', 'Import failed'));
     }
 });
 

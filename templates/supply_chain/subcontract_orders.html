@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Subcontract Purchase Orders{% endblock %}
+{% block title %}{{ get_translation('supply_chain.subcontract_orders.title', 'Subcontract Purchase Orders') }}{% endblock %}
 {% block content %}
 <div class="container-fluid mt-4">
 <nav aria-label="breadcrumb">
@@ -136,8 +136,8 @@ $(document).ready(function() {
                     <td><span class="badge bg-${badgeClass}">${po.status}</span></td>
                     <td>${po.expectedDeliveryDateKey || '-'}</td>
                     <td>
-                        <button class="btn btn-sm btn-primary receive-sub" data-id="${po.poId}">Receive</button>
-                        <button class="btn btn-sm btn-secondary attach-sub" data-id="${po.poId}">Files</button>
+                        <button class="btn btn-primary btn-sm receive-sub" data-id="${po.poId}"><i class="fas fa-download me-1"></i> {{ get_translation('global.receive', 'Receive') }}</button>
+                        <button class="btn btn-secondary btn-sm attach-sub" data-id="${po.poId}"><i class="fas fa-paperclip me-1"></i> {{ get_translation('global.files', 'Files') }}</button>
                     </td>
                 </tr>`;
             });

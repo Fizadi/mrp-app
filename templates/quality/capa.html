@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}CAPA - Corrective &amp; Preventive Actions{% endblock %}
+{% block title %}{{ get_translation('quality.capa.title', 'CAPA - Corrective & Preventive Actions') }}{% endblock %}
 
 {% block head %}
 <link href="{{ url_for('static', filename='css/app.css') }}" rel="stylesheet"/>

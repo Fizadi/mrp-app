@@ -93,7 +93,7 @@
                 </select>
             </div>
             <div class="col-md-1">
-                <button class="btn btn-primary w-100" id="applyFiltersBtn"><i class="fas fa-search"></i></button>
+                <button class="btn btn-primary w-100" id="applyFiltersBtn"><i class="fas fa-search me-1"></i>{{ get_translation('global.search_action', 'Search') }}</button>
             </div>
         </div>
     </div>
@@ -540,11 +540,11 @@ function renderUsers() {
             <td>${roleBadges || '-'}</td>
             <td>${statusBadge}</td>
             <td>
-                <button class="btn btn-sm btn-outline-primary view-user" data-id="${userId}"><i class="fas fa-eye"></i></button>
-                <button class="btn btn-sm btn-outline-secondary edit-user" data-id="${userId}"><i class="fas fa-edit"></i></button>
+                <button class="btn btn-secondary btn-sm view-user" data-id="${userId}"><i class="fas fa-eye me-1"></i> {{ get_translation('global.view', 'View') }}</button>
+                <button class="btn btn-info btn-sm edit-user" data-id="${userId}"><i class="fas fa-edit me-1"></i> {{ get_translation('global.edit', 'Edit') }}</button>
                 ${isActive 
-                    ? `<button class="btn btn-sm btn-outline-warning deactivate-user" data-id="${userId}"><i class="fas fa-user-slash"></i></button>` 
-                    : `<button class="btn btn-sm btn-outline-success activate-user" data-id="${userId}"><i class="fas fa-user-check"></i></button>`}
+                    ? `<button class="btn btn-danger btn-sm deactivate-user" data-id="${userId}"><i class="fas fa-user-slash me-1"></i> {{ get_translation('global.deactivate', 'Deactivate') }}</button>` 
+                    : `<button class="btn btn-success btn-sm activate-user" data-id="${userId}"><i class="fas fa-user-check me-1"></i> {{ get_translation('global.activate', 'Activate') }}</button>`}
             </td>
         </tr>`;
     });

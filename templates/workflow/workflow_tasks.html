@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}My Tasks{% endblock %}
+{% block title %}{{ get_translation('workflow.tasks.title', 'My Tasks') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid px-4 py-3">
@@ -155,9 +155,9 @@ function renderTasks() {
             '<td>' + dueDate + '</td>' +
             '<td>' + statusBadge + '</td>' +
             '<td>' +
-                '<a href="' + viewUrl + '" target="_blank" class="btn btn-sm btn-info me-1"><i class="fas fa-eye"></i> View</a>' +
-                '<button class="btn btn-sm btn-success approve-step" data-id="' + task.StepID + '" data-name="' + escapeHtml(task.StepName) + '"><i class="fas fa-check"></i> Approve</button>' +
-                '<button class="btn btn-sm btn-danger reject-step" data-id="' + task.StepID + '"><i class="fas fa-times"></i> Reject</button>' +
+                '<a href="' + viewUrl + '" target="_blank" class="btn btn-sm btn-secondary me-1"><i class="fas fa-eye me-1"></i> {{ get_translation('global.view', 'View') }}</a>' +
+                '<button class="btn btn-success btn-sm approve-step me-1" data-id="' + task.StepID + '" data-name="' + escapeHtml(task.StepName) + '"><i class="fas fa-check me-1"></i> {{ get_translation('global.approve', 'Approve') }}</button>' +
+                '<button class="btn btn-danger btn-sm reject-step" data-id="' + task.StepID + '"><i class="fas fa-times me-1"></i> {{ get_translation('global.reject', 'Reject') }}</button>' +
             '</td>' +
         '</tr>';
     }

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Supplier Management{% endblock %}
+{% block title %}{{ get_translation('supply_chain.suppliers.title', 'Supplier Management') }}{% endblock %}
 {% block content %}
 <div class="container-fluid mt-4">
 <nav aria-label="breadcrumb">
@@ -150,8 +150,8 @@ $(document).ready(function() {
                     <td>${statusBadge}</td>
                     <td>
                         <button class="btn btn-sm btn-secondary portal-btn" data-id="${s.id}" data-name="${s.name}">${portalUserText}</button>
-                        <button class="btn btn-sm btn-info share-btn" data-id="${s.id}">${shareDocText}</button>
-                        <button class="btn btn-sm btn-outline-primary detail-btn" data-id="${s.id}">${detailsText}</button>
+                        <button class="btn btn-secondary btn-sm share-btn" data-id="${s.id}"><i class="fas fa-share-alt me-1"></i> ${shareDocText}</button>
+                        <button class="btn btn-secondary btn-sm detail-btn" data-id="${s.id}"><i class="fas fa-eye me-1"></i> ${detailsText}</button>
                     </td>
                 </tr>`;
             });

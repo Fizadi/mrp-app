@@ -55,10 +55,10 @@
             <button class="btn btn-primary" id="createQuoteBtn">
                 <i class="fas fa-plus me-1"></i>{{ get_translation('crm.quotes.create', 'Create Quote') }}
             </button>
-            <button class="btn btn-outline-warning sync-btn" data-scope="customers" type="button">
+            <button class="btn btn-success sync-btn" data-scope="customers" type="button">
                 <i class="fas fa-sync-alt me-1"></i>{{ get_translation('crm.customers.sync', 'Sync Customers') }}
             </button>
-            <button class="btn btn-warning sync-btn" data-scope="all" type="button">
+            <button class="btn btn-success sync-btn" data-scope="all" type="button">
                 <i class="fas fa-sync-alt me-1"></i>{{ get_translation('crm.sync.all', 'Sync All') }}
             </button>
             <button class="btn btn-outline-primary" id="refreshBtn">
@@ -74,7 +74,7 @@
         </div></div></div>
         <div class="col-md-3 mb-2"><div class="card border-success h-100"><div class="card-body text-center">
             <h5 class="card-title text-success">{{ get_translation('crm.quotes.total_value', 'Total Value') }}</h5>
-            <p class="card-text display-6" id="kpiTotalValue">$0</p>
+            <p class="card-text display-6" id="kpiTotalValue">0 IRR</p>
         </div></div></div>
         <div class="col-md-3 mb-2"><div class="card border-warning h-100"><div class="card-body text-center">
             <h5 class="card-title text-warning">{{ get_translation('crm.quotes.open_drafts', 'Open Drafts') }}</h5>
@@ -460,17 +460,17 @@ function renderQuotes(list) {
             : '';
 
         var actions =
-            '<a class="btn btn-sm btn-outline-info me-1" href="/crm/quote/' + encodeURIComponent(q.quote_id) + '" title="' + t('global.view', 'View') + '"><i class="fas fa-eye"></i></a>' +
-            '<a class="btn btn-sm btn-outline-secondary me-1" href="/crm/quote/' + encodeURIComponent(q.quote_id) + '/print?autoprint=1" target="_blank" rel="noopener" title="' + t('global.print', 'Print') + '"><i class="fas fa-print"></i></a>';
+            '<a class="btn btn-secondary btn-sm me-1" href="/crm/quote/' + encodeURIComponent(q.quote_id) + '" title="' + t('global.view', 'View') + '"><i class="fas fa-eye me-1"></i> {{ get_translation('global.view', 'View') }}</a>' +
+            '<a class="btn btn-secondary btn-sm me-1" href="/crm/quote/' + encodeURIComponent(q.quote_id) + '/print?autoprint=1" target="_blank" rel="noopener" title="' + t('global.print', 'Print') + '"><i class="fas fa-print me-1"></i> {{ get_translation('global.print', 'Print') }}</a>';
 
         if (q.status === 'Draft' || q.status === 'Sent' || q.status === 'Rejected') {
             actions +=
-                '<button class="btn btn-sm btn-outline-warning me-1 revise-btn" data-id="' + escapeHtml(q.quote_id) + '" title="' + t('crm.quote.revise', 'Revise') + '"><i class="fas fa-code-branch"></i></button>';
+                '<button class="btn btn-secondary btn-sm me-1 revise-btn" data-id="' + escapeHtml(q.quote_id) + '" title="' + t('crm.quote.revise', 'Revise') + '"><i class="fas fa-code-branch me-1"></i> {{ get_translation('crm.quote.revise', 'Revise') }}</button>';
         }
         if (q.status === 'Draft' || q.status === 'Sent') {
             actions +=
-                '<button class="btn btn-sm btn-outline-primary me-1 status-btn" data-id="' + escapeHtml(q.quote_id) + '" data-status="Accepted" title="' + t('crm.quote.mark_accepted', 'Mark Accepted') + '"><i class="fas fa-check"></i></button>' +
-                '<button class="btn btn-sm btn-outline-danger status-btn" data-id="' + escapeHtml(q.quote_id) + '" data-status="Rejected" title="' + t('crm.quote.mark_rejected', 'Mark Rejected') + '"><i class="fas fa-times"></i></button>';
+                '<button class="btn btn-sm btn-success me-1 status-btn" data-id="' + escapeHtml(q.quote_id) + '" data-status="Accepted" title="' + t('crm.quote.mark_accepted', 'Mark Accepted') + '"><i class="fas fa-check me-1"></i> {{ get_translation('crm.quote.mark_accepted', 'Mark Accepted') }}</button>' +
+                '<button class="btn btn-sm btn-danger status-btn" data-id="' + escapeHtml(q.quote_id) + '" data-status="Rejected" title="' + t('crm.quote.mark_rejected', 'Mark Rejected') + '"><i class="fas fa-times me-1"></i> {{ get_translation('crm.quote.mark_rejected', 'Mark Rejected') }}</button>';
         }
 
         html += '<tr>' +
@@ -527,7 +527,7 @@ function renderKPIs(list) {
     var rate = decided > 0 ? Math.round((accepted / decided) * 100) : 0;
 
     if (el('kpiTotalQuotes'))    el('kpiTotalQuotes').textContent = list.length;
-    if (el('kpiTotalValue'))     el('kpiTotalValue').textContent = formatNumber(totalValueIrr) + ' IRR';
+    if (el('kpiTotalValue'))     el('kpiTotalValue').textContent = Math.trunc(Number(totalValueIrr || 0)).toLocaleString('en-US') + ' IRR';
     if (el('kpiDraftCount'))     el('kpiDraftCount').textContent = draftCount;
     if (el('kpiAcceptanceRate')) el('kpiAcceptanceRate').textContent = rate + '%';
     if (el('quotesCount'))       el('quotesCount').textContent = list.length;

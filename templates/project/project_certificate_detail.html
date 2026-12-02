@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block title %}{{ get_translation('certificate.detail_title', 'Progress Certificate') }}{% endblock %}
 {% block content %}
 <div class="container-fluid px-3 py-3">
     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap">
@@ -6,8 +7,8 @@
         <div>
             <button class="btn btn-success" id="submitBtn" style="display:none;">{{ get_translation('certificate.submit_approval', 'Submit for Approval') }}</button>
             <button class="btn btn-primary" id="approveBtn" style="display:none;">{{ get_translation('certificate.approve', 'Approve') }}</button>
-            <button class="btn btn-primary" id="addProductLineBtn" style="display:none;">+ Add Product Line</button>
-            <button class="btn btn-info" id="addServiceLineBtn" style="display:none;">+ Add Service Line</button>
+            <button class="btn btn-primary" id="addProductLineBtn" style="display:none;"><i class="fas fa-plus me-1"></i> {{ get_translation('global.add_product_line', 'Add Product Line') }}</button>
+            <button class="btn btn-primary" id="addServiceLineBtn" style="display:none;"><i class="fas fa-plus me-1"></i> {{ get_translation('global.add_service_line', 'Add Service Line') }}</button>
             <button class="btn btn-secondary" id="printPdfBtn">{{ get_translation('certificate.print_pdf', 'Print PDF') }}</button>
             <a href="/project/certificates/PROJ-GACH-2024" class="btn btn-secondary ms-2">{{ get_translation('certificate.back_to_list', '← Back to List') }}</a>
         </div>
@@ -32,8 +33,8 @@
         <div class="card-header d-flex justify-content-between align-items-center">
             <span>{{ get_translation('certificate.boq_items', 'BOQ Items & Quantities') }}</span>
             <div>
-                <button class="btn btn-sm btn-primary" id="addProductLineBtn2" style="display:none;">+ Add Product</button>
-                <button class="btn btn-sm btn-info" id="addServiceLineBtn2" style="display:none;">+ Add Service</button>
+                <button class="btn btn-primary btn-sm" id="addProductLineBtn2" style="display:none;"><i class="fas fa-plus me-1"></i> {{ get_translation('global.add_product', 'Add Product') }}</button>
+                <button class="btn btn-primary btn-sm" id="addServiceLineBtn2" style="display:none;"><i class="fas fa-plus me-1"></i> {{ get_translation('global.add_service', 'Add Service') }}</button>
             </div>
         </div>
         <div class="card-body table-responsive">
@@ -176,7 +177,7 @@ function renderLinesTable() {
                     <td>${currentQty.toFixed(2)}</td>
                     <td>${(line.unit_price || 0).toFixed(2)}</td>
                     <td class="line-amount">${amount.toFixed(2)}</td>
-                    <td><button class="btn btn-sm btn-danger remove-line" data-idx="${idx}">Remove</button></td>
+                    <td><button class="btn btn-danger btn-sm remove-line" data-idx="${idx}"><i class="fas fa-trash me-1"></i> {{ get_translation('global.remove', 'Remove') }}</button></td>
                 </tr>`;
     });
     $('#lines-tbody').html(html);

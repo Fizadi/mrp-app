@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block title %}{{ get_translation('project.portfolio.title', 'Project Portfolio') }}{% endblock %}
 {% block content %}
 <div class="container-fluid px-3 py-3">
 
@@ -211,7 +212,7 @@ function loadPortfolio() {
                 row.insertCell(5).innerText = p.status || '-';
                 row.insertCell(6).innerText = p.winloss_reason || '-';
                 row.insertCell(7).innerText = p.created_by || '-';
-                row.insertCell(8).innerHTML = '<button class="btn btn-sm btn-primary edit-project" data-id="' + p.project_id + '">' + trans.edit + '</button>';
+                row.insertCell(8).innerHTML = '<button class="btn btn-info btn-sm edit-project" data-id="' + p.project_id + '"><i class="fas fa-edit me-1"></i> ' + trans.edit + '</button>';
             });
         })
         .catch(function(err) {

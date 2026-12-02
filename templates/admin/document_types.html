@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Document Types{% endblock %}
+{% block title %}{{ get_translation('admin.document_types.title', 'Document Types') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid px-4 py-3">
@@ -69,8 +69,8 @@
 <tr><th>{{ get_translation('auto.69874c4d', 'Code') }}</th><th>{{ get_translation('auto.7db24db4', 'Name') }}</th><th>{{ get_translation('auto.a4794437', 'Category') }}</th><th>{{ get_translation('auto.0c467e10', 'Status') }}</th><th>{{ get_translation('auto.b2e53a7c', 'Last Modified') }}</th><th style="width:120px">{{ get_translation('auto.778df507', 'Actions') }}</th></tr>
 </thead>
 <tbody id="docTypesTableBody">
-<tr><td class="text-center py-4" colspan="6">{{ get_translation('auto.721a02d5', 'Loading...') }}<td><tr>
-</tr></td></td></tr></tbody>
+<tr><td class="text-center py-4" colspan="6">{{ get_translation('auto.721a02d5', 'Loading...') }}</td></tr>
+</tbody>
 </table>
 </div>
 </div>
@@ -134,6 +134,14 @@
 
 {% block scripts %}
 <script>
+function t(key, fallback) {
+    if (window.i18n && typeof window.i18n.t === 'function') {
+        var v = window.i18n.t(key, null);
+        if (v && v !== key) return v;
+    }
+    return fallback || key;
+}
+
 let currentFilters = { category: '', active_only: false, search: '' };
 let allDocTypes = [];
 
@@ -143,7 +151,7 @@ async function loadCategories() {
     const res = await fetch('/api/admin/document-types/categories');
     const cats = await res.json();
     const select = document.getElementById('filterCategory');
-    select.innerHTML = '<option value="">All categories</option>';
+    select.innerHTML = `<option value="">${t('auto.64970d2d', 'All categories')}</option>`;
     cats.forEach(c => { select.innerHTML += `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`; });
 }
 
@@ -165,19 +173,21 @@ function updateKPIs(kpi) {
     if (kpi.by_category.length) {
         catContainer.innerHTML = kpi.by_category.map(c => `<span class="badge bg-secondary p-2">${escapeHtml(c.category)}: ${c.count}</span>`).join('');
     } else {
-        catContainer.innerHTML = '<span class="text-muted">No categories</span>';
+        catContainer.innerHTML = `<span class="text-muted">${t('admin.document_types.no_categories', 'No categories')}</span>`;
     }
 }
 
 function renderTable() {
     const tbody = document.getElementById('docTypesTableBody');
     if (!allDocTypes.length) {
-        tbody.innerHTML = '<tr><td colspan="6" class="text-muted">No document types found<\/td><\/tr>';
+        tbody.innerHTML = `<tr><td colspan="6" class="text-muted">${t('admin.document_types.no_records', 'No document types found')}<\/td><\/tr>`;
         return;
     }
     let html = '';
     allDocTypes.forEach(dt => {
-        const statusBadge = dt.isActive ? '<span class="badge bg-success">Active</span>' : '<span class="badge bg-secondary">Inactive</span>';
+        const statusBadge = dt.isActive
+            ? `<span class="badge bg-success">${t('auto.9fd5b3b5', 'Active')}</span>`
+            : `<span class="badge bg-secondary">${t('admin.document_types.inactive', 'Inactive')}</span>`;
         const rowClass = dt.isActive ? '' : 'text-muted';
         html += `<tr class="${rowClass}">
             <td><a href="/admin/document-types/${dt.id}" class="text-decoration-none">${escapeHtml(dt.code)}</a><\/td>
@@ -186,8 +196,8 @@ function renderTable() {
             <td>${statusBadge}<\/td>
             <td>${dt.modifiedDateKey || '-'}<\/td>
             <td>
-                <button class="btn btn-sm btn-outline-primary edit-btn" data-id="${dt.id}"><i class="fas fa-edit"><\/i> Edit<\/button>
-                <button class="btn btn-sm btn-outline-secondary copy-btn" data-code="${escapeHtml(dt.code)}" data-name="${escapeHtml(dt.name)}" data-category="${escapeHtml(dt.category || '')}" data-desc="${escapeHtml(dt.description || '')}"><i class="fas fa-copy"><\/i> Copy<\/button>
+                <button class="btn btn-sm btn-outline-primary edit-btn" data-id="${dt.id}"><i class="fas fa-edit"><\/i> ${t('admin.document_types.edit', 'Edit')}<\/button>
+                <button class="btn btn-sm btn-outline-secondary copy-btn" data-code="${escapeHtml(dt.code)}" data-name="${escapeHtml(dt.name)}" data-category="${escapeHtml(dt.category || '')}" data-desc="${escapeHtml(dt.description || '')}"><i class="fas fa-copy"><\/i> ${t('admin.document_types.copy', 'Copy')}<\/button>
             <\/td>
         <\/tr>`;
     });
@@ -216,7 +226,7 @@ document.addEventListener('DOMContentLoaded', () => {
     importModal = new bootstrap.Modal(document.getElementById('importModal'));
 
     document.getElementById('addDocTypeBtn').addEventListener('click', () => {
-        document.getElementById('modalTitle').innerText = 'Add Document Type';
+        document.getElementById('modalTitle').innerText = t('auto.2953640f', 'Add Document Type');
         document.getElementById('docTypeId').value = '';
         document.getElementById('code').value = '';
         document.getElementById('name').value = '';
@@ -236,7 +246,7 @@ document.addEventListener('DOMContentLoaded', () => {
             description: document.getElementById('description').value,
             isActive: document.getElementById('isActive').checked ? 1 : 0
         };
-        if (!payload.code || !payload.name) { alert('Code and Name are required'); return; }
+        if (!payload.code || !payload.name) { alert(t('admin.document_types.required', 'Code and Name are required')); return; }
         const url = id ? `/api/admin/document-types/${id}` : '/api/admin/document-types';
         const method = id ? 'PUT' : 'POST';
         const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
@@ -246,20 +256,20 @@ document.addEventListener('DOMContentLoaded', () => {
             loadCategories(); // refresh category filter
         } else {
             const err = await res.json();
-            alert(err.error || 'Error saving');
+            alert(err.error || t('admin.document_types.save_failed', 'Error saving'));
         }
     });
 
     document.getElementById('archiveBtn').addEventListener('click', async () => {
         const id = document.getElementById('docTypeId').value;
         if (!id) return;
-        if (!confirm('Archive this document type? It will be set to inactive.')) return;
+        if (!confirm(t('admin.document_types.confirm_archive', 'Archive this document type? It will be set to inactive.'))) return;
         const res = await fetch(`/api/admin/document-types/${id}`, { method: 'DELETE' });
         if (res.ok) {
             docTypeModal.hide();
             loadDocTypes();
             loadCategories();
-        } else alert('Archive failed');
+        } else alert(t('admin.document_types.archive_failed', 'Archive failed'));
     });
 
     // Edit button (delegation)
@@ -269,7 +279,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const id = btn.dataset.id;
             const res = await fetch(`/api/admin/document-types/${id}`);
             const dt = await res.json();
-            document.getElementById('modalTitle').innerText = 'Edit Document Type';
+            document.getElementById('modalTitle').innerText = t('admin.document_types.edit_title', 'Edit Document Type');
             document.getElementById('docTypeId').value = dt.id;
             document.getElementById('code').value = dt.code;
             document.getElementById('name').value = dt.name;
@@ -286,7 +296,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const name = copyBtn.dataset.name;
             const category = copyBtn.dataset.category;
             const desc = copyBtn.dataset.desc;
-            document.getElementById('modalTitle').innerText = 'Copy Document Type';
+            document.getElementById('modalTitle').innerText = t('admin.document_types.copy_title', 'Copy Document Type');
             document.getElementById('docTypeId').value = '';
             document.getElementById('code').value = code + '_COPY';
             document.getElementById('name').value = name + ' (Copy)';
@@ -311,18 +321,18 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('importBtn').addEventListener('click', () => { importModal.show(); });
     document.getElementById('doImportBtn').addEventListener('click', async () => {
         const file = document.getElementById('importFile').files[0];
-        if (!file) { alert('Select a CSV file'); return; }
+        if (!file) { alert(t('admin.document_types.select_file', 'Select a CSV file')); return; }
         const formData = new FormData();
         formData.append('file', file);
         const res = await fetch('/api/admin/document-types/import', { method: 'POST', body: formData });
         if (res.ok) {
             const data = await res.json();
-            alert(data.message + (data.errors?.length ? '\nErrors:\n' + data.errors.join('\n') : ''));
+            alert(data.message + (data.errors?.length ? '\n' + t('admin.document_types.errors', 'Errors:') + '\n' + data.errors.join('\n') : ''));
             importModal.hide();
             loadDocTypes();
             loadCategories();
         } else {
-            alert('Import failed');
+            alert(t('admin.document_types.import_failed', 'Import failed'));
         }
     });
 });

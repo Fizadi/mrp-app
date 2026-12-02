@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Audit Management{% endblock %}
+{% block title %}{{ get_translation('quality.audit_management.title', 'Audit Management') }}{% endblock %}
 
 {% block head %}
 <link href="{{ url_for('static', filename='css/app.css') }}" rel="stylesheet"/>
@@ -188,7 +188,7 @@ $(document).ready(function() {
                     <td>${statusBadge}</td>
                     <td>${a.AuditorName || ''}</td>
                     <td>
-                        <button class="btn btn-sm btn-info conduct-btn" data-id="${a.AuditID}" data-status="${a.Status}">Conduct</button>
+                        <button class="btn btn-info btn-sm conduct-btn" data-id="${a.AuditID}" data-status="${a.Status}"><i class="fas fa-clipboard-check me-1"></i> {{ get_translation('global.conduct', 'Conduct') }}</button>
                     </td>
                 </tr>`;
                 tbody.append(row);

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}NCR Register - Quality Management{% endblock %}
+{% block title %}{{ get_translation('quality.ncr_register.title', 'NCR Register - Quality Management') }}{% endblock %}
 
 {% block head %}
 <link href="{{ url_for('static', filename='css/app.css') }}" rel="stylesheet"/>
@@ -257,8 +257,8 @@ $(document).ready(function() {
                     <td class="${severityClass}">${n.Severity || ''}</td>
                     <td>${n.Status}</td><td>${signedBadge}</td>
                     <td>
-                        <button class="btn btn-sm btn-warning sign-btn" data-id="${n.NCRID}" ${n.DispositionSigned === 'Yes' ? 'disabled' : ''}>Sign</button>
-                        <button class="btn btn-sm btn-danger close-btn" data-id="${n.NCRID}" ${n.Status === 'Closed' ? 'disabled' : ''}>Close</button>
+                        <button class="btn btn-warning btn-sm sign-btn" data-id="${n.NCRID}" ${n.DispositionSigned === 'Yes' ? 'disabled' : ''}><i class="fas fa-signature me-1"></i> {{ get_translation('global.sign', 'Sign') }}</button>
+                        <button class="btn btn-secondary btn-sm close-btn" data-id="${n.NCRID}" ${n.Status === 'Closed' ? 'disabled' : ''}><i class="fas fa-times me-1"></i> {{ get_translation('global.close', 'Close') }}</button>
                     </td>
                 </tr>`;
                 tbody.append(row);

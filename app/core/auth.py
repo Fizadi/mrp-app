@@ -3,6 +3,7 @@ import hashlib
 import secrets
 import logging
 import json
+import uuid
 from datetime import datetime
 from functools import wraps
 from flask import session, flash, redirect, url_for, request
@@ -104,13 +105,18 @@ def log_audit(user_id, action_type, module, table_name=None,
     """Insert an audit trail entry."""
     conn = get_db_connection()
     try:
+        now = datetime.now()
+        # session['tenant_id'] is 0 for the Super Admin; that is the same
+        # convention the admin audit-log queries use.
+        tenant_id = session.get('tenant_id', 1)
         conn.execute("""
             INSERT INTO t_AuditLog
-            (UserID, ActionType, Module, TableName, RecordID,
-             OldValues, NewValues, IPAddress, Description)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (AuditID, Timestamp, DateKey, TenantID, UserID, ActionType, Module,
+             TableName, RecordID, OldValues, NewValues, IPAddress, Description)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
-            user_id, action_type, module, table_name, record_id,
+            str(uuid.uuid4()).upper(), now.isoformat(), now.strftime('%Y%m%d'),
+            tenant_id, user_id, action_type, module, table_name, record_id,
             old_values, new_values, request.remote_addr, description
         ))
         conn.commit()
