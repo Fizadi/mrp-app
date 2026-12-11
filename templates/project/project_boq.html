@@ -80,6 +80,7 @@ var trans = {
     load_error:           {{ get_translation('boq.load_error', 'Load error')|tojson }},
     imported_prefix:      {{ get_translation('boq.imported_prefix', 'Imported')|tojson }},
     imported_suffix:      {{ get_translation('boq.imported_suffix', 'items')|tojson }},
+    free_text:            {{ get_translation('boq.free_text', 'Free text')|tojson }},
     import_failed:        {{ get_translation('boq.import_failed', 'Import failed')|tojson }}
 };
 
@@ -129,7 +130,7 @@ function loadBOQ() {
             var html = '';
             (res.items || []).forEach(function(i) {
                 html += '<tr>';
-                html += '<td>' + escapeHtml(i.description) + '</td>';
+                html += '<td>' + window.productIdentity(i.description, i.product_id) + '</td>';
                 html += '<td>' + i.quantity + '</td>';
                 html += '<td>' + (i.unit || '') + '</td>';
                 html += '<td>' + Number(i.unit_price).toLocaleString() + '</td>';
@@ -278,11 +279,27 @@ function exportCSV() {
     window.location.href = '/api/project/boq/export/' + projectId;
 }
 
+function loadProductsForBOQ() {
+    fetch('/api/bom/products')
+        .then(function(r) { return r.json(); })
+        .then(function(products) {
+            var sel = document.getElementById('product-id');
+            if (!sel || !Array.isArray(products)) return;
+            var html = '<option value="">' + trans.free_text + '</option>';
+            products.forEach(function(p) {
+                html += '<option value="' + window._productEsc(p.ProductId) + '">' + window._productEsc(window.productLabel(p.ProductId, p.ProductName)) + '</option>';
+            });
+            sel.innerHTML = html;
+        })
+        .catch(function(err) { console.warn('Failed to load products:', err); });
+}
+
 // ============================================================
 // 6. Init — DOMContentLoaded
 // ============================================================
 document.addEventListener('DOMContentLoaded', function() {
     loadBOQ();
+    loadProductsForBOQ();
 
     // Add item button
     var addBtn = document.getElementById('addItemBtn');

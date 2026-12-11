@@ -310,6 +310,10 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
+    // Select filters apply immediately (shared filter convention).
+    var resRoleEl = document.getElementById('res-filter-role');
+    if (resRoleEl) resRoleEl.addEventListener('change', function() { loadAllocations(); });
+
     // Assign button — open modal
     var assignBtn = document.getElementById('res-assign-btn');
     if (assignBtn) {

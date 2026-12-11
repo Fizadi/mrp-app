@@ -141,6 +141,68 @@ def _fx_to_irr(conn, currency, date_key):
     return {'rate': rate or 1.0, 'date_key': _rate_key(row[0]), 'source': row[2] or ''}
 
 
+def _recalc_opportunity_value_from_products(conn, opportunity_id, tenant_id,
+                                             user_id=None, date_key=None,
+                                             zero_if_empty=False):
+    """Set t_Opportunity.Value (always IRR) from the opportunity's product lines.
+
+    Each line is converted from its own currency to IRR with the latest active
+    rate at (or before) the line's creation date. Returns the new IRR total,
+    or None when there is nothing to recalculate.
+    """
+    rows = conn.execute(text("""
+        SELECT Quantity, Currency, EstimatedUnitPrice, OverridePrice, CreatedDateKey
+        FROM t_OpportunityProduct
+        WHERE OpportunityID = :opp
+    """), {'opp': opportunity_id}).fetchall()
+
+    if not rows:
+        if not zero_if_empty:
+            return None
+        total_irr = 0.0
+    else:
+        total_irr = 0.0
+        priced_lines = 0
+        fx_cache = {}
+        for r in rows:
+            m = r._mapping
+            qty = float(m['Quantity']) if m['Quantity'] is not None else 0.0
+            est = float(m['EstimatedUnitPrice']) if m['EstimatedUnitPrice'] is not None else 0.0
+            ovr = float(m['OverridePrice']) if m['OverridePrice'] is not None else None
+            if ovr is not None or m['EstimatedUnitPrice'] is not None:
+                priced_lines += 1
+            unit = ovr if ovr is not None else est
+            currency = (m['Currency'] or 'USD').strip().upper()
+            cache_key = (currency, _to_int_or_none(m['CreatedDateKey']))
+            if cache_key not in fx_cache:
+                fx_cache[cache_key] = _fx_to_irr(conn, currency, m['CreatedDateKey'])
+            total_irr += qty * unit * fx_cache[cache_key]['rate']
+        # If no line has a price we cannot derive a meaningful value — keep
+        # the manually entered opportunity value instead of zeroing it.
+        if priced_lines == 0:
+            return None
+        total_irr = round(total_irr, 4)
+
+    sets = ["Value = :value", "ModifiedDateKey = :mdk"]
+    params = {
+        'value': str(total_irr),
+        'mdk': date_key or _today_key(),
+        'opp': opportunity_id,
+        'tenant_id': tenant_id,
+    }
+    if user_id is not None:
+        sets.append("ModifiedBy = :mby")
+        params['mby'] = user_id
+
+    conn.execute(text(f"""
+        UPDATE t_Opportunity
+        SET {', '.join(sets)}
+        WHERE OpportunityID = :opp
+          AND (TenantID = :tenant_id OR :tenant_id = 0)
+    """), params)
+    return total_irr
+
+
 def date_to_key(date_str):
     if not date_str:
         return None
@@ -169,62 +231,28 @@ def _to_float_or_none(v):
         return None
 
 
-ALLOWED_INDUSTRIES_ENABLED = True
+def users_for_current_tenant(conn, tenant_id):
+    """Return the active internal users that belong to the active tenant.
 
-
-def current_industry():
-    return session.get('demo_industry', 'valve')
-
-
-def is_admin_user():
-    try:
-        roles = getattr(current_user, 'user_roles', None)
-        if roles is None:
-            return False
-        if isinstance(roles, str):
-            import json as _json
-            roles = _json.loads(roles) if roles else []
-        return 'ADMIN' in roles
-    except Exception:
-        return False
-
-
-def users_for_current_industry(conn, industry):
-    if is_admin_user() or not ALLOWED_INDUSTRIES_ENABLED:
+    Tenant 0 is the Super Admin / "All Tenants" view, so it intentionally
+    returns users from every tenant.  Any other tenant only sees its own
+    people; industry membership is no longer used as a proxy for tenancy.
+    """
+    if tenant_id in (None, 0):
         return conn.execute(text("""
-            SELECT UserID, FullName, Username
+            SELECT UserID, FullName, FullNameLocal AS FullNameFa, Username
             FROM t_Users
-            WHERE UserType = 'Internal' AND PortalAccess = 1
+            WHERE UserType = 'Internal' AND IsActive = '1'
             ORDER BY FullName
         """)).fetchall()
-    try:
-        return conn.execute(text("""
-            SELECT UserID, FullName, Username
-            FROM t_Users
-            WHERE UserType = 'Internal' AND PortalAccess = 1
-              AND (
-                    AllowedIndustries IS NULL
-                 OR AllowedIndustries = 'ALL'
-                 OR AllowedIndustries = :exact
-                 OR AllowedIndustries LIKE :pre
-                 OR AllowedIndustries LIKE :mid
-                 OR AllowedIndustries LIKE :suf
-              )
-            ORDER BY FullName
-        """), {
-            'exact': industry,
-            'pre':   f'{industry},%',
-            'mid':   f'%,{industry},%',
-            'suf':   f'%,{industry}',
-        }).fetchall()
-    except Exception as e:
-        print(f"⚠️ AllowedIndustries filter failed ({e}); returning all users.")
-        return conn.execute(text("""
-            SELECT UserID, FullName, Username
-            FROM t_Users
-            WHERE UserType = 'Internal' AND PortalAccess = 1
-            ORDER BY FullName
-        """)).fetchall()
+
+    return conn.execute(text("""
+        SELECT UserID, FullName, FullNameLocal AS FullNameFa, Username
+        FROM t_Users
+        WHERE UserType = 'Internal' AND IsActive = '1'
+          AND TenantID = :tenant_id
+        ORDER BY FullName
+    """), {'tenant_id': tenant_id}).fetchall()
 
 
 # ============================================================================
@@ -589,6 +617,8 @@ def get_opportunity(opportunity_id):
             'deal_size_value': _to_float_or_none(r['DealSizeValue']),
             'deal_size_unit':  r['DealSizeUnit'],
             'currency':        r.get('CurrencyCode') or 'IRR',
+            # Canonical amount in IRR (t_Opportunity.Value is always stored in IRR).
+            'amount_irr':      to_float(r['Value']),
             'amount_foreign':  _to_float_or_none(r.get('AmountForeign')),
             'exchange_rate':   to_float(r.get('ExchangeRate')) if r.get('ExchangeRate') is not None else 1.0,
             'rate_type':       r.get('RateType') or 'HISTORICAL',
@@ -1101,6 +1131,7 @@ def get_activities(opportunity_id):
 # TASKS — bilingual
 # ============================================================================
 
+
 @crm_api_bp.route('/opportunities/<string:opportunity_id>/tasks', methods=['GET'])
 @login_required
 @require_module('crm')
@@ -1117,20 +1148,23 @@ def get_opportunity_tasks(opportunity_id):
         if not parent:
             return jsonify({'error': 'Opportunity not found'}), 404
         rows = conn.execute(text("""
-            SELECT TaskID, OpportunityID, ContactID,
-                   Subject, SubjectFa, Notes, NotesFa,
-                   DueDateKey, Priority, Status, AssignedToUserID,
-                   CompletedDateKey, CreatedDateKey, CreatedBy
-            FROM t_OpportunityTask
-            WHERE OpportunityID = :opp
+            SELECT t.TaskID, t.OpportunityID, t.ContactID,
+                   t.Subject, t.SubjectFa,
+                   t.Notes, t.NotesFa,
+                   t.DueDateKey, t.Priority, t.Status, t.AssignedToUserID,
+                   t.CompletedDateKey, t.CreatedDateKey, t.CreatedBy,
+                   u.FullName AS AssignedUserName
+            FROM t_OpportunityTask t
+            LEFT JOIN t_Users u ON u.UserID = t.AssignedToUserID
+            WHERE t.OpportunityID = :opp
             ORDER BY
-                CASE Status
+                CASE t.Status
                     WHEN 'Open' THEN 1
                     WHEN 'InProgress' THEN 2
                     WHEN 'Done' THEN 3
                     ELSE 4
                 END,
-                DueDateKey ASC
+                t.DueDateKey ASC
         """), {'opp': opportunity_id}).fetchall()
         tasks = []
         for row in rows:
@@ -1148,13 +1182,13 @@ def get_opportunity_tasks(opportunity_id):
                 'priority': m['Priority'],
                 'status': m['Status'],
                 'assigned_to_user_id': m['AssignedToUserID'],
+                'assigned_user_name': m.get('AssignedUserName') or '',
                 'completed_date_key': m['CompletedDateKey'],
                 'completed_date_formatted': format_date(int(m['CompletedDateKey'])) if m['CompletedDateKey'] else '',
                 'created_date_key': cdk,
                 'created_date_formatted': format_date(int(cdk)) if cdk else '',
             })
         return jsonify(tasks)
-
 
 @crm_api_bp.route('/opportunities/<string:opportunity_id>/tasks', methods=['POST'])
 @login_required
@@ -1614,11 +1648,18 @@ def get_stages():
 @require_module('crm')
 @require_permission('SALES_VIEW')
 def get_crm_users():
-    industry = current_industry()
+    tenant_id = _tenant_id()
     engine = get_engine()
     with engine.connect() as conn:
-        rows = users_for_current_industry(conn, industry)
-        users = [{'user_id': row[0], 'full_name': row[1], 'username': row[2]} for row in rows]
+        rows = users_for_current_tenant(conn, tenant_id)
+        users = []
+        for row in rows:
+            m = row._mapping
+            users.append({
+                'user_id': m['UserID'],
+                'full_name': pick_localized(m, 'FullName'),
+                'username': m['Username'],
+            })
         return jsonify(users)
 
 
@@ -2076,6 +2117,308 @@ def get_contact_channels(contact_id):
                 'is_active': m['IsActive'],
             })
         return jsonify(channels)
+
+
+# ============================================================================
+# CONTACT CHANNELS — WRITE ENDPOINTS (add / delete)
+# ============================================================================
+
+@crm_api_bp.route('/contacts/<string:contact_id>/channels', methods=['POST'])
+@login_required
+@require_module('crm')
+@require_permission('SALES_EDIT')
+def add_contact_channel(contact_id):
+    tenant_id = _tenant_id()
+    data = request.get_json() or {}
+    if not data.get('value'):
+        return jsonify({'error': 'value is required'}), 400
+
+    engine = get_engine()
+    try:
+        with engine.connect() as conn:
+            # Verify contact exists and belongs to this tenant
+            row = conn.execute(text("""
+                SELECT 1 FROM t_CompanyContact
+                WHERE ContactID = :id
+                  AND (TenantID = :tid OR :tid = 0)
+            """), {'id': contact_id, 'tid': tenant_id}).first()
+            if not row:
+                return jsonify({'error': 'Contact not found'}), 404
+
+            channel_id = str(_uuid.uuid4()).upper()
+            today_key = int(datetime.now().strftime('%Y%m%d'))
+
+            conn.execute(text("""
+                INSERT INTO t_ContactChannel (
+                    ChannelID, ContactID, ChannelType, Value, Extension,
+                    IsPrimary, IsPreferred, Label,
+                    IsActive, TenantID, CreatedDateKey, CreatedBy
+                ) VALUES (
+                    :cid, :contact, :type, :value, :ext,
+                    :prim, :pref, :label,
+                    '1', :tid, :today, :user
+                )
+            """), {
+                'cid':     channel_id,
+                'contact': contact_id,
+                'type':    data.get('channel_type') or 'Mobile',
+                'value':   data.get('value'),
+                'ext':     data.get('extension'),
+                'prim':    '1' if str(data.get('is_primary',   '0')) in ('1','true','True') else '0',
+                'pref':    '1' if str(data.get('is_preferred', '0')) in ('1','true','True') else '0',
+                'label':   data.get('label'),
+                'tid':     tenant_id,
+                'today':   today_key,
+                'user':    _to_int_or_none(current_user.get_id()),
+            })
+            conn.commit()
+
+        return jsonify({'message': 'Channel added', 'channel_id': channel_id}), 201
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': f'Add failed: {e}'}), 500
+
+
+@crm_api_bp.route('/channels/<string:channel_id>', methods=['DELETE'])
+@login_required
+@require_module('crm')
+@require_permission('SALES_EDIT')
+def delete_contact_channel(channel_id):
+    tenant_id = _tenant_id()
+    engine = get_engine()
+    try:
+        with engine.connect() as conn:
+            row = conn.execute(text("""
+                SELECT cc.ChannelID
+                FROM t_ContactChannel cc
+                JOIN t_CompanyContact c ON cc.ContactID = c.ContactID
+                WHERE cc.ChannelID = :cid
+                  AND (c.TenantID = :tid OR :tid = 0)
+            """), {'cid': channel_id, 'tid': tenant_id}).first()
+            if not row:
+                return jsonify({'error': 'Channel not found'}), 404
+
+            conn.execute(text("DELETE FROM t_ContactChannel WHERE ChannelID = :cid"),
+                         {'cid': channel_id})
+            conn.commit()
+
+        return jsonify({'message': 'Channel deleted'})
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': f'Delete failed: {e}'}), 500
+
+
+# ============================================================================
+# CONTACT MASTER — CREATE / UPDATE
+# ============================================================================
+
+@crm_api_bp.route('/contacts', methods=['POST'])
+@login_required
+@require_module('crm')
+@require_permission('SALES_CREATE')
+def create_crm_contact():
+    """Create a new contact person under a customer, optionally link to an opportunity."""
+    tenant_id = _tenant_id()
+    data = request.get_json() or {}
+    company_id = data.get('company_id')
+    if not company_id:
+        return jsonify({'error': 'company_id is required'}), 400
+    if not data.get('first_name') and not data.get('last_name'):
+        return jsonify({'error': 'first_name or last_name is required'}), 400
+
+    engine = get_engine()
+    try:
+        with engine.connect() as conn:
+            # Verify company belongs to this tenant
+            comp = conn.execute(text("""
+                SELECT 1 FROM t_companies
+                WHERE companyID = :cid AND (TenantID = :tid OR :tid = 0)
+            """), {'cid': company_id, 'tid': tenant_id}).first()
+            if not comp:
+                return jsonify({'error': 'Company not found'}), 404
+
+            contact_id = str(_uuid.uuid4()).upper()
+            today_key = int(datetime.now().strftime('%Y%m%d'))
+
+            conn.execute(text("""
+                INSERT INTO t_CompanyContact (
+                    ContactID, CompanyID,
+                    FirstName, FirstNameFa, LastName, LastNameFa,
+                    JobTitle, JobTitleFa, Department, DepartmentFa,
+                    Email, Mobile, DirectPhone, Extension, LinkedInUrl,
+                    Notes, IsPrimary, IsActive,
+                    CreatedDateKey, CreatedBy, TenantID
+                ) VALUES (
+                    :id, :company,
+                    :fn, :fn_fa, :ln, :ln_fa,
+                    :jt, :jt_fa, :dept, :dept_fa,
+                    :email, :mobile, :phone, :ext, :li,
+                    :notes, :prim, '1',
+                    :today, :user, :tid
+                )
+            """), {
+                'id':      contact_id,
+                'company': company_id,
+                'fn':      data.get('first_name'),
+                'fn_fa':   data.get('first_name_fa'),
+                'ln':      data.get('last_name'),
+                'ln_fa':   data.get('last_name_fa'),
+                'jt':      data.get('job_title'),
+                'jt_fa':   data.get('job_title_fa'),
+                'dept':    data.get('department'),
+                'dept_fa': data.get('department_fa'),
+                'email':   data.get('email'),
+                'mobile':  data.get('mobile'),
+                'phone':   data.get('direct_phone'),
+                'ext':     data.get('extension'),
+                'li':      data.get('linkedin_url'),
+                'notes':   data.get('notes'),
+                'prim':    '1' if str(data.get('is_primary', '0')) in ('1','true','True') else '0',
+                'today':   today_key,
+                'user':    _to_int_or_none(current_user.get_id()),
+                'tid':     tenant_id,
+            })
+
+            # Optionally link to opportunity
+            opp_id = data.get('opportunity_id')
+            link_id = None
+            if opp_id:
+                # Verify opportunity belongs to this tenant
+                opp = conn.execute(text("""
+                    SELECT 1 FROM t_Opportunity
+                    WHERE OpportunityID = :oid AND (TenantID = :tid OR :tid = 0)
+                """), {'oid': opp_id, 'tid': tenant_id}).first()
+                if not opp:
+                    conn.rollback()
+                    return jsonify({'error': 'Opportunity not found'}), 404
+
+                link_id = str(_uuid.uuid4()).upper()
+                conn.execute(text("""
+                    INSERT INTO t_OpportunityContact
+                        (LinkID, OpportunityID, ContactID, Role, IsPrimary)
+                    VALUES (:lid, :oid, :cid, :role, :prim)
+                """), {
+                    'lid':  link_id,
+                    'oid':  opp_id,
+                    'cid':  contact_id,
+                    'role': data.get('role') or 'Influencer',
+                    'prim': '1' if str(data.get('link_primary', '0')) in ('1','true','True') else '0',
+                })
+
+            conn.commit()
+
+        return jsonify({
+            'message': 'Contact created',
+            'contact_id': contact_id,
+            'link_id': link_id,
+        }), 201
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': f'Create failed: {e}'}), 500
+
+
+@crm_api_bp.route('/contacts/<string:contact_id>', methods=['PUT'])
+@login_required
+@require_module('crm')
+@require_permission('SALES_EDIT')
+def update_crm_contact(contact_id):
+    """Update the master fields of a contact person."""
+    tenant_id = _tenant_id()
+    data = request.get_json() or {}
+
+    engine = get_engine()
+    try:
+        with engine.connect() as conn:
+            exists = conn.execute(text("""
+                SELECT 1 FROM t_CompanyContact
+                WHERE ContactID = :id AND (TenantID = :tid OR :tid = 0)
+            """), {'id': contact_id, 'tid': tenant_id}).first()
+            if not exists:
+                return jsonify({'error': 'Contact not found'}), 404
+
+            fields = {
+                'FirstName':    data.get('first_name'),
+                'FirstNameFa':  data.get('first_name_fa'),
+                'LastName':     data.get('last_name'),
+                'LastNameFa':   data.get('last_name_fa'),
+                'JobTitle':     data.get('job_title'),
+                'JobTitleFa':   data.get('job_title_fa'),
+                'Department':   data.get('department'),
+                'DepartmentFa': data.get('department_fa'),
+                'Email':        data.get('email'),
+                'Mobile':       data.get('mobile'),
+                'DirectPhone':  data.get('direct_phone'),
+                'Extension':    data.get('extension'),
+                'LinkedInUrl':  data.get('linkedin_url'),
+                'Notes':        data.get('notes'),
+                'IsPrimary':    ('1' if str(data.get('is_primary', '0')) in ('1','true','True') else '0')
+                                 if 'is_primary' in data else None,
+            }
+            # Only update fields explicitly present in the payload
+            cols = {k: v for k, v in fields.items() if k.lower().replace('_','') in
+                    {kk.lower() for kk in data.keys()} or v is not None}
+
+            if not cols:
+                return jsonify({'error': 'No fields to update'}), 400
+
+            set_clause = ', '.join(f"{k} = :{k}" for k in cols.keys())
+            params = dict(cols)
+            params['id'] = contact_id
+
+            conn.execute(text(
+                f"UPDATE t_CompanyContact SET {set_clause} WHERE ContactID = :id"
+            ), params)
+            conn.commit()
+
+        return jsonify({'message': 'Contact updated'})
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': f'Update failed: {e}'}), 500
+
+@crm_api_bp.route('/contacts/<string:contact_id>', methods=['GET'])
+@login_required
+@require_module('crm')
+@require_permission('SALES_VIEW')
+def get_crm_contact(contact_id):
+    tenant_id = _tenant_id()
+    engine = get_engine()
+    with engine.connect() as conn:
+        row = conn.execute(text("""
+            SELECT ContactID, CompanyID,
+                   FirstName, FirstNameFa, LastName, LastNameFa,
+                   JobTitle, JobTitleFa, Department, DepartmentFa,
+                   Email, Mobile, DirectPhone, Extension, LinkedInUrl,
+                   Notes, IsPrimary, IsActive
+            FROM t_CompanyContact
+            WHERE ContactID = :id AND (TenantID = :tid OR :tid = 0)
+        """), {'id': contact_id, 'tid': tenant_id}).fetchone()
+        if not row:
+            return jsonify({'error': 'Contact not found'}), 404
+        m = row._mapping
+        return jsonify({
+            'contact_id':    m['ContactID'],
+            'company_id':    m['CompanyID'],
+            'first_name':    m['FirstName'],
+            'first_name_fa': m['FirstNameFa'],
+            'last_name':     m['LastName'],
+            'last_name_fa':  m['LastNameFa'],
+            'job_title':     m['JobTitle'],
+            'job_title_fa':  m['JobTitleFa'],
+            'department':    m['Department'],
+            'department_fa': m['DepartmentFa'],
+            'email':         m['Email'],
+            'mobile':        m['Mobile'],
+            'direct_phone':  m['DirectPhone'],
+            'extension':     m['Extension'],
+            'linkedin_url':  m['LinkedInUrl'],
+            'notes':         m['Notes'],
+            'is_primary':    m['IsPrimary'],
+            'is_active':     m['IsActive'],
+        })
 
 
 # ============================================================================
@@ -2957,12 +3300,18 @@ def list_opportunity_products(opportunity_id):
             ORDER BY op.CreatedDateKey DESC, op.LinkID
         """), {'opp': opportunity_id, 'tenant_id': tenant_id}).fetchall()
         items = []
+        fx_cache = {}
         for r in rows:
             m = r._mapping
             qty = float(m['Quantity']) if m['Quantity'] is not None else 0.0
             est = float(m['EstimatedUnitPrice']) if m['EstimatedUnitPrice'] is not None else None
             ovr = float(m['OverridePrice']) if m['OverridePrice'] is not None else None
             unit = ovr if ovr is not None else (est or 0.0)
+            currency = (m['Currency'] or 'USD').strip().upper()
+            cache_key = (currency, _to_int_or_none(m['CreatedDateKey']))
+            if cache_key not in fx_cache:
+                fx_cache[cache_key] = _fx_to_irr(conn, currency, m['CreatedDateKey'])
+            fx_rate = fx_cache[cache_key]['rate']
             lang = _lang()
             if lang != 'en':
                 name = (m['ProductNameFa'] or '').strip() or (m['ProductNameFaAlt'] or '').strip() or m['ProductName'] or ''
@@ -2978,7 +3327,10 @@ def list_opportunity_products(opportunity_id):
                 'estimated_unit_price': est,
                 'override_price': ovr,
                 'effective_unit_price': unit,
+                'exchange_rate': fx_rate,
+                'unit_price_irr': round(unit * fx_rate, 4),
                 'line_total': round(qty * unit, 4),
+                'line_total_irr': round(qty * unit * fx_rate, 4),
                 'override_reason': pick_localized(m, 'OverrideReason'),
                 'notes': pick_localized(m, 'Notes'),
                 'rahkaran_part_id': m['RahkaranPartID'],
@@ -3044,6 +3396,9 @@ def attach_opportunity_product(opportunity_id):
             'cby': _to_int_or_none(current_user.get_id()),
             'tid': opp_tenant,
         })
+        _recalc_opportunity_value_from_products(
+            conn, opportunity_id, tenant_id,
+            user_id=_to_int_or_none(current_user.get_id()), date_key=today_key)
         conn.commit()
     return jsonify({'message': 'Product attached', 'link_id': link_id}), 201
 
@@ -3096,6 +3451,9 @@ def update_opportunity_product(opportunity_id, link_id):
             SET {', '.join(updates)}
             WHERE LinkID = :lid
         """), params)
+        _recalc_opportunity_value_from_products(
+            conn, opportunity_id, tenant_id,
+            user_id=_to_int_or_none(current_user.get_id()), date_key=today_key)
         conn.commit()
     return jsonify({'message': 'Product updated'})
 
@@ -3119,6 +3477,11 @@ def detach_opportunity_product(opportunity_id, link_id):
             return jsonify({'error': 'Product link not found'}), 404
         conn.execute(text("DELETE FROM t_OpportunityProduct WHERE LinkID = :lid"),
                      {'lid': link_id})
+        _recalc_opportunity_value_from_products(
+            conn, opportunity_id, tenant_id,
+            user_id=_to_int_or_none(current_user.get_id()),
+            date_key=int(datetime.now().strftime('%Y%m%d')),
+            zero_if_empty=True)
         conn.commit()
     return jsonify({'message': 'Product detached'})
 

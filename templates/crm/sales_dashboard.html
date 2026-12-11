@@ -25,7 +25,7 @@
             <button class="btn btn-outline-secondary" id="printBtn">
                 <i class="fas fa-print me-1"></i>{{ get_translation('global.print', 'Print') }}
             </button>
-            <button class="btn btn-outline-info" id="pipelineBtn">
+            <button class="btn btn-outline-info" id="pipelineBtn" data-nav-url="/crm/opportunities">
                 <i class="fas fa-chart-simple me-1"></i>{{ get_translation('crm.dashboard.view_pipeline', 'View Pipeline') }}
             </button>
         </div>
@@ -33,7 +33,7 @@
 
     <div class="row mb-4">
         <div class="col-md-3 mb-2">
-            <div class="card border-primary kpi-card" id="kpiPipelineCard">
+            <div class="card border-primary kpi-card" id="kpiPipelineCard" data-nav-url="/crm/opportunities" role="link" tabindex="0">
                 <div class="card-body text-center">
                     <h5 class="card-title text-primary">{{ get_translation('crm.dashboard.pipeline_value', 'Pipeline Value') }}</h5>
                     <p class="card-text display-6" id="kpiPipelineValue">0 IRR</p>

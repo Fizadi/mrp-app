@@ -92,7 +92,8 @@
     <div class="d-flex flex-column flex-md-row justify-content-md-between align-items-md-center mt-3 mb-3 gap-2">
         <h2 class="page-title mb-0">
             <i class="fas fa-chart-line me-2"></i>{{ get_translation('crm.opportunities.title', 'Opportunities Pipeline') }}
-            <span class="badge bg-secondary ms-2" id="opportunitiesCount">0</span>
+            <span class="badge bg-secondary ms-2 ui-count-badge" id="opportunitiesCount"
+                  data-count-for="#opportunitiesTable">0</span>
         </h2>
         <div class="d-flex gap-2 flex-wrap">
             <div class="btn-group view-toggle" role="group">
@@ -108,6 +109,11 @@
             </button>
             <button class="btn btn-primary" id="createOpportunityBtn">
                 <i class="fas fa-plus me-1"></i>{{ get_translation('crm.opportunities.create', 'Create Opportunity') }}
+            </button>
+            <button class="btn btn-outline-success" id="exportOpportunitiesBtn" type="button"
+                    data-export-csv="#opportunitiesTable"
+                    data-export-filename="opportunities">
+                <i class="fas fa-file-csv me-1"></i>{{ get_translation('global.export_csv', 'Export CSV') }}
             </button>
             <button class="btn btn-success sync-btn" data-scope="products" type="button">
                 <i class="fas fa-sync-alt me-1"></i>{{ get_translation('crm.products.sync', 'Sync Products') }}
@@ -139,7 +145,7 @@
     </div>
 
     <!-- Filters -->
-    <div class="card mb-3"><div class="card-body">
+    <div class="card ui-filter-card mb-3"><div class="card-body">
         <div class="row g-3">
             <div class="col-12 col-md-2">
                 <label class="form-label">{{ get_translation('crm.opportunities.filters.stage', 'Stage') }}</label>
@@ -672,7 +678,7 @@ function loadOpportunities() {
                               : (opp.status === 'Closed Lost' ? 'bg-danger' : 'bg-primary');
 
                 var actionBtns =
-                    '<button class="btn btn-secondary btn-sm me-1 row-view-btn" data-id="' + opp.opportunity_id + '" title="' + t('global.view', 'View') + '"><i class="fas fa-eye me-1"></i> {{ get_translation('global.view', 'View') }}</button>' +
+                    '<button class="btn btn-secondary btn-sm me-1 row-view-btn" data-id="' + opp.opportunity_id + '" data-nav-url="/crm/opportunity/' + opp.opportunity_id + '" title="' + t('global.view', 'View') + '"><i class="fas fa-eye me-1"></i> {{ get_translation('global.view', 'View') }}</button>' +
                     '<button class="btn btn-info btn-sm me-1 row-edit-btn" data-id="' + opp.opportunity_id + '" title="' + t('global.edit', 'Edit') + '"><i class="fas fa-edit me-1"></i> {{ get_translation('global.edit', 'Edit') }}</button>' +
                     '<button class="btn btn-secondary btn-sm me-1 row-log-btn" data-id="' + opp.opportunity_id + '" title="' + t('crm.opportunities.log_activity', 'Log Activity') + '"><i class="fas fa-clock me-1"></i> {{ get_translation('crm.opportunities.log_activity', 'Log Activity') }}</button>' +
                     '<button class="btn btn-secondary btn-sm me-1 row-convert-btn" data-id="' + opp.opportunity_id + '" title="' + t('global.convert', 'Convert') + '"><i class="fas fa-exchange-alt me-1"></i> {{ get_translation('global.convert', 'Convert') }}</button>' +
@@ -724,7 +730,8 @@ function loadKPIs() {
             var wv = el('kpiWeighted');   if (wv) wv.textContent = Math.trunc(Number(stats.weighted_value || 0)).toLocaleString('en-US') + ' IRR';
             var wr = el('kpiWinRate');    if (wr) wr.textContent = (stats.win_rate || 0) + '%';
             var oc = el('kpiOpenCount');  if (oc) oc.textContent = stats.opportunity_count || 0;
-            var cnt = el('opportunitiesCount'); if (cnt) cnt.textContent = stats.opportunity_count || 0;
+            // #opportunitiesCount is driven by ui-standard.js from the visible
+            // table rows so it stays correct when date/search filters change.
         })
         .catch(function (e) { console.error('load KPIs failed', e); });
 }
@@ -752,6 +759,11 @@ function loadKanban() {
             });
 
             var html = '';
+            // In RTL (Farsi) the stage columns flow right-to-left, so the
+            // "previous/next" arrows must point the opposite way.
+            var isRtl = (document.documentElement.getAttribute('dir') || '').toLowerCase() === 'rtl';
+            var prevArrowIcon = isRtl ? 'fa-arrow-right' : 'fa-arrow-left';
+            var nextArrowIcon = isRtl ? 'fa-arrow-left' : 'fa-arrow-right';
             KANBAN_STAGES.forEach(function (stage, idx) {
                 var cards = byStage[stage] || [];
                 var prevStage = idx > 0 ? KANBAN_STAGES[idx - 1] : null;
@@ -783,8 +795,8 @@ function loadKanban() {
                             '<div class="opportunity-prob ' + probClass + '">' + (opp.probability || 0) + '%</div>' +
                             followup +
                             '<div class="kanban-actions">' +
-                                (prevStage ? '<button class="btn btn-outline-secondary kb-move" data-id="' + opp.opportunity_id + '" data-to="' + escapeHtml(prevStage) + '" title="' + t('crm.opportunities.move_prev', 'Move to previous stage') + '" aria-label="' + t('crm.opportunities.move_prev', 'Move to previous stage') + '"><i class="fas fa-arrow-left"></i></button>' : '') +
-                                (nextStage ? '<button class="btn btn-outline-primary kb-move" data-id="' + opp.opportunity_id + '" data-to="' + escapeHtml(nextStage) + '" title="' + t('crm.opportunities.move_next', 'Move to next stage') + '" aria-label="' + t('crm.opportunities.move_next', 'Move to next stage') + '"><i class="fas fa-arrow-right"></i></button>' : '') +
+                                (prevStage ? '<button class="btn btn-outline-secondary kb-move" data-id="' + opp.opportunity_id + '" data-to="' + escapeHtml(prevStage) + '" title="' + t('crm.opportunities.move_prev', 'Move to previous stage') + '" aria-label="' + t('crm.opportunities.move_prev', 'Move to previous stage') + '"><i class="fas ' + prevArrowIcon + '"></i></button>' : '') +
+                                (nextStage ? '<button class="btn btn-outline-primary kb-move" data-id="' + opp.opportunity_id + '" data-to="' + escapeHtml(nextStage) + '" title="' + t('crm.opportunities.move_next', 'Move to next stage') + '" aria-label="' + t('crm.opportunities.move_next', 'Move to next stage') + '"><i class="fas ' + nextArrowIcon + '"></i></button>' : '') +
                                 '<button class="btn btn-secondary ms-auto kb-log" data-id="' + opp.opportunity_id + '"><i class="fas fa-clock me-1"></i> {{ get_translation('crm.opportunities.log_activity', 'Log Activity') }}</button>' +
                             '</div>' +
                         '</div>';
@@ -1430,6 +1442,16 @@ function saveActivity() {
 
 function openConvert(oppId) {
     el('convertModal').dataset.oppId = oppId;
+    var ctp = el('convertToProjectBtn');
+    if (ctp) {
+        ctp.setAttribute('data-nav-url',
+            '/projects/new?from_opportunity=' + encodeURIComponent(oppId));
+    }
+    var ctq = el('convertToQuoteBtn');
+    if (ctq) {
+        ctq.setAttribute('data-nav-url',
+            '/crm/quotes/new?opportunity_id=' + encodeURIComponent(oppId));
+    }
     bootstrap.Modal.getOrCreateInstance(el('convertModal')).show();
 }
 

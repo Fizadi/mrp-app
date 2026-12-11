@@ -1785,9 +1785,12 @@ def get_schedule_tasks(project_id):
                 ISNULL(CAST(ActualPercent  AS DECIMAL(18,4)), 0) AS ActualPercent,
                 SupplierID, 
                 ComponentID,
+                p.descEnglish AS ComponentName,
+                p.descFarsi AS ComponentNameLocal,
                 (ISNULL(CAST(PlannedPercent AS DECIMAL(18,4)), 0) 
                  - ISNULL(CAST(ActualPercent  AS DECIMAL(18,4)), 0)) AS Gap
             FROM t_ScheduleTask
+            LEFT JOIN t_Product p ON p.ProductId = t_ScheduleTask.ComponentID
             WHERE ProjectID = :pid
         """
         params = {'pid': project_id}
@@ -1826,6 +1829,8 @@ def get_schedule_tasks(project_id):
                 'actual_percent': float(m['ActualPercent']),
                 'supplier_id': m['SupplierID'] or '',
                 'component_id': m['ComponentID'] or '',
+                'component_name': m['ComponentName'] or '',
+                'component_name_local': m['ComponentNameLocal'] or '',
                 'gap': gap,
                 'status': status_text,
                 'status_class': status_class

@@ -163,10 +163,13 @@ def login():
             # Set session preferences
             session['lang'] = lang
             session['calendar'] = calendar
-            session['user_name'] = user_row[4]  # FullName
+            session['user_name'] = user_row[5]  # FullName
             session['user_id'] = user_id
             session['user_roles'] = user_row[6] if user_row[6] else '[]'
             session['tenant_id'] = user_row[7] if user_row[7] is not None else 1  # Fallback to Tenant 1 if NULL
+            # Flag an initial/administrator-issued password so the UI can nudge
+            # the user to change it (non-blocking banner in base.html).
+            session['must_change_password'] = str(user_row[4]).strip() in ('1', 'True', 'true')
 
             # §E3: set legacy demo_industry so context_processors/template header
             # shows the right industry name for tenants 1-9 (not just after switch).
@@ -186,7 +189,7 @@ def login():
                     self.id = str(id)
                     self.username = username
                     self.fullname = fullname
-            user = User(user_row[0], user_row[1], user_row[4])
+            user = User(user_row[0], user_row[1], user_row[5])
             login_user(user, remember=remember)
             
             # Update last login
@@ -265,6 +268,83 @@ def portal_login():
             flash('Invalid username/email or password, or account inactive', 'danger')
     
     return render_template('auth/portal_login.html')
+
+
+@auth_bp.route('/change-password', methods=['GET', 'POST'])
+@login_required
+def change_password():
+    """Let the signed-in user change their own password.
+
+    Validates the current password, enforces a minimum strength, stores a new
+    Werkzeug hash and clears the MustChangePassword flag.
+    """
+    from app import db
+    from sqlalchemy.sql import text
+    from app.core.translation import get_translation
+
+    user_id = session.get('user_id') or getattr(current_user, 'id', None)
+    if user_id is None:
+        flash(get_translation('auth.user_not_found', 'User account not found.'), 'danger')
+        return redirect(url_for('auth.login'))
+
+    with db.engine.connect() as conn:
+        row = conn.execute(
+            text("SELECT UserID, Username, PasswordHash FROM t_Users WHERE UserID = :uid"),
+            {'uid': str(user_id)}
+        ).fetchone()
+
+    if not row:
+        flash(get_translation('auth.user_not_found', 'User account not found.'), 'danger')
+        return redirect(url_for('auth.login'))
+
+    if request.method == 'POST':
+        current_password = request.form.get('current_password') or ''
+        new_password = request.form.get('new_password') or ''
+        confirm_password = request.form.get('confirm_password') or ''
+
+        error = None
+        if not current_password or not new_password or not confirm_password:
+            error = get_translation('auth.password_required', 'Please fill in all password fields.')
+        elif not verify_password(row[2], current_password):
+            error = get_translation('auth.current_password_incorrect', 'Current password is incorrect.')
+        elif new_password != confirm_password:
+            error = get_translation('auth.password_mismatch', 'New password and confirmation do not match.')
+        elif len(new_password) < 8:
+            error = get_translation('auth.password_too_short', 'New password must be at least 8 characters long.')
+        elif not (any(ch.isalpha() for ch in new_password) and any(ch.isdigit() for ch in new_password)):
+            error = get_translation('auth.password_too_weak', 'New password must contain both letters and numbers.')
+        elif verify_password(row[2], new_password):
+            error = get_translation('auth.password_same_as_current', 'New password must be different from the current password.')
+
+        if error:
+            flash(error, 'danger')
+            return render_template('auth/change_password.html', username=row[1])
+
+        try:
+            new_hash = hash_password(new_password)
+        except ValueError as exc:
+            flash(str(exc), 'danger')
+            return render_template('auth/change_password.html', username=row[1])
+
+        with db.engine.connect() as conn:
+            conn.execute(
+                text("""
+                    UPDATE t_Users
+                       SET PasswordHash = :pw,
+                           MustChangePassword = 0,
+                           ModifiedDate = CURRENT_TIMESTAMP,
+                           ModifiedBy = :by
+                     WHERE UserID = :uid
+                """),
+                {'pw': new_hash, 'by': row[1], 'uid': row[0]}
+            )
+            conn.commit()
+
+        session.pop('must_change_password', None)
+        flash(get_translation('auth.password_changed', 'Your password has been updated.'), 'success')
+        return redirect(url_for('auth.change_password'))
+
+    return render_template('auth/change_password.html', username=row[1])
 
 
 @auth_bp.route('/logout')

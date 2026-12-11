@@ -27,6 +27,9 @@
 .fas { font-weight: 900; }
 
 /* ===== GENERAL ===== */
+.btn {
+    white-space: nowrap;
+}
 .btn i {
     margin-right: 0.25rem;
 }
@@ -995,6 +998,367 @@ body:not(.has-fixed-navbar) .table-sticky thead th {
     }
     .brand-logo-plate .brand-logo {
         height: 28px;
+    }
+}
+
+/* ============================================================================
+   GLOBAL UI STANDARDIZATION — v1
+   ============================================================================
+   Shared visual language applied across every module. These rules are
+   intentionally scoped to .main-content so the navbar, sidebar, login page
+   and print views are unaffected.
+
+   Conventions:
+     .ui-page-header   page title + actions row
+     .ui-kpi-card      KPI/stat card (auto-tagged by ui-standard.js)
+     .ui-filter-card   filter panel directly above a table
+     .ui-table         main data table (auto-tagged by ui-standard.js)
+     .row-number-cell  injected row-number column
+     .ui-count-badge   page-title count badge
+   ============================================================================ */
+
+.main-content {
+    --ui-gap: 1rem;
+    --ui-border: #e3e6ea;
+    --ui-muted: #6c757d;
+}
+
+/* ----- Page header ------------------------------------------------------- */
+.main-content .ui-page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .75rem;
+    margin: 0 0 var(--ui-gap) 0;
+    padding-bottom: .6rem;
+    border-bottom: 1px solid var(--ui-border);
+}
+.main-content .page-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .55rem;
+    font-size: 1.75rem;
+    font-weight: 600;
+    color: var(--primary-color, #2c3e50);
+    margin: 0;
+    line-height: 1.25;
+}
+.main-content .page-title > i,
+.main-content .page-title > .fas,
+.main-content .page-title > .far {
+    color: var(--secondary-color, #3498db);
+}
+/* A standalone title (not wrapped in .ui-page-header) still needs breathing
+   room before the filter/KPI block that follows it. */
+.main-content > .page-title,
+.main-content > .container-fluid > .page-title,
+.main-content > .container > .page-title {
+    margin-bottom: var(--ui-gap) !important;
+}
+.main-content .page-title .badge,
+.main-content .ui-count-badge {
+    font-size: .72rem;
+    font-weight: 600;
+    line-height: 1;
+    padding: .4em .65em;
+    border-radius: 999px;
+    background: var(--brand-dark, #2c3e50) !important;
+    color: #fff !important;
+    min-width: 2.1em;
+    text-align: center;
+    vertical-align: middle;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ----- KPI / stat cards -------------------------------------------------- */
+/* Legacy stat cards are authored as `.card.text-white.bg-*` (KPI tiles and the
+   small breakdown panels that sit beside them). The shared script normalizes
+   them to the white/accent style, but that happens after first paint — so the
+   browser briefly shows the tenant/brand background (a red flash on
+   red-branded tenants) and leaves breakdown panels coloured for good. These
+   selectors apply the final look at first paint; the script then tags the card
+   and yields exactly the same style. */
+.main-content .ui-kpi-card,
+.main-content .card.text-white {
+    height: 100%;
+    min-height: 118px;
+    border: 1px solid rgba(0, 0, 0, .06) !important;
+    border-left: 4px solid var(--ui-kpi-accent, var(--secondary-color, #3498db)) !important;
+    border-radius: 10px;
+    background: linear-gradient(180deg, #ffffff 0%, #f8f9fa 100%) !important;
+    color: #212529 !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .06);
+    overflow: hidden;
+    transition: box-shadow .2s ease, transform .2s ease;
+}
+.main-content .ui-kpi-card:hover,
+.main-content .card.text-white:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, .10);
+}
+.main-content .ui-kpi-card .card-body,
+.main-content .card.text-white .card-body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 1rem 1.1rem;
+    height: 100%;
+}
+/* Cards whose own body is a `justify-content-between` row (label/value on the
+   left, an icon on the right) keep that layout; only the colours change. */
+.main-content .ui-kpi-card:has(.d-flex.justify-content-between) .card-body,
+.main-content .card.text-white:has(.d-flex.justify-content-between) .card-body {
+    align-items: stretch;
+    text-align: left;
+}
+.main-content .ui-kpi-card .card-title,
+.main-content .ui-kpi-card .ui-kpi-label,
+.main-content .ui-kpi-card h5,
+.main-content .ui-kpi-card h6,
+.main-content .card.text-white .card-title,
+.main-content .card.text-white h5,
+.main-content .card.text-white h6 {
+    font-size: .76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    margin: 0 0 .4rem 0;
+    opacity: .9;
+}
+.main-content .ui-kpi-card .display-6,
+.main-content .ui-kpi-card .ui-kpi-value,
+.main-content .ui-kpi-card h1,
+.main-content .ui-kpi-card h2,
+.main-content .ui-kpi-card h3,
+.main-content .ui-kpi-card h4,
+.main-content .ui-kpi-card p.h4,
+.main-content .card.text-white .display-6,
+.main-content .card.text-white .ui-kpi-value,
+.main-content .card.text-white h1,
+.main-content .card.text-white h2,
+.main-content .card.text-white h3,
+.main-content .card.text-white h4,
+.main-content .card.text-white p.h4 {
+    font-size: clamp(.9rem, 1.35vw, 1.7rem);
+    font-weight: 700;
+    line-height: 1.2;
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: break-word;
+    word-break: normal;
+}
+.main-content .ui-kpi-card .ui-kpi-sub {
+    font-size: .75rem;
+    color: var(--ui-muted);
+    margin-top: .3rem;
+}
+.main-content .ui-kpi-card.border-primary { --ui-kpi-accent: #0d6efd; }
+.main-content .ui-kpi-card.border-success { --ui-kpi-accent: #198754; }
+.main-content .ui-kpi-card.border-info    { --ui-kpi-accent: #0dcaf0; }
+.main-content .ui-kpi-card.border-warning { --ui-kpi-accent: #ffc107; }
+.main-content .ui-kpi-card.border-danger  { --ui-kpi-accent: #dc3545; }
+
+/* Accent colours for un-normalized legacy cards (first paint, before the
+   shared script strips the background utilities). */
+.main-content .card.text-white.bg-primary   { --ui-kpi-accent: #0d6efd; }
+.main-content .card.text-white.bg-secondary { --ui-kpi-accent: #6c757d; }
+.main-content .card.text-white.bg-success   { --ui-kpi-accent: #198754; }
+.main-content .card.text-white.bg-info      { --ui-kpi-accent: #0dcaf0; }
+.main-content .card.text-white.bg-warning   { --ui-kpi-accent: #ffc107; }
+.main-content .card.text-white.bg-danger    { --ui-kpi-accent: #dc3545; }
+.main-content .card.text-white.bg-dark      { --ui-kpi-accent: #212529; }
+.main-content .card.text-white.bg-light     { --ui-kpi-accent: #adb5bd; }
+
+/* On narrower screens the fixed sidebar leaves little room, so give KPI
+   cards a wider share of the row instead of squeezing large currency values
+   into a handful of pixels. Only columns that actually contain a KPI card
+   are affected; ordinary content columns keep their Bootstrap widths. */
+@media (max-width: 1100px) {
+    .main-content .row > [class*="col"]:has(> .ui-kpi-card),
+    .main-content .row > [class*="col"]:has(.ui-kpi-card),
+    .main-content .row > [class*="col"]:has(> .card.text-white) {
+        flex: 0 0 50%;
+        width: 50%;
+        max-width: 50%;
+    }
+}
+
+/* ============================================================
+   PRODUCT IDENTITY (name + muted ID)
+   ============================================================ */
+.product-identity {
+    display: inline-flex;
+    flex-direction: column;
+    line-height: 1.25;
+    vertical-align: middle;
+    max-width: 100%;
+}
+.product-identity-name {
+    font-weight: 600;
+    overflow-wrap: break-word;
+    word-break: normal;
+}
+.product-identity > a {
+    font-weight: 600;
+}
+.product-identity-id {
+    display: block;
+    margin-top: .1rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace;
+    font-size: .75rem;
+    font-weight: 500;
+    color: var(--bs-secondary-color, #6c757d);
+    letter-spacing: .01em;
+    direction: ltr;
+    text-align: left;
+    unicode-bidi: isolate;
+    white-space: nowrap;
+}
+[dir="rtl"] .product-identity-id {
+    text-align: right;
+}
+/* Compact single-line variant used inside options/labels where a block would
+   break layout (name then ID inline). */
+.product-identity-inline {
+    display: inline;
+}
+.product-identity-inline .product-identity-id {
+    display: inline;
+    margin: 0 0 0 .35rem;
+}
+[dir="rtl"] .product-identity-inline .product-identity-id {
+    margin: 0 .35rem 0 0;
+}
+
+/* ----- Filter panels ----------------------------------------------------- */
+.main-content .ui-filter-card {
+    border: 1px solid var(--ui-border) !important;
+    border-top: 3px solid var(--brand-dark, #2c3e50) !important;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
+    margin-bottom: var(--ui-gap) !important;
+}
+.main-content .ui-filter-card .form-label {
+    font-size: .76rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+    color: #495057;
+    margin-bottom: .3rem;
+}
+.main-content .ui-filter-card .form-control,
+.main-content .ui-filter-card .form-select {
+    font-size: .875rem;
+}
+
+/* Uniform vertical rhythm between the page's major blocks. */
+.main-content > .row.mb-3,
+.main-content .ui-kpi-card,
+.main-content .ui-filter-card {
+    margin-bottom: var(--ui-gap);
+}
+
+/* ----- Main data tables -------------------------------------------------- */
+.main-content .ui-table {
+    width: 100%;
+    margin-bottom: 0;
+    font-size: .875rem;
+    border-color: var(--ui-border);
+}
+.main-content .ui-table > thead > tr > th {
+    background-color: #212529;
+    color: #fff;
+    font-size: .74rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+    white-space: nowrap;
+    vertical-align: middle;
+    padding: .62rem .65rem;
+    border-bottom: 2px solid #dee2e6;
+}
+.main-content .sticky-wrapper > .ui-table > thead > tr > th {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+.main-content .ui-table > tbody > tr > td {
+    vertical-align: middle;
+    padding: .5rem .65rem;
+}
+.main-content .ui-table > tbody > tr:hover > td {
+    background-color: rgba(13, 110, 253, .05);
+}
+.main-content .ui-table .row-number-header,
+.main-content .ui-table .row-number-cell {
+    width: 44px;
+    min-width: 44px;
+    max-width: 44px;
+    text-align: center;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    border-right: 1px solid var(--ui-border);
+}
+
+/* Header cell blends into the dark header instead of using the light
+   cell background, otherwise the first column looks out of place. */
+.main-content .ui-table .row-number-header {
+    background-color: #212529;
+    color: #fff;
+    border-right-color: rgba(255, 255, 255, .15);
+}
+
+.main-content .ui-table .row-number-cell {
+    color: var(--ui-muted);
+    background: rgba(0, 0, 0, .02);
+}
+.main-content .ui-table > tbody > tr:hover > .row-number-cell {
+    color: #212529;
+    background: rgba(13, 110, 253, .10);
+}
+
+/* Tables that are explicitly opted out of the shared treatment. */
+.main-content table.no-ui-standards {
+    font-size: inherit;
+}
+
+/* Keep bulk/selection bars visually attached to the table card. */
+.main-content .ui-bulk-bar {
+    border-bottom: 1px solid var(--ui-border);
+    background: #f8f9fa;
+}
+
+/* Consistent action buttons inside page headers and toolbars. */
+.main-content .ui-page-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+.main-content .ui-page-actions .btn,
+.main-content .page-title ~ * .btn {
+    white-space: nowrap;
+}
+.ui-export-btn {
+    white-space: nowrap;
+}
+
+/* Slightly denser, consistent form controls in filters/toolbars. */
+.main-content .ui-filter-card .row {
+    --bs-gutter-y: .75rem;
+}
+
+@media (max-width: 768px) {
+    .main-content .ui-page-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+    .main-content .ui-page-actions {
+        width: 100%;
     }
 }
 

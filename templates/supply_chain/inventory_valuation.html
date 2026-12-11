@@ -8,7 +8,7 @@
 <li class="breadcrumb-item active">{{ get_translation('supply_chain.inventory_valuation', 'Inventory Valuation') }}</li>
 </ol>
 </nav>
-<h2>{{ get_translation('supply_chain.inventory_valuation', 'Inventory Valuation') }}</h2>
+<h2 class="page-title mb-0"><i class="fas fa-calculator me-2"></i>{{ get_translation('supply_chain.inventory_valuation', 'Inventory Valuation') }}</h2>
 <!-- Filters and Valuation Method -->
 <div class="row mb-3">
 <div class="col-md-3">
@@ -84,12 +84,12 @@ $(document).ready(function() {
 
     // Load products for dropdown
     function loadProductsForCost() {
-        $.get('/api/products/list', function(data) {
+        $.get('/api/bom/products', function(data) {
             var select = $('#costProduct');
             select.empty();
             select.append('<option value="">' + t('supply_chain.select_product', 'Select Product') + '</option>');
             $.each(data, function(i, p) {
-                select.append(`<option value="${p.id}">${p.id} - ${p.desc}</option>`);
+                select.append(`<option value="${window._productEsc(p.ProductId)}">${window._productEsc(window.productLabel(p.ProductId, p.ProductName))}</option>`);
             });
         });
     }
@@ -126,7 +126,7 @@ $(document).ready(function() {
             var rows = '';
             $.each(data, function(i, item) {
                 rows += `<tr>
-                    <td>${item.productName || item.productId} <br><small>${item.productId}</small></td>
+                    <td>${window.productIdentity(item.productName, item.productId)}</td>
                     <td>${item.warehouseName}</td>
                     <td>${item.quantity}</td>
                     <td>${item.unitCost}</td>

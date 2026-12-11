@@ -159,10 +159,12 @@ def ncr_register():
     engine = get_engine()
     with engine.connect() as conn:
         products = conn.execute(text("""
-            SELECT DISTINCT ProductID 
-            FROM t_NonConformance 
-            WHERE ProductID IS NOT NULL 
-            ORDER BY ProductID
+            SELECT DISTINCT n.ProductID, p.descEnglish, p.descFarsi
+            FROM t_NonConformance n
+            LEFT JOIN t_Product p ON p.ProductId = n.ProductID
+            WHERE n.ProductID IS NOT NULL
+              AND LTRIM(RTRIM(n.ProductID)) <> ''
+            ORDER BY n.ProductID
         """)).fetchall()
         sources = conn.execute(text("""
             SELECT DISTINCT SourceType 
@@ -170,7 +172,11 @@ def ncr_register():
             ORDER BY SourceType
         """)).fetchall()
     return render_template('quality/ncr_register.html', 
-                          products=[row[0] for row in products], 
+                          products=[{
+                              'ProductID': row[0],
+                              'ProductName': row[1] or row[0],
+                              'ProductNameLocal': row[2] or row[1] or row[0],
+                          } for row in products], 
                           sources=[row[0] for row in sources])
 
 

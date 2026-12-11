@@ -401,13 +401,13 @@
         {{ get_translation('sidebar.quick_actions.title', 'Quick Actions') }}
       </h6>
       <div>
-        <button class="btn btn-sm btn-warning" onclick="location.href='/workflow/my-tasks'" style="width: 100%; color: white; border: 1px solid rgba(255,255,255,0.3);">
+        <a href="/workflow/my-tasks" class="btn btn-sm btn-warning" style="width: 100%; color: white; border: 1px solid rgba(255,255,255,0.3);">
           <i class="fas fa-tasks" style="margin-right: 5px;"></i> 
           {{ get_translation('sidebar.quick_actions.my_tasks', 'My Tasks') }}
           {% if workflow_task_count > 0 %}
           <span class="badge" style="background-color: #dc3545; margin-left: 5px;">{{ workflow_task_count }}</span>
           {% endif %}
-        </button>
+        </a>
       </div>
     </div>
 

@@ -12,6 +12,11 @@
         </ol>
     </nav>
 
+    <h2 class="page-title mb-0">
+        <i class="fas fa-exchange-alt"></i>
+        {{ get_translation('engineering.eco.title', 'Engineering Change Orders') }}
+    </h2>
+
     <!-- KPI Cards -->
     <div class="row mb-4">
         <div class="col-md-2 col-sm-4 mb-2">
@@ -174,7 +179,7 @@
                         <select class="form-select" id="ecoAffectedProduct">
                             <option value="">{{ get_translation('select', 'Select a product...') }}</option>
                             {% for p in products %}
-                            <option value="{{ p.ProductID }}">{{ p.ProductID }} - {{ p.descEnglish }}</option>
+                            <option value="{{ p.ProductID }}">{{ product_label(p.ProductID, p.descEnglish) }}</option>
                             {% endfor %}
                         </select>
                     </div>
@@ -311,7 +316,7 @@ $(document).ready(function() {
                         '<td>' + (i+1) + '</td>' +
                         '<td><a href="#" class="view-eco" data-id="' + e.ecoId + '">' + escapeHtml(e.ecoNumber) + '</a></td>' +
                         '<td>' + escapeHtml(e.title) + '</td>' +
-                        '<td>' + escapeHtml(e.affectedProductId) + '</td>' +
+                        '<td>' + productCell(e) + '</td>' +
                         '<td>' + priorityBadge + '</td>' +
                         '<td>' + statusBadge + '</td>' +
                         '<td>' + (e.requestedBy || '-') + '</td>' +
@@ -392,6 +397,14 @@ $(document).ready(function() {
     }
 
     function escapeHtml(str) { return str ? $('<div>').text(str).html() : ''; }
+
+    function productCell(e) {
+        var fa = e && e.affectedProductNameLocal;
+        var en = e && e.affectedProductName;
+        var name = (window.i18n && window.i18n.currentLang === 'fa') ? (fa || en) : (en || fa);
+        if (window.productIdentity) return window.productIdentity(name, e.affectedProductId);
+        return escapeHtml(name || e.affectedProductId || '');
+    }
 
     function formatDateKey(key) {
         if (!key) return '-';
@@ -542,7 +555,7 @@ $(document).ready(function() {
                 html += '<p><strong>Title:</strong> ' + escapeHtml(eco.title) + '</p>';
                 if (eco.titleLocal) html += '<p><strong>Title (FA):</strong> <span dir="rtl">' + escapeHtml(eco.titleLocal) + '</span></p>';
                 html += '<p><strong>Description:</strong> ' + escapeHtml(eco.description || 'N/A') + '</p>';
-                html += '<p><strong>Affected Product:</strong> ' + escapeHtml(eco.affectedProductId) + '</p>';
+                html += '<p><strong>Affected Product:</strong> ' + productCell(eco) + '</p>';
                 html += '<p><strong>Priority:</strong> ' + getPriorityBadge(eco.priority) + '</p>';
                 html += '<p><strong>Reason:</strong> ' + escapeHtml(eco.reason || 'N/A') + '</p>';
                 html += '<p><strong>Impact Analysis:</strong> ' + escapeHtml(eco.impactAnalysis || 'N/A') + '</p>';
@@ -648,7 +661,7 @@ $(document).ready(function() {
             var $select = $('#filterProduct');
             var opts = '<option value="">{{ get_translation("all", "All") }}</option>';
             products.forEach(function(p) {
-                opts += '<option value="' + p.ProductId + '">' + p.ProductId + '</option>';
+                opts += '<option value="' + escapeHtml(p.ProductId) + '">' + escapeHtml(window.productLabel(p.ProductId, p.ProductName)) + '</option>';
             });
             $select.html(opts);
         })

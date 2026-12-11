@@ -13,7 +13,7 @@
 
     <!-- HEADER -->
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2>{{ get_translation('manufacturing.job_orders.title', 'Job Orders') }}</h2>
+        <h2 class="page-title mb-0"><i class="fas fa-clipboard-list me-2"></i>{{ get_translation('manufacturing.job_orders.title', 'Job Orders') }}</h2>
         <div>
             <button class="btn btn-success me-2" data-bs-toggle="modal" data-bs-target="#createOrderModal">
                 <i class="fas fa-plus"></i> {{ get_translation('manufacturing.job_orders.new_order', 'New Job Order') }}
@@ -1020,7 +1020,7 @@ function loadProducts() {
                 products.forEach(function(p) {
                     var name = p.name || p.descEnglish || p.id;
                     var id = p.id || p.productId || p.ProductID;
-                    opts += '<option value="' + id + '">' + id + ' - ' + name + '</option>';
+                    opts += '<option value="' + window._productEsc(id) + '">' + window._productEsc(window.productLabel(id, name)) + '</option>';
                 });
             }
             select.innerHTML = opts;
@@ -1045,7 +1045,7 @@ function loadProductDropdown() {
                 products.forEach(function(p) {
                     var name = p.name || p.descEnglish || p.productName || p.id;
                     var id = p.id || p.productId || p.ProductID;
-                    opts += '<option value="' + id + '" data-desc="' + name + '">' + id + ' - ' + name + '</option>';
+                    opts += '<option value="' + window._productEsc(id) + '" data-desc="' + window._productEsc(name) + '">' + window._productEsc(window.productLabel(id, name)) + '</option>';
                 });
             }
             select.innerHTML = opts;
@@ -1224,7 +1224,7 @@ function renderOrders(orders) {
         html += '<tr>' +
             '<td class="text-center text-muted">' + rowNumber + '</td>' +
             '<td><a href="/manufacturing/job-orders/' + o.id + '">' + o.id + '</a></td>' +
-            '<td><a href="/engineering/products/' + (o.productId || '') + '" target="_blank">' + productName + '</a></td>' +
+            '<td>' + window.productIdentity(o.productName, o.productId, {link: '/engineering/products/' + encodeURIComponent(o.productId || ''), linkTarget: '_blank'}) + '</td>' +
             '<td>' + orderTypeDisplay + '</td>' +
             '<td>' + (o.quantity || 0) + '</td>' +
             '<td>' + statusBadge + '</td>' +
@@ -2002,6 +2002,9 @@ function renderHierarchyTree(node, level) {
     html += '</div>';
     
     html += '<span class="product-name">' + displayName + '</span>';
+    if (node.product_name && node.product_id) {
+        html += '<span class="product-id-hint" style="font-size:11px;color:#6c757d;margin-inline-start:6px;font-family:ui-monospace,Consolas,monospace;">' + window._productEsc(node.product_id) + '</span>';
+    }
     html += '<span class="category-badge ' + categoryClass + '">' + categoryDisplay + '</span>';
     html += '<span class="status-badge ' + statusClass + '">' + statusDisplay + '</span>';
     

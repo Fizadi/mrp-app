@@ -223,7 +223,7 @@ $(document).ready(function() {
                 let effectiveDate = p.effectiveDateKey ? `${p.effectiveDateKey.toString().slice(0,4)}-${p.effectiveDateKey.toString().slice(4,6)}-${p.effectiveDateKey.toString().slice(6,8)}` : '';
                 let row = `<tr>
                     <td>${escapeHtml(p.projectName)}</td>
-                    <td>${escapeHtml(p.productId)}</td>
+                    <td>${window.productIdentity((window.i18n && window.i18n.currentLang === 'fa' && p.productNameLocal) ? p.productNameLocal : p.productName, p.productId)}</td>
                     <td>${escapeHtml(p.planName)}</td>
                     <td><span class="badge ${getStatusBadge(p.status)}">${escapeHtml(p.status)}</span></td>
                     <td>${p.revision}</td>
@@ -253,7 +253,7 @@ $(document).ready(function() {
         $.get('/api/quality/projects/' + projectId + '/products', function(products) {
             let options = '';
             for (let p of products) {
-                options += `<option value="${escapeHtml(p.productId)}" ${selectedProduct === p.productId ? 'selected' : ''}>${escapeHtml(p.productId)}</option>`;
+                options += `<option value="${escapeHtml(p.productId)}" ${selectedProduct === p.productId ? 'selected' : ''}>${escapeHtml(window.productLabel(p.productId, (window.i18n && window.i18n.currentLang === 'fa' && p.productNameLocal) ? p.productNameLocal : p.productName))}</option>`;
             }
             $('#planProduct').html(options);
         }).fail(() => {

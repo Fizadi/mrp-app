@@ -14,7 +14,7 @@
 
 <div class="container-fluid px-2 px-md-3">
 <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 mb-3">
-<h2><i class="fas fa-clipboard-check me-2"></i>{{ get_translation('auto.6e1aac43', 'Inspection Workbench') }}</h2>
+<h2 class="page-title mb-0"><i class="fas fa-clipboard-check me-2"></i>{{ get_translation('auto.6e1aac43', 'Inspection Workbench') }}</h2>
 <button class="btn btn-success" id="refreshBtn"><i class="fas fa-sync-alt"></i>{{ get_translation('auto.e033a28b', 'Refresh') }}</button>
 </div>
 <!-- KPI Cards -->
@@ -112,7 +112,7 @@ $(document).ready(function() {
             let criticalBadge = b.HasCritical ? '<span class="badge bg-danger">Critical</span>' : '';
             let row = `<tr>
                 <td>${b.BatchNumber}</td>       <!-- Batch # -->
-                <td>${b.ProductID}</td>        <!-- Product -->
+                <td>${window.productIdentity((window.i18n && window.i18n.currentLang === 'fa' && b.ProductNameLocal) ? b.ProductNameLocal : b.ProductName, b.ProductID)}</td>        <!-- Product -->
                 <td>${b.Quantity}</td>         <!-- Quantity -->
                 <td>${statusBadge}</td>       <!-- Status -->
                 <td>${dueDate}</td>           <!-- Due Date -->

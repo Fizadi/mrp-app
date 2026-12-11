@@ -5,7 +5,7 @@
 <div class="container-fluid px-4 py-3">
     <!-- Header -->
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1 class="h3"><i class="fas fa-users-cog me-2"></i>{{ get_translation("admin.users.title", "Users & Roles") }}</h1>
+        <h1 class="page-title h3"><i class="fas fa-users-cog me-2"></i>{{ get_translation("admin.users.title", "Users & Roles") }} <span class="badge bg-secondary ms-2" id="userCount">0</span></h1>
         <div>
             <button class="btn btn-outline-success me-2" id="importBtn"><i class="fas fa-upload"></i>{{ get_translation("admin.users.import", "Import") }}</button>
             <button class="btn btn-outline-info me-2" id="exportBtn"><i class="fas fa-download"></i>{{ get_translation("admin.users.export", "Export") }}</button>
@@ -58,42 +58,46 @@
     </div>
 
     <!-- Filters -->
-    <div class="card mb-4">
-        <div class="card-body row g-3 align-items-end">
-            <div class="col-md-3">
-                <label class="form-label">{{ get_translation("admin.users.search", "Search") }}</label>
-                <input class="form-control" id="searchInput" placeholder="{{ get_translation('admin.users.search_placeholder', 'Search by name, username, email...') }}" type="text"/>
+    <div class="card ui-filter-card mb-3">
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-2">
+                    <label class="form-label">{{ get_translation("admin.users.status", "Status") }}</label>
+                    <select class="form-select" id="filterStatus">
+                        <option value="">{{ get_translation("admin.users.all", "All") }}</option>
+                        <option value="Active">{{ get_translation("admin.users.active", "Active") }}</option>
+                        <option value="Inactive">{{ get_translation("admin.users.inactive", "Inactive") }}</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">{{ get_translation("admin.users.role", "Role") }}</label>
+                    <select class="form-select" id="filterRole">
+                        <option value="">{{ get_translation("admin.users.all", "All") }}</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">{{ get_translation("admin.users.department", "Department") }}</label>
+                    <select class="form-select" id="filterDepartment">
+                        <option value="">{{ get_translation("admin.users.all", "All") }}</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">{{ get_translation("admin.users.user_type", "User Type") }}</label>
+                    <select class="form-select" id="filterUserType">
+                        <option value="">{{ get_translation("admin.users.all", "All") }}</option>
+                        <option value="Internal">{{ get_translation("admin.users.internal", "Internal") }}</option>
+                        <option value="External">{{ get_translation("admin.users.external", "External") }}</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button class="btn btn-primary w-100" id="applyFiltersBtn"><i class="fas fa-search me-1"></i>{{ get_translation('global.search_action', 'Search') }}</button>
+                </div>
             </div>
-            <div class="col-md-2">
-                <label class="form-label">{{ get_translation("admin.users.status", "Status") }}</label>
-                <select class="form-select" id="filterStatus">
-                    <option value="">{{ get_translation("admin.users.all", "All") }}</option>
-                    <option value="Active">{{ get_translation("admin.users.active", "Active") }}</option>
-                    <option value="Inactive">{{ get_translation("admin.users.inactive", "Inactive") }}</option>
-                </select>
-            </div>
-            <div class="col-md-2">
-                <label class="form-label">{{ get_translation("admin.users.role", "Role") }}</label>
-                <select class="form-select" id="filterRole">
-                    <option value="">{{ get_translation("admin.users.all", "All") }}</option>
-                </select>
-            </div>
-            <div class="col-md-2">
-                <label class="form-label">{{ get_translation("admin.users.department", "Department") }}</label>
-                <select class="form-select" id="filterDepartment">
-                    <option value="">{{ get_translation("admin.users.all", "All") }}</option>
-                </select>
-            </div>
-            <div class="col-md-2">
-                <label class="form-label">{{ get_translation("admin.users.user_type", "User Type") }}</label>
-                <select class="form-select" id="filterUserType">
-                    <option value="">{{ get_translation("admin.users.all", "All") }}</option>
-                    <option value="Internal">{{ get_translation("admin.users.internal", "Internal") }}</option>
-                    <option value="External">{{ get_translation("admin.users.external", "External") }}</option>
-                </select>
-            </div>
-            <div class="col-md-1">
-                <button class="btn btn-primary w-100" id="applyFiltersBtn"><i class="fas fa-search me-1"></i>{{ get_translation('global.search_action', 'Search') }}</button>
+            <div class="row g-3 mt-0">
+                <div class="col-12">
+                    <label class="form-label">{{ get_translation("admin.users.search", "Search") }}</label>
+                    <input class="form-control" id="searchInput" placeholder="{{ get_translation('admin.users.search_placeholder', 'Search by name, username, email...') }}" type="text"/>
+                </div>
             </div>
         </div>
     </div>
@@ -102,7 +106,6 @@
     <div class="card">
         <div class="card-header bg-light">
             <i class="fas fa-list me-2"></i>{{ get_translation("admin.users.user_list", "User List") }}
-            <span class="badge bg-secondary ms-2" id="userCount">0</span>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive" style="max-height: 600px; overflow-y: auto;">
@@ -940,6 +943,14 @@ document.getElementById('searchInput').addEventListener('input', function() {
     searchTimeout = setTimeout(() => {
         document.getElementById('applyFiltersBtn').click();
     }, 300);
+});
+
+// Selects apply immediately (shared filter convention).
+['filterStatus', 'filterRole', 'filterDepartment', 'filterUserType'].forEach(function(id) {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', function() {
+        document.getElementById('applyFiltersBtn').click();
+    });
 });
 
 document.getElementById('prevPageBtn').addEventListener('click', () => {

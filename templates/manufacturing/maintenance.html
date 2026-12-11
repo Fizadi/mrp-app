@@ -13,7 +13,7 @@
     </nav>
 
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2>{{ get_translation('manufacturing.maintenance.title', 'Equipment Maintenance') }}</h2>
+        <h2 class="page-title mb-0"><i class="fas fa-wrench me-2"></i>{{ get_translation('manufacturing.maintenance.title', 'Equipment Maintenance') }} <span id="recordCount" class="badge bg-secondary">0</span></h2>
         <div>
             <button class="btn btn-success me-2" data-bs-toggle="modal" data-bs-target="#scheduleModal">
                 <i class="fas fa-plus"></i> {{ get_translation('manufacturing.maintenance.schedule', 'Schedule Maintenance') }}
@@ -101,9 +101,8 @@
 
     <!-- Maintenance Table -->
     <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="card-header">
             <span>{{ get_translation('manufacturing.maintenance.table.title', 'Maintenance Schedule') }}</span>
-            <span id="recordCount" class="badge bg-secondary">0</span>
         </div>
         <div class="card-body table-responsive">
             <table class="table table-bordered table-hover align-middle table-sticky">

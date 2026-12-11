@@ -26,6 +26,48 @@ def _row_dict(row):
     return dict(row._mapping) if row is not None else None
 
 
+def _write_audit(action_type, description, table_name=None, record_id=None,
+                 old_values=None, new_values=None, module='Workflow'):
+    """Best-effort audit trail entry for workflow actions.
+
+    The tenant is taken from the session (matching the admin audit-log
+    queries), so a task handled while the Super Admin is switched into a
+    tenant is recorded under that tenant.
+    """
+    try:
+        from flask_login import current_user
+        engine = get_engine()
+        tenant_id = session.get('tenant_id', 1)
+        user_id = (current_user.get_id()
+                   if getattr(current_user, 'is_authenticated', False)
+                   else session.get('user_id'))
+        now = datetime.now()
+        with engine.begin() as conn:
+            conn.execute(text("""
+                INSERT INTO t_AuditLog
+                (AuditID, Timestamp, DateKey, TenantID, UserID, ActionType, Module,
+                 TableName, RecordID, OldValues, NewValues, IPAddress, Description)
+                VALUES (:aid, :ts, :date_key, :tenant_id, :uid, :action, :module,
+                        :table_name, :record_id, :old_values, :new_values, :ip, :description)
+            """), {
+                'aid': str(uuid.uuid4()).upper(),
+                'ts': now.isoformat(),
+                'date_key': now.strftime('%Y%m%d'),
+                'tenant_id': tenant_id,
+                'uid': user_id,
+                'action': action_type,
+                'module': module,
+                'table_name': table_name,
+                'record_id': record_id,
+                'old_values': old_values,
+                'new_values': new_values,
+                'ip': request.remote_addr,
+                'description': description,
+            })
+    except Exception as e:
+        logging.error("Workflow audit log error: %s", e)
+
+
 def _task_due_date_display(row, lang):
     """Format a workflow due date.
 
@@ -226,6 +268,10 @@ def complete_task(task_id):
                 return jsonify({'success': False, 'error': 'Task not found'}), 404
 
             wf = wf_row._mapping
+            old_status = wf['Status']
+            old_step = wf['CurrentStep']
+            entity_type = wf['EntityType']
+            entity_id = wf['EntityID']
 
             # Permission check
             if wf['AssignedToType'] == 'User' and wf['AssignedTo'] != user_id:
@@ -300,8 +346,38 @@ def complete_task(task_id):
 
             conn.commit()
 
-            # t_WorkflowHistory does not exist in this schema — skipped.
-            # TODO: add history logging when t_WorkflowHistory is created.
+            # t_WorkflowHistory does not exist in this schema — audit trail is
+            # recorded in t_AuditLog instead so rejections/approvals are visible
+            # in /admin/audit-log (scoped to the active tenant).
+            updated_row = conn.execute(
+                text("SELECT Status, CurrentStep FROM t_Workflow WHERE WorkflowID = :task_id"),
+                {'task_id': task_id}
+            ).first()
+            new_status = updated_row._mapping['Status'] if updated_row else None
+            new_step_value = updated_row._mapping['CurrentStep'] if updated_row else None
+
+            audit_action = {
+                'approve': 'APPROVE',
+                'complete': 'COMPLETE',
+                'reject': 'REJECT',
+            }.get(action, action.upper())
+            audit_description = f"{message} (task {task_id}"
+            if entity_type:
+                audit_description += f", {entity_type}"
+                if entity_id:
+                    audit_description += f" {entity_id}"
+            audit_description += ")"
+            if comment:
+                audit_description += f" - {comment}"
+
+            _write_audit(
+                audit_action,
+                audit_description,
+                table_name='t_Workflow',
+                record_id=task_id,
+                old_values=json.dumps({'Status': old_status, 'CurrentStep': old_step}),
+                new_values=json.dumps({'Status': new_status, 'CurrentStep': new_step_value}),
+            )
 
             return jsonify({'success': True, 'message': message})
 
@@ -378,6 +454,21 @@ def delegate_task(task_id):
                 {'new_user': new_user_id, 'task_id': task_id}
             )
             conn.commit()
+
+            _write_audit(
+                'DELEGATE_TASK',
+                f'Delegated task {task_id} to user {new_user_id}',
+                table_name='t_Workflow',
+                record_id=task_id,
+                old_values=json.dumps({
+                    'AssignedTo': wfm['AssignedTo'],
+                    'AssignedToType': wfm['AssignedToType'],
+                }),
+                new_values=json.dumps({
+                    'AssignedTo': new_user_id,
+                    'AssignedToType': 'User',
+                }),
+            )
 
             return jsonify({'success': True, 'message': 'Task delegated successfully'})
 
@@ -705,11 +796,13 @@ def get_service_requests():
                     sr.SerialNumberID,
                     sr.IssueType,
                     sr.IssueDescription,
+                    sr.IssueDescriptionLocal,
                     sr.Priority,
                     sr.Status,
                     sr.IsUnderWarranty,
                     sr.AssignedTo,
                     sr.Resolution,
+                    sr.ResolutionLocal,
                     sr.Cost,
                     sr.CreatedDateKey,
                     c.CustomerName,
@@ -780,6 +873,14 @@ def get_service_requests():
                 else:
                     assigned_display = assigned_name or 'Unassigned'
 
+                issue_description = m['IssueDescription']
+                if lang != 'en' and m['IssueDescriptionLocal'] and str(m['IssueDescriptionLocal']).strip():
+                    issue_description = m['IssueDescriptionLocal']
+
+                resolution = m['Resolution']
+                if lang != 'en' and m['ResolutionLocal'] and str(m['ResolutionLocal']).strip():
+                    resolution = m['ResolutionLocal']
+
                 result.append({
                     'ServiceRequestID': m['ServiceRequestID'],
                     'RequestNumber': m['RequestNumber'],
@@ -787,12 +888,12 @@ def get_service_requests():
                     'ProductID': m['ProductID'],
                     'SerialNumberID': m['SerialNumberID'],
                     'IssueType': m['IssueType'],
-                    'IssueDescription': m['IssueDescription'],
+                    'IssueDescription': issue_description,
                     'Priority': m['Priority'],
                     'Status': m['Status'],
                     'IsUnderWarranty': str(m['IsUnderWarranty']) == '1',
                     'AssignedTo': m['AssignedTo'],
-                    'Resolution': m['Resolution'],
+                    'Resolution': resolution,
                     'Cost': m['Cost'] or 0,
                     'CreatedDateKey': m['CreatedDateKey'],
                     'CustomerName': customer_display,
@@ -829,11 +930,13 @@ def get_service_request(request_id):
                         sr.SerialNumberID,
                         sr.IssueType,
                         sr.IssueDescription,
+                        sr.IssueDescriptionLocal,
                         sr.Priority,
                         sr.Status,
                         sr.IsUnderWarranty,
                         sr.AssignedTo,
                         sr.Resolution,
+                        sr.ResolutionLocal,
                         sr.Cost,
                         sr.CreatedDateKey,
                         c.CustomerName,
@@ -879,6 +982,14 @@ def get_service_request(request_id):
             else:
                 assigned_display = assigned_name or 'Unassigned'
 
+            issue_description = m['IssueDescription']
+            if lang != 'en' and m['IssueDescriptionLocal'] and str(m['IssueDescriptionLocal']).strip():
+                issue_description = m['IssueDescriptionLocal']
+
+            resolution = m['Resolution']
+            if lang != 'en' and m['ResolutionLocal'] and str(m['ResolutionLocal']).strip():
+                resolution = m['ResolutionLocal']
+
             result = {
                 'ServiceRequestID': m['ServiceRequestID'],
                 'RequestNumber': m['RequestNumber'],
@@ -886,12 +997,12 @@ def get_service_request(request_id):
                 'ProductID': m['ProductID'],
                 'SerialNumberID': m['SerialNumberID'],
                 'IssueType': m['IssueType'],
-                'IssueDescription': m['IssueDescription'],
+                'IssueDescription': issue_description,
                 'Priority': m['Priority'],
                 'Status': m['Status'],
                 'IsUnderWarranty': str(m['IsUnderWarranty']) == '1',
                 'AssignedTo': m['AssignedTo'],
-                'Resolution': m['Resolution'],
+                'Resolution': resolution,
                 'Cost': m['Cost'] or 0,
                 'CreatedDateKey': m['CreatedDateKey'],
                 'CustomerName': customer_display,
@@ -1051,21 +1162,58 @@ def get_technicians():
                     SELECT 
                         UserID as id, 
                         Username, 
-                        FullName as name
+                        FullName as name,
+                        FullNameLocal as name_local
                     FROM t_Users
                     WHERE IsActive = '1'
                     ORDER BY FullName
                 """)
             ).fetchall()
 
+            lang = session.get('lang', 'en')
             return jsonify({
                 'success': True,
                 'technicians': [
                     {'id': t._mapping['id'], 'username': t._mapping['Username'],
-                     'name': t._mapping['name'] or t._mapping['Username']}
+                     'name': (t._mapping['name_local'] if lang != 'en' and t._mapping['name_local'] and str(t._mapping['name_local']).strip() else t._mapping['name']) or t._mapping['Username']}
                     for t in technicians
                 ]
             })
+
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@workflow_api_bp.route('/customers', methods=['GET'])
+@login_required
+def get_workflow_customers():
+    """Customers for the service-request form, localized like the CRM pages."""
+    try:
+        lang = session.get('lang', 'en')
+        industry = session.get('demo_industry', 'valve')
+        engine = get_engine()
+        with engine.connect() as conn:
+            rows = conn.execute(
+                text("""
+                    SELECT CustomerID, CustomerName, CustomerNameLocal
+                    FROM t_Customer
+                    WHERE (DemoIndustryCode = :industry
+                           OR DemoIndustryCode IS NULL)
+                    ORDER BY CustomerName
+                """),
+                {'industry': industry}
+            ).fetchall()
+
+            customers = []
+            for r in rows:
+                m = r._mapping
+                if lang != 'en' and m['CustomerNameLocal'] and str(m['CustomerNameLocal']).strip():
+                    name = m['CustomerNameLocal']
+                else:
+                    name = m['CustomerName']
+                customers.append({'CustomerID': m['CustomerID'], 'CustomerName': name})
+
+            return jsonify({'success': True, 'customers': customers})
 
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500

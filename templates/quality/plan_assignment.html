@@ -13,10 +13,10 @@
                 <span class="text-muted fs-6" id="currentProductDisplay" style="display: none;">
                     (<span id="currentProductName"></span>)
                 </span>
+                <span class="badge bg-secondary" id="recordCount">
+                    {{ get_translation('auto.qlt_loading_assignments', 'Loading assignments...') }}
+                </span>
             </h1>
-            <small class="text-muted" id="recordCount">
-                {{ get_translation('auto.qlt_loading_assignments', 'Loading assignments...') }}
-            </small>
         </div>
         <div class="d-flex">
             <div class="btn-group">
@@ -443,10 +443,10 @@ function renderTable(data) {
     data.forEach(function(item) {
         const row = $('<tr>').addClass('data-row').attr('data-id', item.AssignmentID);
         
-        // Product column
-        const productLink = item.ProductName ? 
-            `<a href="/engineering/products?product_id=${encodeURIComponent(item.SourceID)}" class="product-link">${escapeHtml(item.ProductName)}</a>` :
-            escapeHtml(item.SourceID);
+        // Product column — name with the muted product ID beneath it
+        const productLink = item.ProductName ?
+            window.productIdentity(item.ProductName, item.SourceID, {link: `/engineering/products?product_id=${encodeURIComponent(item.SourceID)}`}) :
+            window.productIdentity('', item.SourceID);
         row.append($('<td>').html(productLink));
         
         // Operation column
@@ -720,7 +720,7 @@ function showErrorState(message) {
 }
 
 function updateRecordCount(count) {
-    $('#recordCount').text(`${count} assignments found`);
+    $('#recordCount').text(`${count}`);
     $('#tableCount').text(`${count} assignments`);
 }
 

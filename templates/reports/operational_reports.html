@@ -3,13 +3,14 @@
 
 {% block content %}
 <div class="container-fluid mt-3">
-    <div class="card">
-        <div class="card-header">
-            <h5>{{ get_translation('reports.operational_title', 'Operational Reports') }}</h5>
-        </div>
-        <div class="card-body">
-            <!-- Filters -->
-            <div class="row mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="page-title mb-0"><i class="fas fa-chart-line me-2"></i>{{ get_translation('reports.operational_title', 'Operational Reports') }}</h2>
+    </div>
+
+    <!-- Filters -->
+    <div class="card ui-filter-card">
+        <div class="card-body py-3">
+            <div class="row g-3">
                 <div class="col-md-3">
                     <label class="form-label">{{ get_translation('reports.report_type', 'Report Type') }}</label>
                     <select id="reportType" class="form-select">
@@ -27,17 +28,24 @@
                     <label class="form-label">{{ get_translation('reports.date_to', 'Date To') }}</label>
                     <input type="date" id="dateTo" class="form-control">
                 </div>
-                <div class="col-md-2 d-flex align-items-end">
-    <button id="runReportBtn" class="btn btn-primary w-100 me-2">
-        <i class="fas fa-play"></i> {{ get_translation('reports.run_report', 'Run Report') }}
-    </button>
-    <button id="showChartBtn" class="btn btn-info w-100">
-        <i class="fas fa-chart-bar"></i> {{ get_translation('reports.show_chart', 'Show Chart') }}
-    </button>
-</div>
             </div>
+            <div class="d-flex justify-content-end gap-2 mt-3">
+                <button id="runReportBtn" class="btn btn-primary">
+                    <i class="fas fa-play"></i> {{ get_translation('reports.run_report', 'Run Report') }}
+                </button>
+                <button id="showChartBtn" class="btn btn-info">
+                    <i class="fas fa-chart-bar"></i> {{ get_translation('reports.show_chart', 'Show Chart') }}
+                </button>
+            </div>
+        </div>
+    </div>
 
-            <!-- Report List Table (Predefined Reports) -->
+    <!-- Report List Table (Predefined Reports) -->
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0">{{ get_translation('reports.operational_title', 'Operational Reports') }}</h5>
+        </div>
+        <div class="card-body">
             <div class="table-responsive">
                 <table id="reportsTable" class="table table-bordered table-hover">
                     <thead class="table-light">
@@ -118,6 +126,22 @@
         // --------------------------------------------------------------
         // Load report definitions (list of available reports)
         // --------------------------------------------------------------
+        // The API returns translation keys; when a key has no entry in the
+        // active dictionary fall back to a readable label instead of showing
+        // the raw dotted key in the table.
+        function humanizeKey(key) {
+            if (!key) return '';
+            var s = String(key).replace(/^.*\./, '').replace(/_desc$/, '').replace(/_/g, ' ').trim();
+            return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+        }
+        function reportLabel(key, dict) {
+            return (dict && dict[key]) || humanizeKey(key);
+        }
+        function reportDesc(key, dict) {
+            if (dict && dict[key]) return dict[key];
+            return /_desc$/.test(String(key || '')) ? humanizeKey(key) + ' report' : humanizeKey(key);
+        }
+
         fetch('/api/reports/list')
             .then(response => response.json())
             .then(reports => {
@@ -130,8 +154,8 @@
                     const descCell = row.insertCell(1);
                     const actionCell = row.insertCell(2);
                     
-                    nameCell.textContent = (window.i18n && window.i18n[r.name_key]) || r.name_key;
-                    descCell.textContent = (window.i18n && window.i18n[r.desc_key]) || r.desc_key;
+                    nameCell.textContent = reportLabel(r.name_key, window.i18n);
+                    descCell.textContent = reportDesc(r.desc_key, window.i18n);
                     
                     const runBtn = document.createElement('button');
                     runBtn.className = 'btn btn-sm btn-primary';

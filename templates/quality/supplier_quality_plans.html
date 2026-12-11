@@ -73,7 +73,7 @@
 <select class="form-select" id="filterProduct">
 <option value="">{{ get_translation('auto.a36a94c6', 'All Products') }}</option>
                         {% for p in products %}
-                        <option value="{{ p.ProductId }}">{{ p.ProductId }} - {{ p.descEnglish }}</option>
+                        <option value="{{ p.ProductId }}">{{ product_label(p.ProductId, p.descEnglish) }}</option>
                         {% endfor %}
                     </select>
 </div>
@@ -140,7 +140,7 @@
 <select class="form-select" id="productId" required="">
 <option value="">{{ get_translation('auto.a01a20b2', 'Select Product') }}</option>
                                 {% for p in products %}
-                                <option value="{{ p.ProductId }}">{{ p.ProductId }} - {{ p.descEnglish }}</option>
+                                <option value="{{ p.ProductId }}">{{ product_label(p.ProductId, p.descEnglish) }}</option>
                                 {% endfor %}
                             </select>
 </div>
@@ -248,7 +248,7 @@ $(document).ready(function() {
             for (let a of data) {
                 let row = `<tr>
                     <td>${escapeHtml(a.supplierName)} (${escapeHtml(a.supplierId)})</td>
-                    <td>${escapeHtml(a.productId)}</td>
+                    <td>${window.productIdentity((window.i18n && window.i18n.currentLang === 'fa' && a.productNameLocal) ? a.productNameLocal : a.productName, a.productId)}</td>
                     <td>${escapeHtml(a.operationCode)} - ${escapeHtml(a.operationName)}</td>
                     <td>${a.samplingSize || ''} ${a.samplingFrequency || ''}</td>
                     <td>${a.specMin !== null ? a.specMin : ''} / ${a.specMax !== null ? a.specMax : ''}</td>

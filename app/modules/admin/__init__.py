@@ -72,7 +72,7 @@ def role_permissions():
 def workflow_designer():
     """Redirect to the new Workflow Designer location in the Workflow module."""
     flash('Workflow Designer has been moved to the Workflow module.', 'info')
-    return redirect(url_for('workflow.workflow_designer'))
+    return redirect(url_for('workflow.designer'))
 
 
 @admin_bp.route('/system-config')

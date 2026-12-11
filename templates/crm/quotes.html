@@ -502,10 +502,15 @@ function renderQuotes(list) {
     });
     document.querySelectorAll('.status-btn').forEach(function (btn) {
         btn.addEventListener('click', function () {
+            var newStatus = btn.getAttribute('data-status');
+            var confirmMsg = newStatus === 'Rejected'
+                ? t('crm.quote.confirm_reject', 'Reject this quote? This cannot be undone.')
+                : t('crm.quote.confirm_accept', 'Mark this quote as accepted? This cannot be undone.');
+            if (!confirm(confirmMsg)) return;
             fetchJSON('/api/crm/quotes/' + encodeURIComponent(btn.getAttribute('data-id')), {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ status: btn.getAttribute('data-status') }),
+                body: JSON.stringify({ status: newStatus }),
             }).then(function () {
                 showToast(t('crm.quote.status_updated', 'Quote status updated'), 'success');
                 loadQuotes();
@@ -614,6 +619,7 @@ function openQuoteAIAssist() {
     el('aiQuoteUseValuesBtn').disabled = true;
     el('aiQuoteUseValuesBtn').innerHTML = '<i class="fas fa-check me-1"></i>' +
         t('crm.ai.use_values', 'Use These Values');
+    el('aiQuoteUseValuesBtn').removeAttribute('data-nav-url');
     el('aiQuoteCreateNewBtn').style.display = 'none';
     lastQuoteAI = null;
     lastQuoteAICandidates = [];
@@ -783,6 +789,8 @@ function quoteAISelectCandidate(quoteId) {
     });
     el('aiQuoteUseValuesBtn').innerHTML = '<i class="fas fa-check me-1"></i>' +
         t('crm.ai.open_selected', 'Open Selected');
+    el('aiQuoteUseValuesBtn').setAttribute('data-nav-url',
+        '/crm/quote/' + encodeURIComponent(quoteId));
 }
 
 function quoteAIUseValues() {
@@ -807,6 +815,7 @@ function quoteAIUseValues() {
 
 function quoteAICreateNew() {
     lastQuoteAISelectedId = null;
+    el('aiQuoteUseValuesBtn').removeAttribute('data-nav-url');
     applyQuoteAIToCreateModal();
 }
 

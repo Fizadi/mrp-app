@@ -71,10 +71,13 @@ def merge_parts(cur):
 
 def merge_parties(cur):
     """stg_Rahkaran_Party (PartyType=1 = companies) → t_companies"""
-    # 1) UPDATE existing
+    # 1) UPDATE existing.
+    #    Rahkaran only supplies the Farsi party name, so keep the curated
+    #    English Name and refresh the Farsi NameFa from staging instead of
+    #    overwriting the English name on every sync.
     cur.execute("""
         UPDATE t_companies
-        SET Name      = s.FullName,
+        SET NameFa    = s.FullName,
             Telephone = COALESCE(NULLIF(t_companies.Telephone, ''), s.Mobile)
         FROM t_companies
         JOIN stg_Rahkaran_Party s
@@ -90,12 +93,13 @@ def merge_parties(cur):
     #    (both are Type=1 = company), so B2B companies get both flags = '1'.
     cur.execute("""
         INSERT INTO t_companies (
-            companyID, Name, Telephone,
+            companyID, Name, NameFa, Telephone,
             IsCustomer, IsSupplier,
             RahkaranPartyID, TenantID
         )
         SELECT
             'RK-PARTY-' + CAST(s.RahkaranPartyID AS NVARCHAR(20)),
+            s.FullName,
             s.FullName,
             s.Mobile,
             '1',

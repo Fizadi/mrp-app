@@ -1038,7 +1038,8 @@ def quality_plans_list():
     
     query = """
         SELECT pqp.ProjectQualityPlanID, p.ProjectName, pr.ProductId, pqp.PlanName,
-               pqp.PlanStatus, pqp.RevisionNumber, pqp.EffectiveDateKey
+               pqp.PlanStatus, pqp.RevisionNumber, pqp.EffectiveDateKey,
+               pr.descEnglish, pr.descFarsi
         FROM t_ProjectQualityPlan pqp
         JOIN t_Project p ON pqp.ProjectID = p.ProjectID
         JOIN t_Product pr ON pqp.ProductID = pr.ProductId
@@ -1058,7 +1059,8 @@ def quality_plans_list():
         rows = conn.execute(text(query), params).fetchall()
         plans = [{
             'id': r[0], 'projectName': r[1], 'productId': r[2], 'planName': r[3],
-            'status': r[4], 'revision': r[5], 'effectiveDateKey': r[6]
+            'status': r[4], 'revision': r[5], 'effectiveDateKey': r[6],
+            'productName': r[7], 'productNameLocal': r[8]
         } for r in rows]
     return jsonify(plans)
 
@@ -1295,10 +1297,19 @@ def project_products_for_plan(project_id):
     engine = get_engine()
     with engine.connect() as conn:
         rows = conn.execute(
-            text("SELECT pp.ProductID FROM t_ProjectProducts pp JOIN t_Product p ON p.ProductId = pp.ProductID WHERE pp.ProjectID = :pid AND (p.TenantID = :tenant_id OR :tenant_id = 0)"),
+            text("""SELECT pp.ProductID, p.descEnglish, p.descFarsi
+                    FROM t_ProjectProducts pp
+                    JOIN t_Product p ON p.ProductId = pp.ProductID
+                    WHERE pp.ProjectID = :pid
+                      AND (p.TenantID = :tenant_id OR :tenant_id = 0)
+                    ORDER BY pp.ProductID"""),
             {'pid': project_id, 'tenant_id': _tenant_id()}
         ).fetchall()
-    return jsonify([{'productId': r[0]} for r in rows])
+    return jsonify([{
+        'productId': r[0],
+        'productName': r[1],
+        'productNameLocal': r[2]
+    } for r in rows])
 
 
 # ========== 4. SUPPLIER QUALITY PLANS API ==========
@@ -1358,6 +1369,17 @@ def supplier_plans_list():
         rows = conn.execute(text(query), params).fetchall()
         
         assignments = []
+        product_cache = {}
+
+        def _product_names(pid):
+            if pid not in product_cache:
+                prow = conn.execute(
+                    text("SELECT descEnglish, descFarsi FROM t_Product WHERE ProductId = :pid"),
+                    {'pid': pid}
+                ).first()
+                product_cache[pid] = (prow[0], prow[1]) if prow else (None, None)
+            return product_cache[pid]
+
         for r in rows:
             parts = r[1].split('||', 1)
             supplier_id = parts[0] if len(parts) > 0 else ''
@@ -1368,12 +1390,15 @@ def supplier_plans_list():
                 {'sid': supplier_id}
             ).first()
             supplier_name = sup_row[0] if sup_row else supplier_id
+            product_name, product_name_local = _product_names(product_id)
             
             assignments.append({
                 'assignmentId': r[0],
                 'supplierId': supplier_id,
                 'supplierName': supplier_name,
                 'productId': product_id,
+                'productName': product_name,
+                'productNameLocal': product_name_local,
                 'operationId': r[2],
                 'operationCode': r[3],
                 'operationName': r[4],
@@ -1583,7 +1608,21 @@ def inspection_batches():
     engine = get_engine()
     with engine.connect() as conn:
         rows = conn.execute(text(query), params).fetchall()
-        batches = [dict(r._mapping) for r in rows]
+        batches = []
+        product_cache = {}
+        for r in rows:
+            item = dict(r._mapping)
+            pid = item.get('ProductID')
+            if pid and pid not in product_cache:
+                prow = conn.execute(
+                    text("SELECT descEnglish, descFarsi FROM t_Product WHERE ProductId = :pid"),
+                    {'pid': pid}
+                ).first()
+                product_cache[pid] = (prow[0], prow[1]) if prow else (None, None)
+            en, fa = product_cache.get(pid, (None, None))
+            item['ProductName'] = en
+            item['ProductNameLocal'] = fa
+            batches.append(item)
     return jsonify(batches)
 
 @quality_api.route('/inspection/batch/<string:batch_id>')
@@ -1866,7 +1905,21 @@ def ncr_list():
     engine = get_engine()
     with engine.connect() as conn:
         rows = conn.execute(text(query), params).fetchall()
-        ncrs = [dict(r._mapping) for r in rows]
+        ncrs = []
+        product_cache = {}
+        for r in rows:
+            item = dict(r._mapping)
+            pid = item.get('ProductID')
+            if pid and pid not in product_cache:
+                prow = conn.execute(
+                    text("SELECT descEnglish, descFarsi FROM t_Product WHERE ProductId = :pid"),
+                    {'pid': pid}
+                ).first()
+                product_cache[pid] = (prow[0], prow[1]) if prow else (None, None)
+            en, fa = product_cache.get(pid, (None, None))
+            item['ProductName'] = en
+            item['ProductNameLocal'] = fa
+            ncrs.append(item)
     return jsonify(ncrs)
 
 @quality_api.route('/ncr/<string:ncr_id>')

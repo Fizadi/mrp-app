@@ -13,7 +13,7 @@
     </nav>
 
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2>{{ get_translation('manufacturing.material_planning.title', 'Material Planning') }}</h2>
+        <h2 class="page-title mb-0"><i class="fas fa-boxes me-2"></i>{{ get_translation('manufacturing.material_planning.title', 'Material Planning') }}</h2>
         <div>
             <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#runMRPModal">
                 <i class="fas fa-play"></i> {{ get_translation('manufacturing.material_planning.run_mrp', 'Run MRP') }}
@@ -307,7 +307,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 t('manufacturing.material_planning.type.purchase', 'Purchase');
             
             html += '<tr>' +
-                '<td>' + r.productId + '</td>' +
+                '<td>' + window.productIdentity((window.i18n && window.i18n.currentLang === 'fa' && r.productNameLocal) ? r.productNameLocal : r.productName, r.productId) + '</td>' +
                 '<td>' + keyToDate(r.dateKey) + '</td>' +
                 '<td>' + r.grossRequirements + '</td>' +
                 '<td>' + r.scheduledReceipts + '</td>' +

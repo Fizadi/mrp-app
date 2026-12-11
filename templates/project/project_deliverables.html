@@ -391,6 +391,12 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
+    // Select filters apply immediately (shared filter convention).
+    ['dl-filter-status', 'dl-filter-responsible'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener('change', function() { loadDeliverables(); });
+    });
+
     // Submit / Approve / Reject confirmations
     var confirmSubmitBtn = document.getElementById('confirm-submit');
     if (confirmSubmitBtn) confirmSubmitBtn.addEventListener('click', confirmSubmit);

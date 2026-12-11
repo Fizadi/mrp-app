@@ -1,469 +1,1253 @@
 {% extends "base.html" %}
-
 {% block title %}{{ get_translation('engineering.documents.title', 'Engineering Documents') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid mt-3">
-<nav aria-label="breadcrumb">
-<ol class="breadcrumb">
-<li class="breadcrumb-item"><a href="{{ url_for('dashboard.dashboard') }}">{{ get_translation('auto.59b3f93e', 'Home') }}</a></li>
-<li class="breadcrumb-item">{{ get_translation('auto.7ba2501d', 'Engineering') }}</li>
-<li class="breadcrumb-item active">{{ get_translation('auto.4c6bc271', 'Engineering Documents') }}</li>
-</ol>
-</nav>
-<!-- KPI Cards -->
-<div class="row mb-4">
-<div class="col-md-2 col-sm-4 mb-2">
-<div class="card text-white bg-secondary">
-<div class="card-body">
-<h6 class="card-title">{{ get_translation('auto.18c308b3', 'Draft') }}</h6>
-<p class="card-text display-6" id="kpiDraft">{{ get_translation('auto.76b7f369', '0') }}</p>
-</div>
-</div>
-</div>
-<div class="col-md-2 col-sm-4 mb-2">
-<div class="card text-white bg-info">
-<div class="card-body">
-<h6 class="card-title">{{ get_translation('auto.cebe11bd', 'Under Review') }}</h6>
-<p class="card-text display-6" id="kpiReview">{{ get_translation('auto.bb89c761', '0') }}</p>
-</div>
-</div>
-</div>
-<div class="col-md-2 col-sm-4 mb-2">
-<div class="card text-white bg-success">
-<div class="card-body">
-<h6 class="card-title">{{ get_translation('auto.f7c960d4', 'Approved') }}</h6>
-<p class="card-text display-6" id="kpiApproved">{{ get_translation('auto.10b8dc3c', '0') }}</p>
-</div>
-</div>
-</div>
-<div class="col-md-2 col-sm-4 mb-2">
-<div class="card text-white bg-dark">
-<div class="card-body">
-<h6 class="card-title">{{ get_translation('auto.24c898cb', 'Obsolete') }}</h6>
-<p class="card-text display-6" id="kpiObsolete">{{ get_translation('auto.51018c9b', '0') }}</p>
-</div>
-</div>
-</div>
-<div class="col-md-2 col-sm-4 mb-2">
-<div class="card text-white bg-warning">
-<div class="card-body">
-<h6 class="card-title">{{ get_translation('auto.ea82d2dc', 'Checked Out') }}</h6>
-<p class="card-text display-6" id="kpiCheckedOut">{{ get_translation('auto.5e1e8c6b', '0') }}</p>
-</div>
-</div>
-</div>
-</div>
-<!-- Filters & Actions -->
-<div class="row mb-3 g-2">
-<div class="col-md-2">
-<label>{{ get_translation('auto.0fd29277', 'Document Type') }}</label>
-<select class="form-select" id="filterDocType">
-<option value="">{{ get_translation('auto.95c17294', 'All') }}</option>
-<option value="Drawing">{{ get_translation('auto.4b737f6c', 'Drawing') }}</option>
-<option value="Specification">{{ get_translation('auto.32187e82', 'Specification') }}</option>
-<option value="Work Instruction">{{ get_translation('auto.a207ec27', 'Work Instruction') }}</option>
-</select>
-</div>
-<div class="col-md-2">
-<label>{{ get_translation('auto.0ac7f7ea', 'Status') }}</label>
-<select class="form-select" id="filterStatus">
-<option value="">{{ get_translation('auto.8454be40', 'All') }}</option>
-<option value="Draft">{{ get_translation('auto.31700a7f', 'Draft') }}</option>
-<option value="Under Review">{{ get_translation('auto.a006c60d', 'Under Review') }}</option>
-<option value="Approved">{{ get_translation('auto.1e5ddced', 'Approved') }}</option>
-<option value="Obsolete">{{ get_translation('auto.04010ca7', 'Obsolete') }}</option>
-</select>
-</div>
-<div class="col-md-2">
-<label>{{ get_translation('auto.1c989865', 'Checkout Status') }}</label>
-<select class="form-select" id="filterCheckout">
-<option value="">{{ get_translation('auto.593402bb', 'All') }}</option>
-<option value="checked_out">{{ get_translation('auto.c02b7446', 'Checked Out') }}</option>
-<option value="available">{{ get_translation('auto.4e11d493', 'Available') }}</option>
-</select>
-</div>
-<div class="col-md-2">
-<label>{{ get_translation('auto.6116c067', 'Project ID') }}</label>
-<input class="form-control" id="filterProject" placeholder="Project ID" type="text"/>
-</div>
-<div class="col-md-2 d-flex align-items-end">
-<button class="btn btn-primary me-2" id="applyFiltersBtn">{{ get_translation('auto.6c1beeb4', 'Apply') }}</button>
-<button class="btn btn-secondary" id="resetFiltersBtn">{{ get_translation('auto.9058ad3a', 'Reset') }}</button>
-</div>
-<div class="col-md-2 d-flex align-items-end gap-2">
-<button class="btn btn-success" id="uploadBtn">{{ get_translation('auto.5cdf5df0', 'Upload Document') }}</button>
-<button class="btn btn-secondary" id="importBtn">{{ get_translation('auto.7ef44e1c', 'Import CSV') }}</button>
-<button class="btn btn-secondary" id="exportBtn">{{ get_translation('auto.72333559', 'Export CSV') }}</button>
-</div>
-</div>
-<!-- Documents Table with Sticky Headers -->
-<div class="card">
-<div class="card-header">{{ get_translation('auto.87b4a36b', 'Engineering Documents') }}</div>
-<div class="card-body" style="overflow-x: auto; max-height: 600px; overflow-y: auto;">
-<table class="table table-striped table-hover table-sticky">
-<thead>
-<tr>
-<th>{{ get_translation('auto.5aac092f', 'Doc Number') }}</th>
-<th>{{ get_translation('auto.d42b8142', 'Title') }}</th>
-<th>{{ get_translation('auto.4b9894f2', 'Rev') }}</th>
-<th>{{ get_translation('auto.095a723e', 'Status') }}</th>
-<th>{{ get_translation('auto.de77bb7b', 'Checked Out By') }}</th>
-<th>{{ get_translation('auto.8a319329', 'Checked Out Date') }}</th>
-<th>{{ get_translation('auto.98d00b7a', 'Last Modified') }}</th>
-<th>{{ get_translation('auto.72e3f85b', 'Actions') }}</th>
-</tr>
-</thead>
-<tbody id="documentsTableBody">
-<tr><td class="text-center" colspan="8">{{ get_translation('auto.6099136e', 'Loading...') }}</td></tr>
-</tbody>
-</table>
-</div>
-</div>
-</div>
-<!-- Modals -->
-<!-- Upload / New Revision Modal -->
-<div class="modal fade" id="uploadModal" tabindex="-1">
-<div class="modal-dialog">
-<div class="modal-content">
-<div class="modal-header"><h5 id="uploadModalTitle">{{ get_translation('auto.374ef258', 'Upload New Document') }}</h5><button class="btn-close" data-bs-dismiss="modal" type="button"></button></div>
-<div class="modal-body">
-<form enctype="multipart/form-data" id="uploadForm">
-<input id="uploadDocId" type="hidden" value=""/>
-<div class="mb-3"><label>{{ get_translation('auto.37ce3cec', 'Document Number *') }}</label><input class="form-control" id="uploadDocNumber" required="" type="text"/></div>
-<div class="mb-3"><label>{{ get_translation('auto.5ba106e1', 'Title *') }}</label><input class="form-control" id="uploadTitle" required="" type="text"/></div>
-<div class="mb-3"><label>{{ get_translation('auto.1a4389f4', 'Document Type') }}</label><select class="form-select" id="uploadDocType"><option>{{ get_translation('auto.497b21bf', 'Drawing') }}</option><option>{{ get_translation('auto.1f619d08', 'Specification') }}</option><option>{{ get_translation('auto.f02f821f', 'Work Instruction') }}</option></select></div>
-<div class="mb-3"><label>{{ get_translation('auto.72fdd9e8', 'Project ID (optional)') }}</label><input class="form-control" id="uploadProjectId" type="text"/></div>
-<div class="mb-3"><label>{{ get_translation('auto.4a7e8b00', 'File *') }}</label><input accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.png,.dwg,.dxf" class="form-control" id="uploadFile" required="" type="file"/></div>
-<div class="mb-3" id="checkinNotesGroup" style="display:none;"><label>{{ get_translation('auto.fe132649', 'Change Notes') }}</label><textarea class="form-control" id="checkinNotes" rows="2"></textarea></div>
-</form>
-</div>
-<div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">{{ get_translation('auto.1aed2a10', 'Cancel') }}</button><button class="btn btn-primary" id="saveUploadBtn">{{ get_translation('auto.df09ef5c', 'Save') }}</button></div>
-</div>
-</div>
-</div>
-<!-- Check Out Modal -->
-<div class="modal fade" id="checkoutModal" tabindex="-1">
-<div class="modal-dialog">
-<div class="modal-content">
-<div class="modal-header"><h5>{{ get_translation('auto.5fd4b476', 'Check Out Document') }}</h5><button class="btn-close" data-bs-dismiss="modal" type="button"></button></div>
-<div class="modal-body">
-<p>{{ get_translation('auto.63f18067', 'Document:') }}<span id="checkoutDocTitle"></span></p>
-<label>{{ get_translation('auto.0faae061', 'Your Name') }}</label><input class="form-control" id="checkoutUser" type="text" value="Current User"/>
-</div>
-<div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">{{ get_translation('auto.c1c97adb', 'Cancel') }}</button><button class="btn btn-primary" id="confirmCheckoutBtn">{{ get_translation('auto.b5372118', 'Check Out') }}</button></div>
-</div>
-</div>
-</div>
-<!-- Check In Modal (with option to upload new revision) -->
-<div class="modal fade" id="checkinModal" tabindex="-1">
-<div class="modal-dialog">
-<div class="modal-content">
-<div class="modal-header"><h5>{{ get_translation('auto.35088477', 'Check In Document') }}</h5><button class="btn-close" data-bs-dismiss="modal" type="button"></button></div>
-<div class="modal-body">
-<p>{{ get_translation('auto.96858680', 'Document:') }}<span id="checkinDocTitle"></span></p>
-<div class="mb-3"><label>{{ get_translation('auto.693e0562', 'Upload New Revision (optional)') }}</label><input accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.png,.dwg,.dxf" class="form-control" id="checkinFile" type="file"/></div>
-<div class="mb-3"><label>{{ get_translation('auto.ff923924', 'Change Notes') }}</label><textarea class="form-control" id="checkinNotesModal" rows="2"></textarea></div>
-<input id="checkinDocId" type="hidden"/>
-</div>
-<div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">{{ get_translation('auto.931c2f95', 'Cancel') }}</button><button class="btn btn-primary" id="confirmCheckinBtn">{{ get_translation('auto.472d1973', 'Check In') }}</button></div>
-</div>
-</div>
-</div>
-<!-- Share Externally Modal -->
-<div class="modal fade" id="shareModal" tabindex="-1">
-<div class="modal-dialog">
-<div class="modal-content">
-<div class="modal-header"><h5>{{ get_translation('auto.c48bb55e', 'Share Document Externally') }}</h5><button class="btn-close" data-bs-dismiss="modal" type="button"></button></div>
-<div class="modal-body">
-<p>{{ get_translation('auto.ed5ea533', 'Document:') }}<span id="shareDocTitle"></span></p>
-<label>{{ get_translation('auto.b4ad2301', 'Email Address') }}</label><input class="form-control" id="shareEmail" required="" type="email"/>
-</div>
-<div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">{{ get_translation('auto.149042c9', 'Cancel') }}</button><button class="btn btn-primary" id="confirmShareBtn">{{ get_translation('auto.7580d049', 'Send Link') }}</button></div>
-</div>
-</div>
-</div>
-<!-- Preview Modal -->
-<div class="modal fade" data-bs-backdrop="static" id="previewModal" tabindex="-1">
-<div class="modal-dialog modal-lg">
-<div class="modal-content">
-<div class="modal-header"><h5>{{ get_translation('auto.bbfbe93b', 'Document Preview') }}</h5><button class="btn-close" data-bs-dismiss="modal" type="button"></button></div>
-<div class="modal-body">
-<p><strong>{{ get_translation('auto.c4b8e7f7', 'Document Number:') }}</strong> <span id="previewDocNumber"></span></p>
-<p><strong>{{ get_translation('auto.1415347c', 'Title:') }}</strong> <span id="previewTitle"></span></p>
-<p><strong>{{ get_translation('auto.00b5b2d0', 'Revision:') }}</strong> <span id="previewRevision"></span></p>
-<p><strong>{{ get_translation('auto.3b3944dd', 'Status:') }}</strong> <span id="previewStatus"></span></p>
-<p><strong>{{ get_translation('auto.fb0740b2', 'Checked Out By:') }}</strong> <span id="previewCheckedOut"></span></p>
-<p><strong>{{ get_translation('auto.4494ce42', 'Last Modified:') }}</strong> <span id="previewLastModified"></span></p>
-<p><strong>{{ get_translation('auto.6142939b', 'File:') }}</strong> <a href="#" id="previewFileLink" target="_blank">{{ get_translation('auto.5e1d6f82', 'Open / Download') }}</a></p>
-<hr/>
-<div class="text-center"><iframe frameborder="0" id="previewIframe" style="width:100%; height:500px;"></iframe></div>
-</div>
-</div>
-</div>
-</div>
 
-<style>
-.table-sticky thead th {
-    position: sticky;
-    top: 56px;
-    z-index: 10;
-    background-color: #f8f9fa;
-    box-shadow: 0 2px 2px -1px rgba(0,0,0,0.1);
-}
-</style>
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+      <li class="breadcrumb-item"><a href="{{ url_for('dashboard.dashboard') }}">{{ get_translation('home', 'Home') }}</a></li>
+      <li class="breadcrumb-item">{{ get_translation('engineering', 'Engineering') }}</li>
+      <li class="breadcrumb-item active">{{ get_translation('engineering.documents.title', 'Engineering Documents') }}</li>
+    </ol>
+  </nav>
 
+  <div class="d-flex flex-column flex-md-row justify-content-md-between align-items-md-start mt-3 mb-3 gap-2">
+    <h2 class="page-title mb-0">
+      <i class="fas fa-file-alt me-2"></i>{{ get_translation('engineering.documents.title', 'Engineering Documents') }}
+      <span class="badge bg-secondary ms-2 ui-count-badge" id="documentsCount" data-count-for="#documentsTable">0</span>
+      <span class="badge bg-secondary ms-2 ui-count-badge d-none" id="ecoCount" data-count-for="#ecoTable">0</span>
+    </h2>
+    <div class="d-flex gap-2 flex-wrap">
+      <button class="btn btn-primary" id="uploadBtn" type="button">
+        <i class="fas fa-upload me-1"></i>{{ get_translation('documents.upload', 'Upload Document') }}
+      </button>
+      <button class="btn btn-outline-success" id="importBtn" type="button">
+        <i class="fas fa-file-import me-1"></i>{{ get_translation('global.import_csv', 'Import from CSV') }}
+      </button>
+      <button class="btn btn-outline-success" id="exportBtn" type="button"
+              data-export-csv="#documentsTable" data-export-filename="engineering_documents">
+        <i class="fas fa-file-csv me-1"></i>{{ get_translation('global.export_csv', 'Export CSV') }}
+      </button>
+      <button class="btn btn-outline-primary" id="refreshBtn" type="button">
+        <i class="fas fa-sync-alt me-1"></i>{{ get_translation('global.refresh', 'Refresh') }}
+      </button>
+      <button class="btn btn-primary d-none" id="addEcoBtn" type="button">
+        <i class="fas fa-plus me-1"></i>{{ get_translation('eco.add', 'Add ECO') }}
+      </button>
+    </div>
+  </div>
+
+  <ul class="nav nav-tabs mb-3" id="mainTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+      <a class="nav-link active" id="documentsTabBtn" data-bs-toggle="tab" href="#documentsTab" role="tab">
+        <i class="fas fa-file me-1"></i> {{ get_translation('documents.tab.documents', 'Documents') }}
+      </a>
+    </li>
+    <li class="nav-item" role="presentation">
+      <a class="nav-link" id="ecosTabBtn" data-bs-toggle="tab" href="#ecosTab" role="tab">
+        <i class="fas fa-exchange-alt me-1"></i> {{ get_translation('documents.tab.ecos', 'Change Orders (ECO)') }}
+      </a>
+    </li>
+  </ul>
+
+  <div class="tab-content" id="mainTabsContent">
+
+    <!-- ================= DOCUMENTS TAB ================= -->
+    <div class="tab-pane fade show active" id="documentsTab" role="tabpanel">
+
+      <div class="row mb-3">
+        <div class="col-6 col-md-2 mb-2"><div class="card border-secondary h-100"><div class="card-body text-center">
+          <h5 class="card-title text-secondary">{{ get_translation('documents.kpi.draft', 'Draft') }}</h5>
+          <p class="card-text display-6" id="kpiDraft">0</p>
+        </div></div></div>
+        <div class="col-6 col-md-2 mb-2"><div class="card border-info h-100"><div class="card-body text-center">
+          <h5 class="card-title text-info">{{ get_translation('documents.kpi.review', 'Under Review') }}</h5>
+          <p class="card-text display-6" id="kpiReview">0</p>
+        </div></div></div>
+        <div class="col-6 col-md-2 mb-2"><div class="card border-success h-100"><div class="card-body text-center">
+          <h5 class="card-title text-success">{{ get_translation('documents.kpi.approved', 'Approved') }}</h5>
+          <p class="card-text display-6" id="kpiApproved">0</p>
+        </div></div></div>
+        <div class="col-6 col-md-2 mb-2"><div class="card border-dark h-100"><div class="card-body text-center">
+          <h5 class="card-title text-dark">{{ get_translation('documents.kpi.obsolete', 'Obsolete') }}</h5>
+          <p class="card-text display-6" id="kpiObsolete">0</p>
+        </div></div></div>
+        <div class="col-6 col-md-2 mb-2"><div class="card border-warning h-100"><div class="card-body text-center">
+          <h5 class="card-title text-warning">{{ get_translation('documents.kpi.checkedout', 'Checked Out') }}</h5>
+          <p class="card-text display-6" id="kpiCheckedOut">0</p>
+        </div></div></div>
+      </div>
+
+      <div class="card ui-filter-card mb-3">
+        <div class="card-body">
+          <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-2">
+              <label class="form-label" for="filterDocType">{{ get_translation('documents.filter.type', 'Document Type') }}</label>
+              <select class="form-select" id="filterDocType">
+                <option value="">{{ get_translation('global.all', 'All') }}</option>
+                <option value="Drawing">{{ get_translation('documents.type.drawing', 'Drawing') }}</option>
+                <option value="Specification">{{ get_translation('documents.type.specification', 'Specification') }}</option>
+                <option value="Work Instruction">{{ get_translation('documents.type.work_instruction', 'Work Instruction') }}</option>
+              </select>
+            </div>
+            <div class="col-12 col-md-2">
+              <label class="form-label" for="filterStatus">{{ get_translation('documents.filter.status', 'Status') }}</label>
+              <select class="form-select" id="filterStatus">
+                <option value="">{{ get_translation('global.all', 'All') }}</option>
+                <option value="Draft">{{ get_translation('documents.status.draft', 'Draft') }}</option>
+                <option value="Under Review">{{ get_translation('documents.status.review', 'Under Review') }}</option>
+                <option value="Approved">{{ get_translation('documents.status.approved', 'Approved') }}</option>
+                <option value="Obsolete">{{ get_translation('documents.status.obsolete', 'Obsolete') }}</option>
+              </select>
+            </div>
+            <div class="col-12 col-md-2">
+              <label class="form-label" for="filterCheckout">{{ get_translation('documents.filter.checkout', 'Checkout') }}</label>
+              <select class="form-select" id="filterCheckout">
+                <option value="">{{ get_translation('global.all', 'All') }}</option>
+                <option value="checked_out">{{ get_translation('documents.checkout.checked_out', 'Checked Out') }}</option>
+                <option value="available">{{ get_translation('documents.checkout.available', 'Available') }}</option>
+              </select>
+            </div>
+            <div class="col-12 col-md-2">
+              <label class="form-label" for="filterProject">{{ get_translation('documents.filter.project', 'Project ID') }}</label>
+              <input class="form-control" id="filterProject" placeholder="{{ get_translation('documents.filter.project_placeholder', 'Project ID') }}" type="text"/>
+            </div>
+            <div class="col-12 col-md-2">
+              <label class="form-label" for="filterSearch">{{ get_translation('global.search', 'Search') }}</label>
+              <input class="form-control" id="filterSearch" type="search"
+                     placeholder="{{ get_translation('documents.filter.search_placeholder', 'Doc number or title...') }}"/>
+            </div>
+            <div class="col-12 col-md-2 d-flex">
+              <button class="btn btn-outline-secondary w-100" id="resetFiltersBtn" type="button">
+                <i class="fas fa-undo me-1"></i>{{ get_translation('global.reset', 'Reset') }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h5 class="card-title mb-0"><i class="fas fa-list me-2"></i>{{ get_translation('documents.list', 'Engineering Documents') }}</h5>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive" style="max-height:600px; overflow-y:auto;">
+            <table class="table table-hover table-striped mb-0 table-sticky-dark" id="documentsTable">
+              <thead>
+                <tr>
+                  <th>{{ get_translation('documents.col.number', 'Doc Number') }}</th>
+                  <th>{{ get_translation('documents.col.title', 'Title') }}</th>
+                  <th>{{ get_translation('documents.col.revision', 'Rev') }}</th>
+                  <th>{{ get_translation('documents.col.status', 'Status') }}</th>
+                  <th>{{ get_translation('documents.col.checked_out_by', 'Checked Out By') }}</th>
+                  <th>{{ get_translation('documents.col.checked_out_date', 'Checked Out Date') }}</th>
+                  <th>{{ get_translation('documents.col.last_modified', 'Last Modified') }}</th>
+                  <th>{{ get_translation('documents.col.linked_ecos', 'Linked ECOs') }}</th>
+                  <th>{{ get_translation('documents.col.actions', 'Actions') }}</th>
+                </tr>
+              </thead>
+              <tbody id="documentsTableBody">
+                <tr><td colspan="9" class="text-center py-4">{{ get_translation('global.loading', 'Loading...') }}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ UPLOAD MODAL ============ -->
+      <div class="modal fade" id="uploadModal" tabindex="-1">
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 id="uploadModalTitle">{{ get_translation('documents.upload_modal', 'Upload New Document') }}</h5>
+              <button class="btn-close" data-bs-dismiss="modal" type="button"></button>
+            </div>
+            <div class="modal-body">
+              <form enctype="multipart/form-data" id="uploadForm">
+                <div class="mb-3"><label class="form-label">{{ get_translation('documents.field.number', 'Document Number') }} *</label><input class="form-control" id="uploadDocNumber" required type="text"/></div>
+                <div class="mb-3"><label class="form-label">{{ get_translation('documents.field.title', 'Title') }} *</label><input class="form-control" id="uploadTitle" required type="text"/></div>
+                <div class="mb-3">
+                  <label class="form-label">{{ get_translation('documents.field.type', 'Document Type') }}</label>
+                  <select class="form-select" id="uploadDocType">
+                    <option value="Drawing">{{ get_translation('documents.type.drawing', 'Drawing') }}</option>
+                    <option value="Specification">{{ get_translation('documents.type.specification', 'Specification') }}</option>
+                    <option value="Work Instruction">{{ get_translation('documents.type.work_instruction', 'Work Instruction') }}</option>
+                  </select>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">{{ get_translation('documents.field.project', 'Project') }} <span class="text-muted">({{ get_translation('global.optional', 'optional') }})</span></label>
+                  <select class="form-select" id="uploadProjectId">
+                    <option value="">— {{ get_translation('global.none', 'None') }} —</option>
+                  </select>
+                </div>
+                <div class="mb-3"><label class="form-label">{{ get_translation('documents.field.file', 'File') }} *</label><input class="form-control" id="uploadFile" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.png,.dwg,.dxf" required/></div>
+              </form>
+            </div>
+            <div class="modal-footer">
+              <button class="btn btn-secondary" data-bs-dismiss="modal" type="button">{{ get_translation('global.cancel', 'Cancel') }}</button>
+              <button class="btn btn-primary" id="saveUploadBtn">{{ get_translation('global.save', 'Save') }}</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ PREVIEW MODAL ============ -->
+      <div class="modal fade" id="previewModal" tabindex="-1">
+        <div class="modal-dialog modal-xl">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5>{{ get_translation('documents.preview', 'Document Preview') }}</h5>
+              <button class="btn-close" data-bs-dismiss="modal" type="button"></button>
+            </div>
+            <div class="modal-body">
+              <ul class="nav nav-pills mb-3" role="tablist">
+                <li class="nav-item" role="presentation">
+                  <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#pvDetails" type="button" role="tab">{{ get_translation('documents.preview.tab.details', 'Details') }}</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                  <button class="nav-link" data-bs-toggle="pill" data-bs-target="#pvRevisions" type="button" role="tab">{{ get_translation('documents.preview.tab.revisions', 'Revisions') }}</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                  <button class="nav-link" data-bs-toggle="pill" data-bs-target="#pvComments" type="button" role="tab">{{ get_translation('documents.preview.tab.comments', 'Comments') }}</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                  <button class="nav-link" data-bs-toggle="pill" data-bs-target="#pvShares" type="button" role="tab">{{ get_translation('documents.preview.tab.shares', 'Share History') }}</button>
+                </li>
+              </ul>
+              <div class="tab-content">
+                <div class="tab-pane fade show active" id="pvDetails" role="tabpanel">
+                  <p><strong>{{ get_translation('documents.preview.number', 'Document Number') }}:</strong> <span id="previewDocNumber"></span></p>
+                  <p><strong>{{ get_translation('documents.preview.title', 'Title') }}:</strong> <span id="previewTitle"></span></p>
+                  <p><strong>{{ get_translation('documents.preview.revision', 'Revision') }}:</strong> <span id="previewRevision"></span></p>
+                  <p><strong>{{ get_translation('documents.preview.status', 'Status') }}:</strong> <span id="previewStatus"></span></p>
+                  <p><strong>{{ get_translation('documents.preview.file', 'File') }}:</strong> <a href="#" id="previewFileLink" target="_blank">{{ get_translation('documents.preview.open', 'Open / Download') }}</a></p>
+                  <hr>
+                  <h6>{{ get_translation('documents.preview.linked_ecos', 'Linked ECOs') }}</h6>
+                  <div id="previewLinkedEcos"><span class="text-muted">{{ get_translation('documents.preview.no_links', 'None') }}</span></div>
+                </div>
+                <div class="tab-pane fade" id="pvRevisions" role="tabpanel">
+                  <div id="previewRevisions"><span class="text-muted">{{ get_translation('global.loading', 'Loading...') }}</span></div>
+                </div>
+                <div class="tab-pane fade" id="pvComments" role="tabpanel">
+                  <div id="previewCommentsList"><span class="text-muted">{{ get_translation('global.loading', 'Loading...') }}</span></div>
+                  <hr>
+                  <label class="form-label fw-bold" for="previewCommentInput">{{ get_translation('documents.comments.add', 'Add comment') }}</label>
+                  <textarea id="previewCommentInput" class="form-control mb-2" rows="3" placeholder="{{ get_translation('documents.comments.placeholder', 'Type your comment...') }}"></textarea>
+                  <button class="btn btn-primary btn-sm" id="btnPostComment">
+                    <i class="fas fa-paper-plane me-1"></i>{{ get_translation('documents.comments.post', 'Post comment') }}
+                  </button>
+                </div>
+                <div class="tab-pane fade" id="pvShares" role="tabpanel">
+                  <div id="previewShares"><span class="text-muted">{{ get_translation('global.loading', 'Loading...') }}</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button class="btn btn-secondary" data-bs-dismiss="modal" type="button">{{ get_translation('global.close', 'Close') }}</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ SHARE MODAL ============ -->
+      <div class="modal fade" id="shareModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5><i class="fas fa-share-alt me-2"></i>{{ get_translation('documents.share.title', 'Share Document Externally') }}</h5>
+              <button class="btn-close" data-bs-dismiss="modal" type="button"></button>
+            </div>
+            <div class="modal-body">
+              <div class="mb-3">
+                <label class="form-label" for="shareRecipientName">{{ get_translation('documents.share.recipient', 'Recipient Name') }} <span class="text-danger">*</span></label>
+                <input type="text" id="shareRecipientName" class="form-control" required
+                       placeholder="{{ get_translation('documents.share.recipient_placeholder', 'e.g. Acme QA Team') }}">
+              </div>
+              <div class="mb-3">
+                <label class="form-label" for="shareRecipientEmail">{{ get_translation('documents.share.recipient_email', 'Recipient Email') }} <span class="text-muted">({{ get_translation('global.optional', 'optional') }})</span></label>
+                <input type="email" id="shareRecipientEmail" class="form-control" placeholder="qa@acme.example">
+              </div>
+              <div class="mb-3">
+                <label class="form-label" for="sharePurpose">{{ get_translation('documents.share.purpose', 'Purpose') }} <span class="text-muted">({{ get_translation('global.optional', 'optional') }})</span></label>
+                <input type="text" id="sharePurpose" class="form-control" value="{{ get_translation('documents.share.purpose_default', 'For review') }}">
+              </div>
+              <div class="mb-3">
+                <label class="form-label" for="shareExpiryDate">{{ get_translation('documents.share.expiry', 'Expiry Date') }} <span class="text-danger">*</span></label>
+                <input type="date" id="shareExpiryDate" class="form-control" required>
+              </div>
+              <div class="mb-3">
+                <label class="form-label" for="sharePassword">{{ get_translation('documents.share.password', 'Password') }} <span class="text-muted">({{ get_translation('global.optional', 'optional') }})</span></label>
+                <input type="text" id="sharePassword" class="form-control"
+                       placeholder="{{ get_translation('documents.share.password_hint', 'Leave blank for no password') }}">
+              </div>
+
+              <div id="shareResult" class="d-none">
+                <hr>
+                <label class="form-label fw-bold" for="shareUrl">{{ get_translation('documents.share.url', 'Share URL') }}</label>
+                <div class="input-group mb-3">
+                  <input type="text" id="shareUrl" class="form-control" readonly>
+                  <button class="btn btn-outline-secondary" type="button" onclick="copyShareUrl()">
+                    <i class="fas fa-copy me-1"></i>{{ get_translation('global.copy', 'Copy') }}
+                  </button>
+                </div>
+                <label class="form-label fw-bold">{{ get_translation('documents.share.history', 'Share History') }}</label>
+                <div class="table-responsive">
+                  <table class="table table-sm table-bordered align-middle mb-0">
+                    <thead class="table-light">
+                      <tr>
+                        <th>{{ get_translation('documents.share.col.recipient', 'Recipient') }}</th>
+                        <th>{{ get_translation('documents.share.col.purpose', 'Purpose') }}</th>
+                        <th>{{ get_translation('documents.share.col.shared_by', 'Shared By') }}</th>
+                        <th>{{ get_translation('documents.share.col.shared_at', 'Shared At') }}</th>
+                        <th>{{ get_translation('documents.share.col.expires', 'Expires') }}</th>
+                        <th>{{ get_translation('global.status', 'Status') }}</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody id="shareHistoryBody">
+                      <tr><td colspan="7" class="text-center text-muted">{{ get_translation('global.loading', 'Loading...') }}</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ get_translation('global.close', 'Close') }}</button>
+              <button type="button" class="btn btn-primary" id="btnGenerateShare">
+                <i class="fas fa-link me-1"></i>{{ get_translation('documents.share.generate', 'Generate Link') }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ================= ECO TAB ================= -->
+    <div class="tab-pane fade" id="ecosTab" role="tabpanel">
+
+      <div class="row mb-3">
+        <div class="col-6 col-md-2 mb-2"><div class="card border-primary h-100"><div class="card-body text-center">
+          <h5 class="card-title text-primary">{{ get_translation('eco.kpi.total', 'Total ECOs') }}</h5>
+          <p class="card-text display-6" id="ecoKpiTotal">0</p>
+        </div></div></div>
+        <div class="col-6 col-md-2 mb-2"><div class="card border-secondary h-100"><div class="card-body text-center">
+          <h5 class="card-title text-secondary">{{ get_translation('eco.kpi.draft', 'Draft') }}</h5>
+          <p class="card-text display-6" id="ecoKpiDraft">0</p>
+        </div></div></div>
+        <div class="col-6 col-md-2 mb-2"><div class="card border-warning h-100"><div class="card-body text-center">
+          <h5 class="card-title text-warning">{{ get_translation('eco.kpi.review', 'In Review') }}</h5>
+          <p class="card-text display-6" id="ecoKpiReview">0</p>
+        </div></div></div>
+        <div class="col-6 col-md-2 mb-2"><div class="card border-success h-100"><div class="card-body text-center">
+          <h5 class="card-title text-success">{{ get_translation('eco.kpi.approved', 'Approved') }}</h5>
+          <p class="card-text display-6" id="ecoKpiApproved">0</p>
+        </div></div></div>
+        <div class="col-6 col-md-2 mb-2"><div class="card border-info h-100"><div class="card-body text-center">
+          <h5 class="card-title text-info">{{ get_translation('eco.kpi.implemented', 'Implemented') }}</h5>
+          <p class="card-text display-6" id="ecoKpiImplemented">0</p>
+        </div></div></div>
+        <div class="col-6 col-md-2 mb-2"><div class="card border-danger h-100"><div class="card-body text-center">
+          <h5 class="card-title text-danger">{{ get_translation('eco.kpi.rejected', 'Rejected') }}</h5>
+          <p class="card-text display-6" id="ecoKpiRejected">0</p>
+        </div></div></div>
+      </div>
+
+      <div class="card ui-filter-card mb-3">
+        <div class="card-body">
+          <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-3">
+              <label class="form-label" for="filterEcoStatus">{{ get_translation('eco.filter.status', 'Status') }}</label>
+              <select class="form-select" id="filterEcoStatus">
+                <option value="">{{ get_translation('global.all', 'All') }}</option>
+                <option value="Draft">{{ get_translation('eco.status.draft', 'Draft') }}</option>
+                <option value="Review">{{ get_translation('eco.status.review', 'In Review') }}</option>
+                <option value="Approved">{{ get_translation('eco.status.approved', 'Approved') }}</option>
+                <option value="Implemented">{{ get_translation('eco.status.implemented', 'Implemented') }}</option>
+                <option value="Rejected">{{ get_translation('eco.status.rejected', 'Rejected') }}</option>
+                <option value="Cancelled">{{ get_translation('eco.status.cancelled', 'Cancelled') }}</option>
+              </select>
+            </div>
+            <div class="col-12 col-md-3">
+              <label class="form-label" for="filterEcoPriority">{{ get_translation('eco.filter.priority', 'Priority') }}</label>
+              <select class="form-select" id="filterEcoPriority">
+                <option value="">{{ get_translation('global.all', 'All') }}</option>
+                <option value="Critical">{{ get_translation('eco.priority.critical', 'Critical') }}</option>
+                <option value="High">{{ get_translation('eco.priority.high', 'High') }}</option>
+                <option value="Medium">{{ get_translation('eco.priority.medium', 'Medium') }}</option>
+                <option value="Low">{{ get_translation('eco.priority.low', 'Low') }}</option>
+              </select>
+            </div>
+            <div class="col-12 col-md-3">
+              <label class="form-label" for="filterEcoProduct">{{ get_translation('eco.filter.product', 'Affected Product') }}</label>
+              <select class="form-select" id="filterEcoProduct">
+                <option value="">{{ get_translation('global.all', 'All') }}</option>
+              </select>
+            </div>
+            <div class="col-12 col-md-3 d-flex">
+              <button class="btn btn-outline-secondary w-100" id="resetEcoFiltersBtn" type="button">
+                <i class="fas fa-undo me-1"></i>{{ get_translation('global.reset', 'Reset') }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h5 class="card-title mb-0"><i class="fas fa-exchange-alt me-2"></i>{{ get_translation('eco.list', 'ECO List') }}</h5>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive" style="max-height:600px; overflow-y:auto;">
+            <table class="table table-hover table-striped mb-0 table-sticky-dark" id="ecoTable">
+              <thead>
+                <tr>
+                  <th>{{ get_translation('eco.col.number', 'ECO Number') }}</th>
+                  <th>{{ get_translation('eco.col.title', 'Title') }}</th>
+                  <th>{{ get_translation('eco.col.product', 'Affected Product') }}</th>
+                  <th>{{ get_translation('eco.col.priority', 'Priority') }}</th>
+                  <th>{{ get_translation('eco.col.status', 'Status') }}</th>
+                  <th>{{ get_translation('eco.col.requested', 'Requested Date') }}</th>
+                  <th>{{ get_translation('eco.col.actions', 'Actions') }}</th>
+                </tr>
+              </thead>
+              <tbody id="ecoTableBody">
+                <tr><td colspan="7" class="text-center py-4">{{ get_translation('global.loading', 'Loading...') }}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal fade" id="ecoModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 id="ecoModalTitle">{{ get_translation('eco.add_modal', 'Add ECO') }}</h5>
+              <button class="btn-close" data-bs-dismiss="modal" type="button"></button>
+            </div>
+            <div class="modal-body">
+              <input type="hidden" id="editEcoId"/>
+              <div class="row">
+                <div class="col-md-6 mb-3"><label class="form-label" for="ecoNumber">{{ get_translation('eco.field.number', 'ECO Number') }}</label><input class="form-control" id="ecoNumber" readonly/><small class="text-muted">{{ get_translation('eco.auto_generated', 'Auto-generated') }}</small></div>
+                <div class="col-md-6 mb-3"><label class="form-label" for="ecoStatus">{{ get_translation('eco.field.status', 'Status') }}</label><input class="form-control" id="ecoStatus" readonly/></div>
+              </div>
+              <div class="mb-3"><label class="form-label">{{ get_translation('eco.field.title', 'Title') }} *</label><input class="form-control" id="ecoTitle" required/></div>
+              <div class="mb-3"><label class="form-label">{{ get_translation('eco.field.title_local', 'Title (FA)') }}</label><input class="form-control" id="ecoTitleLocal" dir="rtl"/></div>
+              <div class="mb-3"><label class="form-label">{{ get_translation('eco.field.description', 'Description') }}</label><textarea class="form-control" id="ecoDescription" rows="2"></textarea></div>
+              <div class="row">
+                <div class="col-md-6 mb-3">
+                  <label class="form-label">{{ get_translation('eco.field.product', 'Affected Product') }} *</label>
+                  <select class="form-select" id="ecoAffectedProduct"><option value="">{{ get_translation('documents.select_placeholder', 'Select...') }}</option></select>
+                </div>
+                <div class="col-md-6 mb-3">
+                  <label class="form-label" for="ecoPriority">{{ get_translation('eco.field.priority', 'Priority') }}</label>
+                  <select class="form-select" id="ecoPriority">
+                    <option value="Critical">{{ get_translation('eco.priority.critical', 'Critical') }}</option>
+                    <option value="High">{{ get_translation('eco.priority.high', 'High') }}</option>
+                    <option value="Medium" selected>{{ get_translation('eco.priority.medium', 'Medium') }}</option>
+                    <option value="Low">{{ get_translation('eco.priority.low', 'Low') }}</option>
+                  </select>
+                </div>
+              </div>
+              <div class="mb-3"><label class="form-label">{{ get_translation('eco.field.reason', 'Reason') }}</label><textarea class="form-control" id="ecoReason" rows="2"></textarea></div>
+              <div class="mb-3"><label class="form-label">{{ get_translation('eco.field.impact', 'Impact Analysis') }}</label><textarea class="form-control" id="ecoImpactAnalysis" rows="2"></textarea></div>
+              <div class="mb-3"><label class="form-label">{{ get_translation('eco.field.risk', 'Risk Assessment') }}</label><textarea class="form-control" id="ecoRiskAssessment" rows="2"></textarea></div>
+            </div>
+            <div class="modal-footer">
+              <button class="btn btn-secondary" data-bs-dismiss="modal" type="button">{{ get_translation('global.cancel', 'Cancel') }}</button>
+              <button class="btn btn-primary" id="saveEcoBtn">{{ get_translation('global.save', 'Save') }}</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal fade" id="ecoViewModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5>{{ get_translation('eco.view', 'ECO Details') }}</h5>
+              <button class="btn-close" data-bs-dismiss="modal" type="button"></button>
+            </div>
+            <div class="modal-body" id="ecoViewContent"></div>
+            <div class="modal-footer">
+              <button class="btn btn-secondary" data-bs-dismiss="modal" type="button">{{ get_translation('global.close', 'Close') }}</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
 {% endblock %}
-
 {% block scripts %}
 <script>
-$(document).ready(function() {
-    // ================================================================
-    // HELPER: Build a safe file URL from the raw filePath
-    // Handles three cases:
-    //   1. Absolute URL already starting with /static/  → use as-is
-    //   2. Relative path like "documents/foo.pdf"        → prefix /static/
-    //   3. Path starting with "/documents/..."           → prefix /static
-    // ================================================================
-    function buildFileUrl(filePath) {
-        if (!filePath) return '#';
-        var url = filePath;
-        if (url.startsWith('/')) {
-            // Already absolute — keep as-is
-        } else {
-            url = '/' + url;
+$(document).ready(function () {
+
+  // ---------- helpers ----------
+  var LANG = (window.i18n && window.i18n.currentLang) || '{{ lang }}';
+  function t(key, fallback) {
+    var value = (window.i18n && window.i18n.t(key, fallback)) || fallback || key;
+    return value;
+  }
+  function escapeHtml(s) { return s ? $('<div>').text(s).html() : ''; }
+  // Pick the localized product name from an ECO payload.
+  function productNameOf(obj) {
+    if (!obj) return '';
+    var fa = obj.affectedProductNameLocal;
+    var en = obj.affectedProductName;
+    return (LANG === 'fa' && fa) ? fa : (en || '');
+  }
+  // Name on top, muted ID underneath; falls back to the raw ID.
+  function productCell(obj) {
+    var name = productNameOf(obj);
+    var id = obj && obj.affectedProductId;
+    if (window.productIdentity) return window.productIdentity(name, id);
+    return escapeHtml(name || id || '');
+  }
+  function debounce(fn, wait) {
+    var timer;
+    return function () {
+      var args = arguments, ctx = this;
+      clearTimeout(timer);
+      timer = setTimeout(function () { fn.apply(ctx, args); }, wait || 300);
+    };
+  }
+  function fmtDateKey(k) {
+    if (!k) return '-';
+    var s = String(k);
+    return (s.length === 8 && /^\d+$/.test(s))
+      ? s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8)
+      : s;
+  }
+  function displayDate(value, formatted) {
+    if (formatted) return formatted;
+    if (!value) return '-';
+    return fmtDateKey(String(value).slice(0, 10));
+  }
+
+  var DOC_STATUS_KEYS = { 'Draft': 'draft', 'Under Review': 'review', 'Approved': 'approved', 'Obsolete': 'obsolete' };
+  var ECO_STATUS_KEYS = { 'Draft': 'draft', 'Review': 'review', 'Approved': 'approved', 'Implemented': 'implemented', 'Rejected': 'rejected', 'Cancelled': 'cancelled' };
+  var PRIORITY_KEYS = { 'Critical': 'critical', 'High': 'high', 'Medium': 'medium', 'Low': 'low' };
+
+  function docStatusLabel(status) {
+    var key = DOC_STATUS_KEYS[status];
+    return key ? t('documents.status.' + key, status) : (status || '');
+  }
+  function ecoStatusLabel(status) {
+    var key = ECO_STATUS_KEYS[status];
+    return key ? t('eco.status.' + key, status) : (status || '');
+  }
+  function priorityLabel(priority) {
+    var key = PRIORITY_KEYS[priority];
+    return key ? t('eco.priority.' + key, priority) : (priority || '');
+  }
+  function statusBadge(status) {
+    var colors = { 'Draft': 'secondary', 'Under Review': 'info', 'Approved': 'success', 'Obsolete': 'dark' };
+    return '<span class="badge bg-' + (colors[status] || 'secondary') + '">' + escapeHtml(docStatusLabel(status)) + '</span>';
+  }
+  function priorityBadge(p) {
+    var colors = { 'Critical': 'danger', 'High': 'warning', 'Medium': 'info', 'Low': 'secondary' };
+    return '<span class="badge bg-' + (colors[p] || 'secondary') + '">' + escapeHtml(priorityLabel(p || 'Medium')) + '</span>';
+  }
+  function ecoStatusBadge(s) {
+    var colors = { 'Draft': 'secondary', 'Review': 'warning', 'Approved': 'success', 'Implemented': 'info', 'Rejected': 'danger', 'Cancelled': 'secondary' };
+    return '<span class="badge bg-' + (colors[s] || 'secondary') + '">' + escapeHtml(ecoStatusLabel(s)) + '</span>';
+  }
+  function buildFileUrl(p) {
+    if (!p) return '#';
+    if (p.charAt(0) !== '/') p = '/' + p;
+    return p;
+  }
+  function todayKey() {
+    var d = new Date();
+    return '' + d.getFullYear()
+         + String(d.getMonth() + 1).padStart(2, '0')
+         + String(d.getDate()).padStart(2, '0');
+  }
+
+  function docFilterParams() {
+    return {
+      doc_type: $('#filterDocType').val(),
+      status: $('#filterStatus').val(),
+      checkout_status: $('#filterCheckout').val(),
+      project: $('#filterProject').val(),
+      search: $('#filterSearch').val()
+    };
+  }
+
+  // ============================================================
+  // TAB ROUTING
+  // ============================================================
+  var activeTab = 'documents';
+
+  function syncTabChrome() {
+    var isEco = activeTab === 'ecos';
+    $('#uploadBtn, #importBtn').toggleClass('d-none', isEco);
+    $('#addEcoBtn').toggleClass('d-none', !isEco);
+    $('#documentsCount').toggleClass('d-none', isEco);
+    $('#ecoCount').toggleClass('d-none', !isEco);
+
+    var $export = $('#exportBtn');
+    $export.attr('data-export-csv', isEco ? '#ecoTable' : '#documentsTable')
+           .attr('data-export-filename', isEco ? 'engineering_change_orders' : 'engineering_documents');
+
+    if (window.UI && UI.refresh) UI.refresh();
+  }
+
+  function activateTabFromHash() {
+    var isEco = window.location.hash === '#ecos';
+    activeTab = isEco ? 'ecos' : 'documents';
+    var tab = document.getElementById(isEco ? 'ecosTabBtn' : 'documentsTabBtn');
+    if (tab) new bootstrap.Tab(tab).show();
+    syncTabChrome();
+  }
+
+  $('#mainTabs a[data-bs-toggle="tab"]').on('shown.bs.tab', function (e) {
+    activeTab = (e.target.id === 'ecosTabBtn') ? 'ecos' : 'documents';
+    syncTabChrome();
+  });
+  activateTabFromHash();
+  $(window).on('hashchange', activateTabFromHash);
+
+  // ============================================================
+  // DOCUMENTS TAB
+  // ============================================================
+  function loadDocStats() {
+    $.get('/api/bom/documents/stats', docFilterParams()).done(function (s) {
+      $('#kpiDraft').text(s.draft || 0);
+      $('#kpiReview').text(s.underReview || 0);
+      $('#kpiApproved').text(s.approved || 0);
+      $('#kpiObsolete').text(s.obsolete || 0);
+      $('#kpiCheckedOut').text(s.checkedOut || 0);
+    }).fail(console.error);
+  }
+
+  function loadProjects() {
+    $.get('/api/bom/projects').done(function (projects) {
+      var $sel = $('#uploadProjectId');
+      $sel.html('<option value="">— ' + escapeHtml(t('global.none', 'None')) + ' —</option>');
+      (projects || []).forEach(function (p) {
+        $sel.append('<option value="' + escapeHtml(p.projectId) + '">'
+          + escapeHtml(p.projectId + (p.projectName ? ' — ' + p.projectName : '')) + '</option>');
+      });
+    }).fail(function () { /* leave "None" only */ });
+  }
+
+  function loadDocuments() {
+    $.get('/api/bom/documents', docFilterParams())
+      .done(function (docs) {
+        var $tb = $('#documentsTableBody').empty();
+        if (!docs || !docs.length) {
+          $tb.html('<tr><td colspan="9" class="text-center py-4">' + escapeHtml(t('global.no_data', 'No data available')) + '</td></tr>');
+          if (window.UI && UI.refresh) UI.refresh();
+          return;
         }
-        // If it's a /documents/... path but not already /static/documents/...,
-        // add /static prefix (matches how Flask serves files from app/static/)
-        if (!url.startsWith('/static/') && url.startsWith('/documents/')) {
-            url = '/static' + url;
-        }
-        return url;
-    }
+        docs.forEach(function (d) {
+          var hasFile = !!d.filePath;
+          var lock = d.checkedOutBy
+            ? '<i class="fas fa-lock text-danger ms-1" title="' + escapeHtml(t('documents.checked_out_by', 'Checked out by') + ' ' + d.checkedOutBy) + '"></i>'
+            : '';
+          var linked = (d.linkedEcoCount || 0) > 0
+            ? '<a href="#ecos" class="link-to-ecos" data-doc="' + escapeHtml(d.id) + '">'
+              + d.linkedEcoCount + ' <i class="fas fa-exchange-alt"></i></a>'
+            : '<span class="text-muted">0</span>';
 
-    // ================================================================
-    // LOAD DOCUMENTS
-    // ================================================================
-    function loadDocuments() {
-        var params = {
-            doc_type: $('#filterDocType').val(),
-            status: $('#filterStatus').val(),
-            checkout_status: $('#filterCheckout').val(),
-            project: $('#filterProject').val()
-        };
-        $.get('/api/bom/documents', params)
-            .done(function(docs) {
-                var $tbody = $('#documentsTableBody');
-                $tbody.empty();
-                if (!docs || !docs.length) {
-                    $tbody.html('<tr><td colspan="8" class="text-center">No documents found</td></tr>');
-                    return;
-                }
-                docs.forEach(function(d) {
-                    var statusBadge = getStatusBadge(d.status);
-                    var lockIcon = d.checkedOutBy ? '<i class="fas fa-lock text-danger"></i>' : '';
-                    // FIX: Use buildFileUrl so relative paths get /static/ prefix
-                    var fileUrl = buildFileUrl(d.filePath);
-                    var row = '<tr>' +
-                        '<td><a href="' + fileUrl + '" target="_blank">' + escapeHtml(d.docNumber) + '</a> ' + lockIcon + '</td>' +
-                        '<td>' + escapeHtml(d.title || '') + '</td>' +
-                        '<td>' + (d.revision || '1') + '</td>' +
-                        '<td>' + statusBadge + '</td>' +
-                        '<td>' + (d.checkedOutBy || '-') + '</td>' +
-                        '<td>' + (d.checkedOutDate || '-') + '</td>' +
-                        '<td>' + (d.lastModified || '-') + '</td>' +
-                        '<td>' +
-                        '<button class="btn btn-secondary btn-sm preview-doc me-1" data-id="' + d.id + '" title="Preview"><i class="fas fa-eye me-1"></i> {{ get_translation('global.preview', 'Preview') }}</button>' +
-                        (d.checkedOutBy
-                            ? '<button class="btn btn-secondary btn-sm checkin-doc me-1" data-id="' + d.id + '" title="Check In"><i class="fas fa-upload me-1"></i> {{ get_translation('global.check_in', 'Check In') }}</button>'
-                            : '<button class="btn btn-secondary btn-sm checkout-doc me-1" data-id="' + d.id + '" title="Check Out"><i class="fas fa-download me-1"></i> {{ get_translation('global.check_out', 'Check Out') }}</button>') +
-                        '<button class="btn btn-secondary btn-sm share-doc" data-id="' + d.id + '" title="Share"><i class="fas fa-share-alt me-1"></i> {{ get_translation('global.share', 'Share') }}</button>' +
-                        '</td>' +
-                        '</tr>';
-                    $tbody.append(row);
-                });
-            })
-            .fail(function() {
-                $('#documentsTableBody').html('<tr><td colspan="8" class="text-danger">Error loading documents</td></tr>');
-            });
-    }
+          // Doc number: real download link if file exists, plain text otherwise
+          var docNumCell = hasFile
+            ? '<a href="/api/bom/documents/' + encodeURIComponent(d.id) + '/download" title="' + escapeHtml(t('global.download', 'Download')) + '">' + escapeHtml(d.docNumber) + '</a>'
+            : escapeHtml(d.docNumber);
 
-    function getStatusBadge(status) {
-        var colors = {
-            'Draft': 'secondary',
-            'Under Review': 'info',
-            'Approved': 'success',
-            'Obsolete': 'dark'
-        };
-        return '<span class="badge bg-' + (colors[status] || 'secondary') + '">' + escapeHtml(status) + '</span>';
-    }
+          var downloadBtn = hasFile
+            ? '<a class="btn btn-sm btn-info me-1" href="/api/bom/documents/' + encodeURIComponent(d.id) + '/download" title="' + escapeHtml(t('global.download', 'Download')) + '"><i class="fas fa-download"></i></a>'
+            : '<button class="btn btn-sm btn-outline-secondary me-1" disabled title="' + escapeHtml(t('documents.no_file', 'No file attached')) + '"><i class="fas fa-download"></i></button>';
 
-    function escapeHtml(str) { return str ? $('<div>').text(str).html() : ''; }
+          var actions =
+              '<button class="btn btn-sm btn-secondary me-1 preview-doc" data-id="' + escapeHtml(d.id) + '" title="' + escapeHtml(t('global.view', 'View')) + '"><i class="fas fa-eye"></i></button>'
+              + downloadBtn
+              + (d.checkedOutBy
+                  ? '<button class="btn btn-sm btn-success me-1 checkin-doc" data-id="' + escapeHtml(d.id) + '" title="' + escapeHtml(t('documents.checkin', 'Check In')) + '"><i class="fas fa-upload"></i></button>'
+                  : '<button class="btn btn-sm btn-primary me-1 checkout-doc" data-id="' + escapeHtml(d.id) + '" title="' + escapeHtml(t('documents.checkout', 'Check Out')) + '"><i class="fas fa-lock"></i></button>')
+              + '<button class="btn btn-sm btn-outline-primary share-doc" data-id="' + escapeHtml(d.id) + '" title="' + escapeHtml(t('documents.share.action', 'Share')) + '"><i class="fas fa-share-alt"></i></button>';
 
-    // ================================================================
-    // LOAD STATS
-    // ================================================================
-    function loadStats() {
-        $.get('/api/bom/documents/stats')
-            .done(function(s) {
-                $('#kpiDraft').text(s.draft || 0);
-                $('#kpiReview').text(s.underReview || 0);
-                $('#kpiApproved').text(s.approved || 0);
-                $('#kpiObsolete').text(s.obsolete || 0);
-                $('#kpiCheckedOut').text(s.checkedOut || 0);
-            })
-            .fail(console.error);
-    }
-
-    // ================================================================
-    // PREVIEW — FIXED: uses buildFileUrl for both link and iframe
-    // ================================================================
-    function previewDocument(id) {
-        $.get('/api/bom/documents/' + id)
-            .done(function(doc) {
-                $('#previewDocNumber').text(doc.docNumber);
-                $('#previewTitle').text(doc.title);
-                $('#previewRevision').text(doc.revision);
-                $('#previewStatus').text(doc.status);
-                $('#previewCheckedOut').text(doc.checkedOutBy || 'None');
-                $('#previewLastModified').text(doc.lastModified || '');
-
-                // FIX: Build the URL correctly (prefix /static/ when needed)
-                var fileUrl = buildFileUrl(doc.filePath);
-
-                $('#previewFileLink').attr('href', fileUrl);
-                $('#previewIframe').attr('src', fileUrl);
-                $('#previewModal').modal('show');
-            })
-            .fail(function() { alert('Could not load document details'); });
-    }
-
-    // ================================================================
-    // CHECK OUT
-    // ================================================================
-    function checkoutDocument(id, title) {
-        $('#checkoutDocTitle').text(title);
-        $('#checkoutModal').data('id', id);
-        $('#checkoutModal').modal('show');
-    }
-
-    function confirmCheckout() {
-        var id = $('#checkoutModal').data('id');
-        var user = $('#checkoutUser').val();
-        $.post('/api/bom/documents/' + id + '/checkout',
-               JSON.stringify({ user: user }),
-               { contentType: 'application/json' })
-            .done(function() {
-                $('#checkoutModal').modal('hide');
-                loadDocuments();
-                loadStats();
-                alert('Checked out');
-            })
-            .fail(function(xhr) { alert('Error: ' + (xhr.responseJSON?.error || 'Checkout failed')); });
-    }
-
-    // ================================================================
-    // CHECK IN
-    // ================================================================
-    function checkinDocument(id, title) {
-        $('#checkinDocId').val(id);
-        $('#checkinDocTitle').text(title);
-        $('#checkinFile').val('');
-        $('#checkinNotesModal').val('');
-        $('#checkinModal').modal('show');
-    }
-
-    function confirmCheckin() {
-        var id = $('#checkinDocId').val();
-        var formData = new FormData();
-        var fileInput = $('#checkinFile')[0].files[0];
-        if (fileInput) formData.append('file', fileInput);
-        formData.append('user', 'Current User');
-        formData.append('notes', $('#checkinNotesModal').val());
-        $.ajax({
-            url: '/api/bom/documents/' + id + '/checkin',
-            method: 'POST',
-            data: formData,
-            processData: false,
-            contentType: false,
-            success: function() {
-                $('#checkinModal').modal('hide');
-                loadDocuments();
-                loadStats();
-                alert('Checked in');
-            },
-            error: function(xhr) { alert('Error: ' + (xhr.responseJSON?.error || 'Check-in failed')); }
+          $tb.append(
+            '<tr>'
+            + '<td>' + docNumCell + lock + '</td>'
+            + '<td>' + escapeHtml(d.title || '') + '</td>'
+            + '<td>' + escapeHtml(d.revision || '1') + '</td>'
+            + '<td>' + statusBadge(d.status) + '</td>'
+            + '<td>' + escapeHtml(d.checkedOutBy || '-') + '</td>'
+            + '<td>' + escapeHtml(displayDate(d.checkedOutDate, d.checkedOutDateFormatted)) + '</td>'
+            + '<td>' + escapeHtml(displayDate(d.lastModified, d.lastModifiedFormatted)) + '</td>'
+            + '<td>' + linked + '</td>'
+            + '<td class="text-nowrap">' + actions + '</td>'
+            + '</tr>'
+          );
         });
+        if (window.UI && UI.refresh) UI.refresh();
+      })
+      .fail(function () {
+        $('#documentsTableBody').html('<tr><td colspan="9" class="text-danger py-4">' + escapeHtml(t('global.error_loading', 'Error loading data')) + '</td></tr>');
+        if (window.UI && UI.refresh) UI.refresh();
+      });
+  }
+
+  // -------- Preview modal --------
+  var currentPreviewDocId = null;
+
+  function previewDocument(id) {
+    currentPreviewDocId = id;
+    $.get('/api/bom/documents/' + encodeURIComponent(id)).done(function (doc) {
+      $('#previewDocNumber').text(doc.docNumber || '');
+      $('#previewTitle').text(doc.title || '');
+      $('#previewRevision').text(doc.revision || '');
+      $('#previewStatus').html(statusBadge(doc.status));
+      $('#previewFileLink').attr('href', buildFileUrl(doc.filePath));
+      $('#previewLinkedEcos').html('<span class="text-muted">' + escapeHtml(t('global.loading', 'Loading...')) + '</span>');
+      $.get('/api/bom/documents/' + encodeURIComponent(id) + '/ecos')
+        .done(function (ecos) {
+          if (!ecos || !ecos.length) {
+            $('#previewLinkedEcos').html('<span class="text-muted">' + escapeHtml(t('global.none', 'None')) + '</span>');
+          } else {
+            var h = '<ul class="list-unstyled mb-0">';
+            ecos.forEach(function (e) {
+              h += '<li><strong>' + escapeHtml(e.ecoNumber) + '</strong> — '
+                 + escapeHtml(e.title) + ' ' + ecoStatusBadge(e.status) + '</li>';
+            });
+            h += '</ul>';
+            $('#previewLinkedEcos').html(h);
+          }
+        })
+        .fail(function () {
+          $('#previewLinkedEcos').html('<span class="text-muted">' + escapeHtml(t('documents.preview.not_available', 'Not available')) + '</span>');
+        });
+    }).fail(function () { alert(t('documents.preview.load_error', 'Could not load document details')); });
+
+    // Revisions
+    $('#previewRevisions').html('<span class="text-muted">' + escapeHtml(t('global.loading', 'Loading...')) + '</span>');
+    $.get('/api/bom/documents/' + encodeURIComponent(id) + '/revisions')
+      .done(function (rows) {
+        if (!rows || !rows.length) {
+          $('#previewRevisions').html('<p class="text-muted">' + escapeHtml(t('documents.revisions.empty', 'No revisions recorded yet. (Revisions are created on check-in with a new file.)')) + '</p>');
+          return;
+        }
+        var h = '<table class="table table-sm table-bordered mb-0"><thead class="table-light">'
+              + '<tr><th>' + escapeHtml(t('documents.revisions.rev', 'Rev')) + '</th>'
+              + '<th>' + escapeHtml(t('documents.revisions.change_reason', 'Change Reason')) + '</th>'
+              + '<th>' + escapeHtml(t('documents.revisions.file', 'File')) + '</th>'
+              + '<th>' + escapeHtml(t('documents.revisions.created', 'Created')) + '</th></tr></thead><tbody>';
+        rows.forEach(function (r) {
+          var created = displayDate(r.createdDate, r.createdDateFormatted);
+          var fileCell = r.filePath
+            ? '<a href="' + buildFileUrl(r.filePath) + '" target="_blank">' + escapeHtml(t('global.download', 'Download')) + '</a>'
+            : '<span class="text-muted">—</span>';
+          h += '<tr>'
+            + '<td><strong>' + escapeHtml(r.revisionNumber || '') + '</strong></td>'
+            + '<td>' + escapeHtml(r.changeReason || '') + '</td>'
+            + '<td>' + fileCell + '</td>'
+            + '<td>' + escapeHtml(created) + '</td>'
+            + '</tr>';
+        });
+        h += '</tbody></table>';
+        $('#previewRevisions').html(h);
+      })
+      .fail(function (xhr) {
+        $('#previewRevisions').html('<p class="text-danger">' + escapeHtml(t('documents.revisions.error', 'Revisions are not available')) + ': '
+          + escapeHtml((xhr.responseJSON && xhr.responseJSON.error) || ('HTTP ' + xhr.status)) + '</p>');
+      });
+
+    loadComments(id);
+    loadSharesInto($('#previewShares'), id, false);
+
+    // Reset tabs to "Details"
+    $('#previewModal').find('.nav-link').removeClass('active');
+    $('#previewModal').find('.nav-link').first().addClass('active');
+    $('#previewModal').find('.tab-pane').removeClass('show active');
+    $('#pvDetails').addClass('show active');
+    $('#previewModal').modal('show');
+  }
+
+  function loadComments(id) {
+    $('#previewCommentsList').html('<span class="text-muted">' + escapeHtml(t('global.loading', 'Loading...')) + '</span>');
+    $.get('/api/bom/documents/' + encodeURIComponent(id) + '/comments')
+      .done(function (rows) {
+        if (!rows || !rows.length) {
+          $('#previewCommentsList').html('<p class="text-muted">' + escapeHtml(t('documents.comments.empty', 'No comments yet.')) + '</p>');
+          return;
+        }
+        var h = '<ul class="list-unstyled mb-0">';
+        rows.forEach(function (c) {
+          var ts = displayDate(c.createdAt, c.createdAtFormatted);
+          h += '<li class="border-bottom pb-2 mb-2">'
+            + '<div class="d-flex justify-content-between">'
+            +   '<strong>' + escapeHtml(c.userId || 'user') + '</strong>'
+            +   '<small class="text-muted">' + escapeHtml(ts) + '</small>'
+            + '</div>'
+            + '<div>' + escapeHtml(c.comment || '') + '</div>'
+            + '</li>';
+        });
+        h += '</ul>';
+        $('#previewCommentsList').html(h);
+      })
+      .fail(function (xhr) {
+        $('#previewCommentsList').html('<p class="text-danger">' + escapeHtml(t('documents.comments.load_error', 'Could not load comments')) + ': '
+          + escapeHtml((xhr.responseJSON && xhr.responseJSON.error) || ('HTTP ' + xhr.status)) + '</p>');
+      });
+  }
+
+  $('#btnPostComment').click(function () {
+    var text = $('#previewCommentInput').val().trim();
+    if (!text) { alert(t('documents.comments.required', 'Comment is empty')); return; }
+    if (!currentPreviewDocId) return;
+    $.ajax({
+      url: '/api/bom/documents/' + encodeURIComponent(currentPreviewDocId) + '/comments',
+      method: 'POST',
+      contentType: 'application/json',
+      data: JSON.stringify({ comment: text })
+    }).done(function () {
+      $('#previewCommentInput').val('');
+      loadComments(currentPreviewDocId);
+    }).fail(function (xhr) {
+      alert(t('documents.comments.post_failed', 'Failed to post comment') + ': ' + ((xhr.responseJSON && xhr.responseJSON.error) || 'unknown'));
+    });
+  });
+
+  function checkoutDocument(id) {
+    var user = prompt(t('documents.checkout_prompt', 'Your name:'), '{{ session.get("user_name") or "Current User" }}');
+    if (!user) return;
+    $.ajax({
+      url: '/api/bom/documents/' + encodeURIComponent(id) + '/checkout',
+      method: 'POST',
+      contentType: 'application/json',
+      data: JSON.stringify({ user: user })
+    }).done(function () { loadDocuments(); loadDocStats(); })
+      .fail(function (xhr) { alert(t('documents.checkout_failed', 'Checkout failed') + ': ' + (xhr.responseJSON && xhr.responseJSON.error || 'unknown')); });
+  }
+
+  function checkinDocument(id) {
+    var fd = new FormData();
+    fd.append('user', '{{ session.get("user_name") or "Current User" }}');
+    fd.append('notes', '');
+    $.ajax({
+      url: '/api/bom/documents/' + encodeURIComponent(id) + '/checkin',
+      method: 'POST', data: fd, processData: false, contentType: false
+    }).done(function () { loadDocuments(); loadDocStats(); alert(t('documents.checked_in', 'Checked in')); })
+      .fail(function () { alert(t('documents.checkin_failed', 'Check-in failed')); });
+  }
+
+  // ============================================================
+  // SHARE MODAL
+  // ============================================================
+  var currentShareDocId = null;
+
+  function openShareModal(docId) {
+    currentShareDocId = docId;
+    $('#shareRecipientName').val('');
+    $('#shareRecipientEmail').val('');
+    $('#sharePurpose').val(t('documents.share.purpose_default', 'For review'));
+    $('#shareExpiryDate').val('');
+    $('#sharePassword').val('');
+    $('#shareResult').addClass('d-none');
+    $('#shareUrl').val('');
+    // Pre-load existing history
+    loadSharesInto($('#shareHistoryBody'), docId, true);
+    $('#shareModal').modal('show');
+  }
+
+  function loadSharesInto($target, docId, showRevokeBtn) {
+    $target.html('<tr><td colspan="7" class="text-center text-muted">' + escapeHtml(t('global.loading', 'Loading...')) + '</td></tr>');
+    $.get('/api/bom/documents/' + encodeURIComponent(docId) + '/shares')
+      .done(function (rows) {
+        if (!rows || !rows.length) {
+          $target.html('<tr><td colspan="7" class="text-center text-muted">' + escapeHtml(t('documents.share.empty', 'No shares yet.')) + '</td></tr>');
+          return;
+        }
+        var today = parseInt(todayKey());
+        var h = '';
+        rows.forEach(function (r) {
+          var status;
+          if (r.revoked) status = '<span class="badge bg-danger">' + escapeHtml(t('documents.share.status.revoked', 'Revoked')) + '</span>';
+          else if (r.expiresAt && parseInt(r.expiresAt) < today) status = '<span class="badge bg-warning text-dark">' + escapeHtml(t('documents.share.status.expired', 'Expired')) + '</span>';
+          else status = '<span class="badge bg-success">' + escapeHtml(t('documents.share.status.active', 'Active')) + '</span>';
+
+          var recipient = escapeHtml(r.recipientName || '');
+          if (r.recipientEmail) {
+            recipient += '<br><small class="text-muted">' + escapeHtml(r.recipientEmail) + '</small>';
+          }
+          h += '<tr>'
+            + '<td>' + recipient + '</td>'
+            + '<td>' + escapeHtml(r.purpose || '') + '</td>'
+            + '<td>' + escapeHtml(r.sharedBy || '') + '</td>'
+            + '<td>' + escapeHtml(displayDate(r.sharedAt, r.sharedAtFormatted)) + '</td>'
+            + '<td>' + escapeHtml(displayDate(r.expiresAt, r.expiresAtFormatted)) + '</td>'
+            + '<td>' + status + '</td>';
+          if (showRevokeBtn) {
+            h += '<td>' + (r.revoked ? '' :
+              '<button class="btn btn-sm btn-outline-danger revoke-share" data-id="'
+                + escapeHtml(r.shareId) + '" data-doc="' + escapeHtml(docId) + '">'
+                + escapeHtml(t('documents.share.revoke', 'Revoke')) + '</button>') + '</td>';
+          }
+          h += '</tr>';
+        });
+        $target.html(h);
+      })
+      .fail(function (xhr) {
+        $target.html('<tr><td colspan="7" class="text-danger">' + escapeHtml(t('global.error_loading', 'Error loading data')) + ': '
+          + escapeHtml((xhr.responseJSON && xhr.responseJSON.error) || ('HTTP ' + xhr.status)) + '</td></tr>');
+      });
+  }
+
+  window.copyShareUrl = function () {
+    var input = document.getElementById('shareUrl');
+    input.select();
+    input.setSelectionRange(0, 99999);
+    try { navigator.clipboard.writeText(input.value); } catch (e) { document.execCommand('copy'); }
+  };
+
+  $('#btnGenerateShare').click(function () {
+    var name = $('#shareRecipientName').val().trim();
+    var expiry = $('#shareExpiryDate').val().trim();
+    if (!name) { alert(t('documents.share.recipient_required', 'Recipient Name is required')); return; }
+    if (!expiry) { alert(t('documents.share.expiry_required', 'Expiry Date is required')); return; }
+
+    var payload = {
+      recipientName: name,
+      recipientEmail: $('#shareRecipientEmail').val().trim(),
+      purpose: $('#sharePurpose').val().trim() || t('documents.share.purpose_default', 'For review'),
+      expiryDate: expiry,
+      password: $('#sharePassword').val().trim()
+    };
+
+    var $btn = $(this).prop('disabled', true)
+      .html('<i class="fas fa-spinner fa-spin me-1"></i>' + escapeHtml(t('documents.share.generating', 'Generating...')));
+    $.ajax({
+      url: '/api/bom/documents/' + encodeURIComponent(currentShareDocId) + '/share',
+      method: 'POST',
+      contentType: 'application/json',
+      data: JSON.stringify(payload)
+    }).done(function (data) {
+      $('#shareUrl').val(data.url || '');
+      $('#shareResult').removeClass('d-none');
+      loadSharesInto($('#shareHistoryBody'), currentShareDocId, true);
+    }).fail(function (xhr) {
+      alert(t('documents.share.failed', 'Share failed') + ': ' + (xhr.responseJSON && xhr.responseJSON.error || 'unknown'));
+    }).always(function () {
+      $btn.prop('disabled', false)
+        .html('<i class="fas fa-link me-1"></i>' + escapeHtml(t('documents.share.generate', 'Generate Link')));
+    });
+  });
+
+  $(document).on('click', '.revoke-share', function () {
+    var shareId = $(this).data('id');
+    var docId = $(this).data('doc');
+    if (!confirm(t('documents.share.confirm_revoke', 'Revoke this share?'))) return;
+    $.ajax({
+      url: '/api/bom/documents/' + encodeURIComponent(docId) + '/revoke-share',
+      method: 'POST',
+      contentType: 'application/json',
+      data: JSON.stringify({ shareId: shareId })
+    }).done(function () {
+      loadSharesInto($('#shareHistoryBody'), docId, true);
+      if (currentPreviewDocId === docId) loadSharesInto($('#previewShares'), docId, false);
+    }).fail(function (xhr) {
+      alert(t('documents.share.revoke_failed', 'Revoke failed') + ': ' + ((xhr.responseJSON && xhr.responseJSON.error) || 'unknown'));
+    });
+  });
+
+  // ---------- Upload modal ----------
+  $('#uploadBtn').click(function () {
+    $('#uploadDocNumber').val('');
+    $('#uploadTitle').val('');
+    $('#uploadProjectId').val('');
+    $('#uploadFile').val('');
+    $('#uploadModal').modal('show');
+  });
+
+  $('#saveUploadBtn').click(function () {
+    var fd = new FormData();
+    fd.append('docNumber', $('#uploadDocNumber').val());
+    fd.append('title', $('#uploadTitle').val());
+    fd.append('docType', $('#uploadDocType').val());
+    fd.append('projectId', $('#uploadProjectId').val());
+    var file = $('#uploadFile')[0].files[0];
+    if (!file) { alert(t('documents.choose_file', 'Please choose a file')); return; }
+    fd.append('file', file);
+    $.ajax({
+      url: '/api/bom/documents',
+      method: 'POST', data: fd, processData: false, contentType: false
+    }).done(function () {
+      $('#uploadModal').modal('hide');
+      loadDocuments(); loadDocStats();
+      alert(t('documents.uploaded', 'Document uploaded'));
+    }).fail(function (xhr) {
+      alert(t('documents.upload_failed', 'Upload failed') + ': ' + ((xhr.responseJSON && xhr.responseJSON.error) || ('HTTP ' + xhr.status)));
+    });
+  });
+
+  // ---------- Import CSV ----------
+  $('#importBtn').click(function () {
+    var input = $('<input type="file" accept=".csv,.txt">').on('change', function (e) {
+      var f = e.target.files && e.target.files[0]; if (!f) return;
+      var fd = new FormData(); fd.append('file', f);
+      $.ajax({
+        url: '/api/bom/documents/import',
+        method: 'POST', data: fd, processData: false, contentType: false
+      }).done(function (r) {
+        loadDocuments(); loadDocStats();
+        var msg = t('documents.import_result', 'Imported: {inserted} new, {updated} updated, {skipped} skipped')
+          .replace('{inserted}', r.inserted || 0)
+          .replace('{updated}', r.updated || 0)
+          .replace('{skipped}', r.skipped || 0);
+        if (r.errors && r.errors.length) {
+          msg += '\n\n' + t('documents.import_errors', 'Errors') + ':\n' + r.errors.slice(0, 10).join('\n');
+        }
+        alert(msg);
+      }).fail(function (xhr) {
+        alert(t('documents.import_failed', 'Import failed') + ': ' + (xhr.responseJSON && xhr.responseJSON.error || 'unknown'));
+      });
+    });
+    input.click();
+  });
+
+  // ---------- filters ----------
+  // Selects apply immediately; text inputs are debounced while typing.
+  $('#filterDocType, #filterStatus, #filterCheckout').on('change', function () {
+    loadDocuments(); loadDocStats();
+  });
+  var debouncedDocFilter = debounce(function () { loadDocuments(); loadDocStats(); }, 300);
+  $('#filterProject, #filterSearch').on('input', debouncedDocFilter);
+  $('#resetFiltersBtn').click(function () {
+    $('#filterDocType, #filterStatus, #filterCheckout, #filterProject, #filterSearch').val('');
+    loadDocuments(); loadDocStats();
+  });
+
+  $('#refreshBtn').click(function () {
+    loadProjects();
+    if (activeTab === 'ecos') { loadEcoList(); loadEcoStats(); }
+    else { loadDocuments(); loadDocStats(); }
+  });
+
+  // ---------- row actions ----------
+  $(document).on('click', '.preview-doc',  function () { previewDocument($(this).data('id')); });
+  $(document).on('click', '.checkout-doc', function () { checkoutDocument($(this).data('id')); });
+  $(document).on('click', '.checkin-doc',  function () { checkinDocument($(this).data('id')); });
+  $(document).on('click', '.share-doc',    function () { openShareModal($(this).data('id')); });
+
+  // ============================================================
+  // ECO TAB
+  // ============================================================
+  function loadEcoStats() {
+    $.get('/api/bom/eco/stats').done(function (s) {
+      $('#ecoKpiTotal').text(s.total || 0);
+      $('#ecoKpiDraft').text(s.draft || 0);
+      $('#ecoKpiReview').text(s.review || 0);
+      $('#ecoKpiApproved').text(s.approved || 0);
+      $('#ecoKpiImplemented').text(s.implemented || 0);
+      $('#ecoKpiRejected').text(s.rejected || 0);
+    }).fail(console.error);
+  }
+
+  function loadEcoList() {
+    var params = {
+      status: $('#filterEcoStatus').val(),
+      priority: $('#filterEcoPriority').val(),
+      product_id: $('#filterEcoProduct').val()
+    };
+    $.get('/api/bom/eco', params).done(function (ecos) {
+      var $tb = $('#ecoTableBody').empty();
+      if (!ecos || !ecos.length) {
+        $tb.html('<tr><td colspan="7" class="text-center py-4">' + escapeHtml(t('global.no_data', 'No data available')) + '</td></tr>');
+        if (window.UI && UI.refresh) UI.refresh();
+        return;
+      }
+      ecos.forEach(function (e) {
+        $tb.append(
+          '<tr>'
+          + '<td><a href="#" class="view-eco" data-id="' + escapeHtml(e.ecoId) + '">' + escapeHtml(e.ecoNumber) + '</a></td>'
+          + '<td>' + escapeHtml(e.title) + '</td>'
+          + '<td>' + productCell(e) + '</td>'
+          + '<td>' + priorityBadge(e.priority) + '</td>'
+          + '<td>' + ecoStatusBadge(e.status) + '</td>'
+          + '<td>' + escapeHtml(displayDate(e.requestedDateKey, e.requestedDateFormatted)) + '</td>'
+          + '<td class="text-nowrap">' + ecoActions(e) + '</td>'
+          + '</tr>'
+        );
+      });
+      if (window.UI && UI.refresh) UI.refresh();
+    }).fail(function () {
+      $('#ecoTableBody').html('<tr><td colspan="7" class="text-danger py-4">' + escapeHtml(t('global.error_loading', 'Error loading data')) + '</td></tr>');
+      if (window.UI && UI.refresh) UI.refresh();
+    });
+  }
+
+  function ecoActions(e) {
+    var id = escapeHtml(e.ecoId);
+    var b = '<button class="btn btn-sm btn-secondary view-eco me-1" data-id="' + id + '" title="' + escapeHtml(t('global.view', 'View')) + '"><i class="fas fa-eye"></i></button>';
+    if (e.status === 'Draft') {
+      b += '<button class="btn btn-sm btn-info edit-eco me-1" data-id="' + id + '" title="' + escapeHtml(t('global.edit', 'Edit')) + '"><i class="fas fa-edit"></i></button>';
+      b += '<button class="btn btn-sm btn-primary submit-eco me-1" data-id="' + id + '" title="' + escapeHtml(t('eco.action.submit', 'Submit for review')) + '"><i class="fas fa-paper-plane"></i></button>';
     }
-
-    // ================================================================
-    // SHARE
-    // ================================================================
-    function shareDocument(id, title) {
-        $('#shareDocTitle').text(title);
-        $('#shareModal').data('id', id);
-        $('#shareModal').modal('show');
+    if (e.status === 'Review') {
+      b += '<button class="btn btn-sm btn-success approve-eco me-1" data-id="' + id + '" title="' + escapeHtml(t('eco.action.approve', 'Approve')) + '"><i class="fas fa-check"></i></button>';
+      b += '<button class="btn btn-sm btn-danger reject-eco me-1" data-id="' + id + '" title="' + escapeHtml(t('eco.action.reject', 'Reject')) + '"><i class="fas fa-times"></i></button>';
     }
-
-    function confirmShare() {
-        var id = $('#shareModal').data('id');
-        var email = $('#shareEmail').val();
-        $.post('/api/bom/documents/' + id + '/share',
-               JSON.stringify({ email: email }),
-               { contentType: 'application/json' })
-            .done(function() {
-                $('#shareModal').modal('hide');
-                alert('Share link sent to ' + email);
-            })
-            .fail(function() { alert('Sharing failed'); });
+    if (e.status === 'Approved') {
+      b += '<button class="btn btn-sm btn-primary implement-eco me-1" data-id="' + id + '" title="' + escapeHtml(t('eco.action.implement', 'Implement')) + '"><i class="fas fa-play"></i></button>';
     }
+    if (['Draft', 'Review', 'Approved'].indexOf(e.status) >= 0) {
+      b += '<button class="btn btn-sm btn-secondary cancel-eco me-1" data-id="' + id + '" title="' + escapeHtml(t('eco.action.cancel', 'Cancel')) + '"><i class="fas fa-ban"></i></button>';
+    }
+    if (['Draft', 'Rejected', 'Cancelled'].indexOf(e.status) >= 0) {
+      b += '<button class="btn btn-sm btn-danger delete-eco" data-id="' + id + '" title="' + escapeHtml(t('global.delete', 'Delete')) + '"><i class="fas fa-trash"></i></button>';
+    }
+    return b;
+  }
 
-    // ================================================================
-    // EVENT BINDINGS
-    // ================================================================
-    $('#applyFiltersBtn').click(loadDocuments);
-    $('#resetFiltersBtn').click(function() {
-        $('#filterDocType').val('');
-        $('#filterStatus').val('');
-        $('#filterCheckout').val('');
-        $('#filterProject').val('');
-        loadDocuments();
+  function loadProductDropdowns() {
+    $.get('/api/bom/products').done(function (products) {
+      var opts = '<option value="">' + escapeHtml(t('global.all', 'All')) + '</option>';
+      var optsModal = '<option value="">' + escapeHtml(t('documents.select_placeholder', 'Select...')) + '</option>';
+      (products || []).forEach(function (p) {
+        var label = p.ProductId + (p.ProductName ? ' — ' + p.ProductName : '');
+        opts += '<option value="' + escapeHtml(p.ProductId) + '">' + escapeHtml(window.productLabel(p.ProductId, p.ProductName)) + '</option>';
+        optsModal += '<option value="' + escapeHtml(p.ProductId) + '">' + escapeHtml(label) + '</option>';
+      });
+      $('#filterEcoProduct').html(opts);
+      $('#ecoAffectedProduct').html(optsModal);
     });
+  }
 
-    $(document).on('click', '.preview-doc', function() {
-        previewDocument($(this).data('id'));
+  function openEcoModal(id) {
+    $('#ecoModalTitle').text(id ? t('eco.edit_modal', 'Edit ECO') : t('eco.add_modal', 'Add ECO'));
+    if (id) {
+      $.get('/api/bom/eco/' + encodeURIComponent(id)).done(function (e) {
+        $('#editEcoId').val(e.ecoId);
+        $('#ecoNumber').val(e.ecoNumber);
+        $('#ecoStatus').val(e.status);
+        $('#ecoTitle').val(e.title);
+        $('#ecoTitleLocal').val(e.titleLocal || '');
+        $('#ecoDescription').val(e.description || '');
+        $('#ecoAffectedProduct').val(e.affectedProductId);
+        $('#ecoPriority').val(e.priority || 'Medium');
+        $('#ecoReason').val(e.reason || '');
+        $('#ecoImpactAnalysis').val(e.impactAnalysis || '');
+        $('#ecoRiskAssessment').val(e.riskAssessment || '');
+        $('#ecoModal').modal('show');
+      });
+    } else {
+      $('#editEcoId').val('');
+      $('#ecoNumber').val(t('eco.auto_generated', 'Auto-generated'));
+      $('#ecoStatus').val('Draft');
+      $('#ecoTitle').val(''); $('#ecoTitleLocal').val('');
+      $('#ecoDescription').val(''); $('#ecoAffectedProduct').val('');
+      $('#ecoPriority').val('Medium'); $('#ecoReason').val('');
+      $('#ecoImpactAnalysis').val(''); $('#ecoRiskAssessment').val('');
+      $('#ecoModal').modal('show');
+    }
+  }
+
+  function saveEco() {
+    var data = {
+      title: $('#ecoTitle').val(),
+      titleLocal: $('#ecoTitleLocal').val(),
+      description: $('#ecoDescription').val(),
+      affectedProductId: $('#ecoAffectedProduct').val(),
+      priority: $('#ecoPriority').val(),
+      reason: $('#ecoReason').val(),
+      impactAnalysis: $('#ecoImpactAnalysis').val(),
+      riskAssessment: $('#ecoRiskAssessment').val()
+    };
+    if (!data.title) { alert(t('eco.required.title', 'Title is required')); return; }
+    if (!data.affectedProductId) { alert(t('eco.required.product', 'Affected product is required')); return; }
+    var id = $('#editEcoId').val();
+    $.ajax({
+      url: id ? '/api/bom/eco/' + encodeURIComponent(id) : '/api/bom/eco',
+      method: id ? 'PUT' : 'POST',
+      contentType: 'application/json',
+      data: JSON.stringify(data)
+    }).done(function (r) {
+      $('#ecoModal').modal('hide');
+      loadEcoList(); loadEcoStats();
+      alert(id ? t('eco.updated', 'ECO updated')
+               : t('eco.created', 'ECO created: {number}').replace('{number}', r.ecoNumber || ''));
+    }).fail(function (xhr) {
+      alert(t('global.error', 'Error') + ': ' + (xhr.responseJSON && xhr.responseJSON.error || 'unknown'));
     });
+  }
 
-    $(document).on('click', '.checkout-doc', function() {
-        var $btn = $(this);
-        checkoutDocument($btn.data('id'), $btn.closest('tr').find('td:eq(1)').text());
+  function viewEco(id) {
+    $.get('/api/bom/eco/' + encodeURIComponent(id)).done(function (e) {
+      var h = '';
+      h += '<p><strong>' + escapeHtml(t('eco.view.number', 'ECO #')) + ':</strong> ' + escapeHtml(e.ecoNumber) + ' ' + ecoStatusBadge(e.status) + '</p>';
+      h += '<p><strong>' + escapeHtml(t('eco.field.title', 'Title')) + ':</strong> ' + escapeHtml(e.title) + '</p>';
+      if (e.titleLocal) h += '<p dir="rtl"><strong>' + escapeHtml(t('eco.view.title_local', 'Title (FA)')) + ':</strong> ' + escapeHtml(e.titleLocal) + '</p>';
+      h += '<p><strong>' + escapeHtml(t('eco.view.product', 'Product')) + ':</strong> ' + productCell(e) + '</p>';
+      h += '<p><strong>' + escapeHtml(t('eco.view.priority', 'Priority')) + ':</strong> ' + priorityBadge(e.priority) + '</p>';
+      if (e.description) h += '<p><strong>' + escapeHtml(t('eco.view.description', 'Description')) + ':</strong><br>' + escapeHtml(e.description) + '</p>';
+      if (e.reason) h += '<p><strong>' + escapeHtml(t('eco.view.reason', 'Reason')) + ':</strong><br>' + escapeHtml(e.reason) + '</p>';
+      if (e.impactAnalysis) h += '<p><strong>' + escapeHtml(t('eco.view.impact', 'Impact')) + ':</strong><br>' + escapeHtml(e.impactAnalysis) + '</p>';
+      if (e.riskAssessment) h += '<p><strong>' + escapeHtml(t('eco.view.risk', 'Risk')) + ':</strong><br>' + escapeHtml(e.riskAssessment) + '</p>';
+      h += '<p class="text-muted">' + escapeHtml(t('eco.view.requested', 'Requested')) + ': ' + escapeHtml(displayDate(e.requestedDateKey, e.requestedDateFormatted)) + '</p>';
+      $('#ecoViewContent').html(h);
+      $('#ecoViewModal').modal('show');
     });
+  }
 
-    $(document).on('click', '.checkin-doc', function() {
-        var $btn = $(this);
-        checkinDocument($btn.data('id'), $btn.closest('tr').find('td:eq(1)').text());
-    });
+  function ecoAction(id, action) {
+    var labels = {
+      submit: t('eco.action.submit', 'Submit for review'),
+      approve: t('eco.action.approve', 'Approve'),
+      reject: t('eco.action.reject', 'Reject'),
+      implement: t('eco.action.implement', 'Implement'),
+      cancel: t('eco.action.cancel', 'Cancel')
+    };
+    if (!confirm(t('eco.action.confirm', 'Perform "{action}" on this ECO?').replace('{action}', labels[action] || action))) return;
+    var successMsg = {
+      submit: t('eco.action.submitted', 'ECO moved to Review. The reviewer will see it in their pending list.'),
+      approve: t('eco.action.approved', 'ECO approved.'),
+      reject: t('eco.action.rejected', 'ECO rejected.'),
+      implement: t('eco.action.implemented', 'ECO marked as implemented.'),
+      cancel: t('eco.action.cancelled', 'ECO cancelled.')
+    }[action] || (action + ' ' + t('global.completed', 'completed'));
+    $.post('/api/bom/eco/' + encodeURIComponent(id) + '/' + action, JSON.stringify({}), 'json')
+      .done(function () { loadEcoList(); loadEcoStats(); alert(successMsg); })
+      .fail(function (xhr) { alert(t('eco.action.failed', 'Action failed') + ': ' + (xhr.responseJSON && xhr.responseJSON.error || 'unknown')); });
+  }
 
-    $(document).on('click', '.share-doc', function() {
-        var $btn = $(this);
-        shareDocument($btn.data('id'), $btn.closest('tr').find('td:eq(1)').text());
-    });
+  $('#addEcoBtn').click(function () { openEcoModal(null); });
+  $('#saveEcoBtn').click(saveEco);
+  $('#filterEcoStatus, #filterEcoPriority, #filterEcoProduct').on('change', function () {
+    loadEcoList(); loadEcoStats();
+  });
+  $('#resetEcoFiltersBtn').click(function () {
+    $('#filterEcoStatus, #filterEcoPriority, #filterEcoProduct').val('');
+    loadEcoList(); loadEcoStats();
+  });
 
-    $('#confirmCheckoutBtn').click(confirmCheckout);
-    $('#confirmCheckinBtn').click(confirmCheckin);
-    $('#confirmShareBtn').click(confirmShare);
+  $(document).on('click', '.view-eco',      function (e) { e.preventDefault(); viewEco($(this).data('id')); });
+  $(document).on('click', '.edit-eco',      function () { openEcoModal($(this).data('id')); });
+  $(document).on('click', '.submit-eco',    function () { ecoAction($(this).data('id'), 'submit'); });
+  $(document).on('click', '.approve-eco',   function () { ecoAction($(this).data('id'), 'approve'); });
+  $(document).on('click', '.reject-eco',    function () { ecoAction($(this).data('id'), 'reject'); });
+  $(document).on('click', '.implement-eco', function () { ecoAction($(this).data('id'), 'implement'); });
+  $(document).on('click', '.cancel-eco',    function () { ecoAction($(this).data('id'), 'cancel'); });
+  $(document).on('click', '.delete-eco',    function () {
+    var id = $(this).data('id');
+    if (!confirm(t('eco.confirm_delete', 'Delete this ECO?'))) return;
+    $.ajax({ url: '/api/bom/eco/' + encodeURIComponent(id) + '/delete', method: 'DELETE' })
+      .done(function () { loadEcoList(); loadEcoStats(); alert(t('eco.deleted', 'Deleted')); })
+      .fail(function (xhr) { alert(t('eco.action.failed', 'Action failed') + ': ' + (xhr.responseJSON && xhr.responseJSON.error || 'unknown')); });
+  });
 
-    $('#uploadBtn').click(function() { alert('Upload modal coming soon'); });
-    $('#importBtn').click(function() { alert('CSV import coming soon'); });
-    $('#exportBtn').click(function() {
-        window.location.href = '/api/bom/documents/export';
-    });
+  $(document).on('click', '.link-to-ecos', function () {
+    if ($(this).data('doc')) window.location.hash = '#ecos';
+  });
 
-    // ================================================================
-    // INITIAL LOAD
-    // ================================================================
-    loadStats();
-    loadDocuments();
+  // ---------- initial load ----------
+  loadDocStats(); loadDocuments(); loadProjects();
+  loadEcoStats(); loadEcoList(); loadProductDropdowns();
 });
 </script>
 {% endblock %}

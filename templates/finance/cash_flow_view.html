@@ -478,11 +478,9 @@ function renderReport(header, lines) {
                     totalPurchase120 += d120;
                     totalPurchase150 += d150;
                     
-                    var productName = line.ProductName || line.ProductID || '';
-                    
                     html += '<tr>';
                     html += '<td></td>';
-                    html += '<td class="text-end" style="padding-left:30px;">' + productName + '</td>';
+                    html += '<td class="text-end" style="padding-left:30px;">' + window.productIdentity(line.ProductName, line.ProductID) + '</td>';
                     html += '<td class="text-end">' + formatCurrency(cash) + '</td>';
                     html += '<td class="text-end">' + formatCurrency(d30) + '</td>';
                     html += '<td class="text-end">' + formatCurrency(d60) + '</td>';
@@ -737,6 +735,19 @@ function renderCharts(chartData) {
 // ============================================================================
 // PROJECTION SELECTOR
 // ============================================================================
+function updateProjectionNavUrl() {
+    var select = document.getElementById('projectionSelector');
+    var btn = document.getElementById('goToProjectionBtn');
+    if (!select || !btn) return;
+    var id = select.value;
+    if (id) {
+        btn.setAttribute('data-nav-url',
+            '/finance/cash-flow/' + encodeURIComponent(id) + '/view');
+    } else {
+        btn.removeAttribute('data-nav-url');
+    }
+}
+
 function loadProjectionSelector() {
     fetch('/api/finance/cash-flow/list')
         .then(function(r) { return r.json(); })
@@ -748,7 +759,7 @@ function loadProjectionSelector() {
                 data.projections.forEach(function(p) {
                     var opt = document.createElement('option');
                     opt.value = p.ProjectionID;
-                    opt.textContent = p.ProjectionCode + ' - ' + p.ProjectionName + 
+                    opt.textContent = p.ProjectionCode + ' - ' + p.ProjectionName +
                                      ' (' + (p.PeriodPersianSeason || '') + ' ' + (p.PeriodPersianYear || '') + ')';
                     if (p.ProjectionID == {{ projection_id }}) {
                         opt.selected = true;
@@ -761,6 +772,7 @@ function loadProjectionSelector() {
                 opt.textContent = 'هیچ پیش‌بینی موجود نیست';
                 select.appendChild(opt);
             }
+            updateProjectionNavUrl();
         })
         .catch(function(err) {
             console.error(err);
@@ -781,6 +793,9 @@ document.addEventListener('DOMContentLoaded', function() {
             window.location.href = '/finance/cash-flow/' + id + '/view';
         }
     });
+
+    // Keep the Ctrl/Cmd+Click target in sync with the selected projection.
+    document.getElementById('projectionSelector').addEventListener('change', updateProjectionNavUrl);
     
     // Enter key on selector
     document.getElementById('projectionSelector').addEventListener('keypress', function(e) {

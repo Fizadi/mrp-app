@@ -8,7 +8,7 @@
 <li class="breadcrumb-item active">{{ get_translation('supply_chain.purchase_orders.title', 'Purchase Orders') }}</li>
 </ol>
 </nav>
-<h2>{{ get_translation('supply_chain.purchase_orders.title', 'Purchase Orders') }}</h2>
+<h2 class="page-title mb-0"><i class="fas fa-shopping-cart me-2"></i>{{ get_translation('supply_chain.purchase_orders.title', 'Purchase Orders') }}</h2>
 
 <!-- Filters -->
 <div class="row mb-3">
@@ -306,7 +306,7 @@ function loadPurchaseOrders() {
                     '<td>' + (po.orderDateFormatted || '') + '</td>' +
                     '<td>' + (po.expectedDeliveryFormatted || '') + '</td>' +
                     '<td><span class="badge bg-' + badgeColor + '">' + escapeHtml(statusLabel(po.status)) + '</span></td>' +
-                    '<td>' + (po.products ? po.products.map(escapeHtml).join(', ') : '-') + '</td>' +
+                    '<td>' + (po.products && po.products.length ? po.products.map(function(pid, idx) { return escapeHtml(window.productLabel(pid, (po.productNames && po.productNames[idx]) || '')); }).join(', ') : '-') + '</td>' +
                     '<td>' + (po.totalAmount ? po.totalAmount.toFixed(2) : '0.00') + '</td>' +
                     '<td>' +
                         '<button class="btn btn-sm btn-primary receive-btn" data-id="' + escapeHtml(po.id) + '">' + escapeHtml(t('receive', 'Receive')) + '</button> ' +
@@ -421,10 +421,10 @@ function showReceiveModal(poId) {
             po.lines.forEach(function(line) {
                 var remaining = line.quantity - (line.receivedQuantity || 0);
                 if (remaining <= 0) {
-                    html += '<div class="alert alert-secondary">' + escapeHtml(line.productId) + ' – Fully received</div>';
+                    html += '<div class="alert alert-secondary">' + window.productIdentity((window.i18n && window.i18n.currentLang === 'fa' && line.productNameLocal) ? line.productNameLocal : line.productName, line.productId) + ' – Fully received</div>';
                 } else {
                     html += '<div class="border p-2 mb-2">' +
-                        '<strong>' + escapeHtml(line.productId) + '</strong><br>' +
+                        '<strong>' + window.productIdentity((window.i18n && window.i18n.currentLang === 'fa' && line.productNameLocal) ? line.productNameLocal : line.productName, line.productId) + '</strong><br>' +
                         'Ordered: ' + line.quantity + ', Received: ' + (line.receivedQuantity || 0) + ', Remaining: ' + remaining + '<br>' +
                         '<label>Quantity to receive:</label>' +
                         '<input type="number" class="form-control receive-qty" data-lineid="' + line.lineId + '" data-max="' + remaining + '" step="any" min="0" max="' + remaining + '">' +

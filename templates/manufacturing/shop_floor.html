@@ -13,7 +13,7 @@
     </nav>
 
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2>{{ get_translation('manufacturing.shop_floor.title', 'Shop Floor Control') }}</h2>
+        <h2 class="page-title mb-0"><i class="fas fa-industry me-2"></i>{{ get_translation('manufacturing.shop_floor.title', 'Shop Floor Control') }}</h2>
         <div>
             <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#startJobModal">
                 <i class="fas fa-play"></i> {{ get_translation('manufacturing.shop_floor.start_job', 'Start Job') }}
@@ -477,7 +477,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 var opts = '<option value="">' + t('global.select', 'Select job...') + '</option>';
                 if (Array.isArray(data)) {
                     data.forEach(function(o) {
-                        opts += '<option value="' + o.id + '">' + o.id + ' - ' + (o.productName || '') + '</option>';
+                        opts += '<option value="' + o.id + '">' + o.id + ' — ' + window._productEsc(o.productName || '') + (o.productId ? ' (' + window._productEsc(o.productId) + ')' : '') + '</option>';
                     });
                 }
                 sel.innerHTML = opts;
@@ -536,7 +536,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         
                         html += '<tr>' +
                             '<td><a href="/manufacturing/job-orders/' + j.id + '" target="_blank">' + j.id + '</a></td>' +
-                            '<td>' + j.productName + '</td>' +
+                            '<td>' + window.productIdentity(j.productName, j.productId) + '</td>' +
                             '<td>' + j.workstationName + '</td>' +
                             '<td>' + j.statusBadge + '</td>' +
                             '<td>' + j.quantity + '</td>' +

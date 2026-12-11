@@ -4,10 +4,10 @@
 <div class="container-fluid px-3 py-3">
 
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2>{{ get_translation('project.customer_projects.title', '🏭 Customer Projects') }}</h2>
+        <h2 class="page-title mb-0"><i class="fas fa-briefcase me-2"></i>{{ get_translation('project.customer_projects.title', '🏭 Customer Projects') }}</h2>
         <div>
-            <button class="btn btn-outline-primary me-2" id="cp-import-btn">{{ get_translation('project.customer_projects.btn.import', '📂 Import CSV') }}</button>
-            <button class="btn btn-outline-secondary me-2" id="cp-export-btn">{{ get_translation('project.customer_projects.btn.export', '📎 Export CSV') }}</button>
+            <button class="btn btn-outline-primary me-2" id="cp-import-btn"><i class="fas fa-file-import me-1"></i>{{ get_translation('global.import_csv', 'Import CSV') }}</button>
+            <button class="btn btn-outline-secondary me-2" id="cp-export-btn"><i class="fas fa-file-export me-1"></i>{{ get_translation('global.export_csv', 'Export CSV') }}</button>
             <input type="file" id="cp-import-file" accept=".csv" style="display: none;">
             <button type="button" class="btn btn-success" id="cp-add-btn">{{ get_translation('project.customer_projects.btn.create', '+ Create Project') }}</button>
         </div>
@@ -184,14 +184,19 @@ function loadProjects() {
                 row.insertCell(8).innerText = p.end_date ? formatDateKey(p.end_date) : '-';
             });
 
-            // Populate filter dropdowns
+            // Populate filter dropdowns. Keep the current selection so an
+            // immediate `change` filter (below) is not reset by the refresh.
             var statusSel = document.getElementById('cp-filter-status');
+            var statusValue = statusSel.value;
             statusSel.innerHTML = '<option value="">' + trans.all + '</option>' +
                 (data.filter_options.statuses || []).map(function(s) { return '<option>' + s + '</option>'; }).join('');
+            if (statusValue) statusSel.value = statusValue;
 
             var compSel = document.getElementById('cp-filter-company');
+            var compValue = compSel.value;
             compSel.innerHTML = '<option value="">' + trans.all + '</option>' +
                 (data.filter_options.companies || []).map(function(c) { return '<option value="' + c.id + '">' + c.name + '</option>'; }).join('');
+            if (compValue) compSel.value = compValue;
 
             var modalComp = document.getElementById('cp-company');
             modalComp.innerHTML = '<option value="">' + trans.select + '</option>' +
@@ -259,6 +264,13 @@ document.addEventListener('DOMContentLoaded', function() {
     loadProjects();
 
     document.getElementById('cp-apply-filters').addEventListener('click', loadProjects);
+
+    // Selects apply immediately (shared filter convention); the Apply button
+    // remains as an explicit fallback.
+    ['cp-filter-status', 'cp-filter-company'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener('change', loadProjects);
+    });
 
     // Add button
     document.getElementById('cp-add-btn').addEventListener('click', function() {

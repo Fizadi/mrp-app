@@ -473,12 +473,14 @@ def list_purchase_orders():
         SELECT po.PurchaseOrderID, po.SupplierID, s.SupplierName, po.OrderDateKey,
                po.Status, po.ProjectID, po.WorkflowStatus,
                STRING_AGG(pod.ProductID, ',') as products,
+               STRING_AGG(ISNULL(p.descEnglish, pod.ProductID), ',') as product_names,
                SUM(TRY_CAST(pod.Quantity AS DECIMAL(18,4)) *
                    TRY_CAST(pod.UnitPrice AS DECIMAL(18,4))) as total_amount,
                MIN(pod.ExpectedDeliveryDateKey) as earliest_delivery
         FROM t_PurchaseOrder po
         LEFT JOIN t_Suppliers s ON po.SupplierID = s.SupplierID
         LEFT JOIN t_PurchaseOrderDetail pod ON po.PurchaseOrderID = pod.PurchaseOrderID
+        LEFT JOIN t_Product p ON pod.ProductID = p.ProductId
         WHERE po.DemoIndustryCode = :industry
     """
     params = {'industry': demo_industry}
@@ -528,6 +530,7 @@ def list_purchase_orders():
             'projectId': m['ProjectID'],
             'workflowStatus': m['WorkflowStatus'],
             'products': (m['products'] or '').split(',') if m['products'] else [],
+            'productNames': (m['product_names'] or '').split(',') if m['product_names'] else [],
             'totalAmount': float(m['total_amount']) if m['total_amount'] else 0,
             'expectedDeliveryDateKey': expected_delivery_key,
             'expectedDeliveryFormatted': format_date(expected_delivery_key) if expected_delivery_key else ''
@@ -882,11 +885,13 @@ def receiving_po_details(po_id):
         if not po:
             return jsonify({'error': 'PO not found'}), 404
         lines = conn.execute(text("""
-            SELECT LineID, ProductID, Quantity, ISNULL(ReceivedQuantity, 0) AS ReceivedQuantity,
-                   UnitPrice, ExpectedDeliveryDateKey
-            FROM t_PurchaseOrderDetail
-            WHERE PurchaseOrderID = :id
-              AND ISNULL(ReceivedQuantity, 0) < Quantity
+            SELECT d.LineID, d.ProductID, d.Quantity, ISNULL(d.ReceivedQuantity, 0) AS ReceivedQuantity,
+                   d.UnitPrice, d.ExpectedDeliveryDateKey,
+                   p.descEnglish AS ProductName, p.descFarsi AS ProductNameLocal
+            FROM t_PurchaseOrderDetail d
+            LEFT JOIN t_Product p ON p.ProductId = d.ProductID
+            WHERE d.PurchaseOrderID = :id
+              AND ISNULL(d.ReceivedQuantity, 0) < d.Quantity
         """), {'id': po_id}).fetchall()
 
     pm = po._mapping
@@ -897,6 +902,8 @@ def receiving_po_details(po_id):
         'lines': [{
             'lineId': l._mapping['LineID'],
             'productId': l._mapping['ProductID'],
+            'productName': l._mapping['ProductName'],
+            'productNameLocal': l._mapping['ProductNameLocal'],
             'orderedQty': float(l._mapping['Quantity']),
             'receivedQty': float(l._mapping['ReceivedQuantity']),
             'unitPrice': float(l._mapping['UnitPrice']) if l._mapping['UnitPrice'] else 0,
@@ -1117,10 +1124,12 @@ def shipping_sales_orders_for_picking():
             SELECT so.SalesOrderID, c.CustomerName, sol.LineID, sol.ProductID,
                    TRY_CAST(sol.Quantity AS DECIMAL(18,4)) AS Quantity,
                    TRY_CAST(ISNULL(sol.ShippedQuantity, 0) AS DECIMAL(18,4)) AS ShippedQty,
-                   (TRY_CAST(sol.Quantity AS DECIMAL(18,4)) - TRY_CAST(ISNULL(sol.ShippedQuantity, 0) AS DECIMAL(18,4))) AS Remaining
+                   (TRY_CAST(sol.Quantity AS DECIMAL(18,4)) - TRY_CAST(ISNULL(sol.ShippedQuantity, 0) AS DECIMAL(18,4))) AS Remaining,
+                   p.descEnglish AS ProductName, p.descFarsi AS ProductNameLocal
             FROM t_SalesOrder so
             JOIN t_SalesOrderLine sol ON so.SalesOrderID = sol.SalesOrderID
             LEFT JOIN t_Customer c ON so.CustomerID = c.CustomerID
+            LEFT JOIN t_Product p ON p.ProductId = sol.ProductID
             WHERE so.Status IN ('Confirmed', 'Released', 'Partially Shipped')
               AND TRY_CAST(sol.Quantity AS DECIMAL(18,4)) > TRY_CAST(ISNULL(sol.ShippedQuantity, 0) AS DECIMAL(18,4))
             ORDER BY TRY_CAST(so.OrderDateKey AS INT), sol.LineID
@@ -1131,6 +1140,8 @@ def shipping_sales_orders_for_picking():
         'customerName': r._mapping['CustomerName'] or r._mapping['SalesOrderID'],
         'lineId': r._mapping['LineID'],
         'productId': r._mapping['ProductID'],
+        'productName': r._mapping['ProductName'],
+        'productNameLocal': r._mapping['ProductNameLocal'],
         'orderedQty': float(r._mapping['Quantity']),
         'shippedSoFar': float(r._mapping['ShippedQty']),
         'remainingQty': float(r._mapping['Remaining'])

@@ -4,7 +4,7 @@
 {% block content %}
 <div class="container-fluid px-4 py-3">
 <div class="d-flex justify-content-between align-items-center mb-4">
-<h1 class="h3"><i class="fas fa-users me-2"></i>{{ get_translation('auto.8f469347', 'Project Roles &amp; Permissions') }}</h1>
+<h1 class="page-title h3"><i class="fas fa-users me-2"></i>{{ get_translation('auto.8f469347', 'Project Roles &amp; Permissions') }}</h1>
 <div>
 <button class="btn btn-outline-success me-2" id="exportBtn"><i class="fas fa-download"></i>{{ get_translation('auto.374816c9', 'Export CSV') }}</button>
 <button class="btn btn-outline-primary me-2" id="importBtn"><i class="fas fa-upload"></i>{{ get_translation('auto.53341a22', 'Import CSV') }}</button>
@@ -250,6 +250,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (toggle) {
             const id = parseInt(toggle.dataset.id);
             const currentlyActive = toggle.dataset.active === 'true';
+            if (currentlyActive && !confirm({{ get_translation('admin.project_roles.confirm_deactivate', 'Deactivate this project role assignment?')|tojson }})) return;
             const newActive = !currentlyActive;
             const res = await fetch(`/api/admin/project-roles/${id}`, {
                 method: 'PUT',

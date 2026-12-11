@@ -20,6 +20,13 @@ def products():
     return render_template('engineering/products.html')
 
 
+@engineering_bp.route('/product/<string:product_id>')
+@login_required
+@permission_required('ENGINEERING_PRODUCT_VIEW')
+def product_detail(product_id):
+    return render_template('engineering/product_detail.html', product_id=product_id)
+
+
 @engineering_bp.route('/bom')
 @login_required
 @permission_required('ENGINEERING_BOM_VIEW')

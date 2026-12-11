@@ -64,7 +64,7 @@
             <select id="productSelector" class="form-select">
                 {% for p in products %}
                 <option value="{{ p.ProductID }}" {% if loop.first %}selected{% endif %}>
-                    {% if p.hasBom %}📁 {% else %}📄 {% endif %}{{ p.ProductName }}
+                    {% if p.hasBom %}📁 {% else %}📄 {% endif %}{{ product_label(p.ProductID, p.ProductName) }}
                 </option>
                 {% endfor %}
             </select>
@@ -151,7 +151,7 @@
     <button class="btn btn-secondary mb-2 w-100" id="actionRequestECO">
         {{ get_translation('engineering.bom.actions.request_eco', 'Request ECO') }}
     </button>
-    <button class="btn btn-primary mb-2 w-100" id="actionViewDocuments">
+    <button class="btn btn-primary mb-2 w-100" id="actionViewDocuments" data-nav-url="/engineering/documents">
         {{ get_translation('engineering.bom.actions.view_docs', 'View Documents') }}
     </button>
 </div>
@@ -180,7 +180,7 @@
 <select class="form-select mb-2" disabled id="compParentId"></select>
 <select class="form-select mb-2" id="compComponentId">
 <option value="">{{ get_translation('engineering.bom.modal.select_product', 'Select Product') }}</option>
-                    {% for p in products %}<option value="{{ p.ProductID }}">{{ p.ProductName }}</option>{% endfor %}
+                    {% for p in products %}<option value="{{ p.ProductID }}">{{ product_label(p.ProductID, p.ProductName) }}</option>{% endfor %}
                 </select>
 <input class="form-control mb-2" id="compQuantity" placeholder="{{ get_translation('engineering.bom.modal.quantity', 'Quantity') }}" type="number"/>
 <input class="form-control mb-2" id="compScrap" placeholder="{{ get_translation('engineering.bom.modal.scrap', 'Scrap Factor') }}" step="0.01" type="number"/>
@@ -348,7 +348,7 @@ window.renderTree = function(nodes, $parent) {
         var iconClass = hasChildren ? 'fa-folder' : 'fa-file-alt';
         var icon = '<i class="fas ' + iconClass + ' toggle-icon me-1"></i>';
         var lockIcon = node.locked ? '<i class="fas fa-lock text-danger ms-2"></i>' : '';
-        var $link = $('<a href="#" class="tree-node-link text-decoration-none">' + icon + ' ' + node.name + ' (' + node.quantity + ')' + lockIcon + '</a>');
+        var $link = $('<a href="#" class="tree-node-link text-decoration-none">' + icon + ' ' + window.productInline(node.name, node.component_id) + ' (' + node.quantity + ')' + lockIcon + '</a>');
         $link.data('node', node);
         $li.append($link);
 
@@ -427,7 +427,7 @@ window.loadTree = function() {
 window.showSidePanel = function(node) {
     if (!node) return;
     window.currentNodeData = node;
-    $('#detailName').text(node.name);
+    $('#detailName').html(window.productIdentity(node.name, node.component_id));
     $('#detailQty').text(node.quantity);
     $('#detailScrap').text(node.scrap_factor);
     $('#detailEffectivity').text(node.effectivity || 'N/A');

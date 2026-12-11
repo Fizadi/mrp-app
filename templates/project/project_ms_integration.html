@@ -307,6 +307,7 @@ function loadTasks() {
                 var rowClass = t.status_class === 'danger' ? 'table-danger' : (t.status_class === 'warning' ? 'table-warning' : '');
                 var supplier = t.supplier_id || '-';
                 var component = t.component_id || '-';
+                var componentName = (window.i18n && window.i18n.currentLang === 'fa' && t.component_name_local) ? t.component_name_local : (t.component_name || '');
                 var start = formatDateKey(t.start_date);
                 var finish = formatDateKey(t.finish_date);
 
@@ -326,7 +327,7 @@ function loadTasks() {
                 html += '<td>' + supplier + '</td>';
                 html += '<td>';
                 if (component !== '-') {
-                    html += '<a href="#" class="component-link" data-task-id="' + t.id + '" data-component-id="' + component + '">' + component + '</a>';
+                    html += '<a href="#" class="component-link" data-task-id="' + t.id + '" data-component-id="' + component + '">' + window.productIdentity(componentName, component) + '</a>';
                 } else {
                     html += '-';
                 }
@@ -513,6 +514,10 @@ document.addEventListener('DOMContentLoaded', function() {
     var applyBtn = document.getElementById('applyFilters');
     if (applyBtn) applyBtn.addEventListener('click', loadTasks);
 
+    // Select filters apply immediately (shared filter convention).
+    var msStatusEl = document.getElementById('filter-status');
+    if (msStatusEl) msStatusEl.addEventListener('change', loadTasks);
+
     var refreshBtn = document.getElementById('refreshBtn');
     if (refreshBtn) refreshBtn.addEventListener('click', loadTasks);
 
@@ -572,7 +577,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             var btn = document.createElement('button');
                             btn.type = 'button';
                             btn.className = 'list-group-item list-group-item-action';
-                            btn.textContent = p.ProductId + ' - ' + (p.ProductName || p.ProductId);
+                            btn.textContent = window.productLabel(p.ProductId, p.ProductName);
                             btn.addEventListener('click', function() {
                                 var sel = document.getElementById('linkTaskSelect');
                                 var taskId = sel ? sel.value : '';

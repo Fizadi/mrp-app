@@ -10,9 +10,9 @@ import uuid
 from werkzeug.utils import secure_filename
 from datetime import datetime, timedelta
 from app.core.context_processors import INDUSTRY_DATA
+from app.core.date_helpers import format_date
 from app.modules.auth import verify_password  # noqa: F401 — Playbook G5 (uniform import)
 from app.core.csv_io import read_csv_upload, upsert_row, write_csv_response
-
 
 
 logging.basicConfig()
@@ -39,6 +39,35 @@ def _tenant_id():
 def get_today_key():
     """Return today's DateKey as integer (YYYYMMDD)."""
     return int(datetime.now().strftime('%Y%m%d'))
+
+
+def _date_key_from_value(value):
+    """Best-effort YYYYMMDD integer from a DateKey or an ISO date string."""
+    if value in (None, ''):
+        return None
+    digits = ''.join(ch for ch in str(value).strip()[:10] if ch.isdigit())
+    if len(digits) >= 8:
+        try:
+            return int(digits[:8])
+        except ValueError:
+            return None
+    return None
+
+
+def _format_doc_date(value):
+    """Format a stored date/datetime using the active calendar.
+
+    Engineering document dates are stored as nvarchar ISO strings (for
+    example ``2026-05-30 15:53:25``) or as YYYYMMDD keys. The UI expects
+    the same calendar-aware output as the CRM pages, so Gregorian sessions
+    get YYYY-MM-DD and Persian sessions get the DimDate.PersianStr value.
+    """
+    if value in (None, ''):
+        return None
+    key = _date_key_from_value(value)
+    if key:
+        return format_date(key)
+    return str(value)
 
 
 def get_industry_and_project(req):
@@ -83,7 +112,6 @@ def get_bom_stats():
     engine = get_engine()
     stats = {}
     with engine.connect() as conn:
-        # D1 fix: query t_ECO (t_ChangeOrder does not exist); no try/except swallow
         total = conn.execute(
             text("SELECT COUNT(*) FROM t_BOM WHERE ObsoleteDateKey IS NULL "
                  "AND (DemoIndustryCode = :industry OR DemoIndustryCode IS NULL)"),
@@ -105,7 +133,6 @@ def get_bom_stats():
         ).fetchone()[0]
         stats['pendingECOs'] = pending_ecos
 
-        # D3 fix: use CheckedOutBy (CheckoutStatus does not exist)
         locked_docs = conn.execute(
             text("SELECT COUNT(*) FROM t_EngineeringDocument "
                  "WHERE CheckedOutBy IS NOT NULL "
@@ -327,8 +354,8 @@ def get_parameters():
     param_type = request.args.get('type')
     status = request.args.get('status')
     required = request.args.get('required')
-    lang = session.get('lang', 'en') # <--- ADD THIS
-    
+    lang = session.get('lang', 'en')
+
     engine = get_engine()
     query = """
         SELECT DefinitionID, CategoryCode, ParameterCode, ParameterName,
@@ -339,7 +366,7 @@ def get_parameters():
         WHERE (TenantID = :tenant_id OR :tenant_id = 0)
     """
     params = {'tenant_id': tenant_id}
-    
+
     if category:
         query += " AND CategoryCode = :category"
         params['category'] = category
@@ -354,14 +381,13 @@ def get_parameters():
         query += " AND IsClientInput = '1'"
     elif required == 'false':
         query += " AND IsClientInput = '0'"
-    
+
     query += " ORDER BY CategoryCode, DisplayOrder"
-    
+
     with engine.connect() as conn:
         rows = conn.execute(text(query), params).fetchall()
         parameters = []
         for r in rows:
-            # ✅ THE FIX: Swap English with Farsi if in FA mode
             display_name = r[3]
             if lang == 'fa' and r[12] and str(r[12]).strip():
                 display_name = r[12]
@@ -370,7 +396,7 @@ def get_parameters():
                 'definitionId': r[0],
                 'categoryCode': r[1],
                 'parameterCode': r[2],
-                'parameterName': display_name, 
+                'parameterName': display_name,
                 'parameterType': r[4],
                 'unit': r[5],
                 'isClientInput': str(r[6]) == '1' if r[6] is not None else False,
@@ -546,13 +572,6 @@ def get_parameters_by_category(category_code):
 
 @api_bp.route('/parameters/import', methods=['POST'])
 def import_parameters_csv():
-    """
-    Bulk import EngineeringParameterDefinition rows.
-
-    Natural key: (CategoryCode, ParameterCode) scoped to current tenant.
-    Strict tenant match — no OR TenantID IS NULL (per security rule).
-    Super-admin (tenant 0) is rejected.
-    """
     file = request.files.get('file')
     if not file:
         return jsonify({'success': False, 'error': 'No file uploaded'}), 400
@@ -607,7 +626,6 @@ def import_parameters_csv():
                     'ModifiedDateKey':    today_key,
                 }
 
-                # Only assign GUID + CreatedDateKey for genuinely new rows.
                 existed = conn.execute(
                     text("SELECT COUNT(*) FROM t_EngineeringParameterDefinition "
                          "WHERE CategoryCode = :c AND ParameterCode = :p AND TenantID = :t"),
@@ -647,10 +665,6 @@ def import_parameters_csv():
 
 @api_bp.route('/parameters/export')
 def export_parameters_csv():
-    """
-    Export EngineeringParameterDefinition for current tenant.
-    Super-admin (0) sees all (read-only convenience; import is blocked for 0).
-    """
     tenant_id = session.get('tenant_id', 1)
     engine = get_engine()
 
@@ -676,6 +690,7 @@ def export_parameters_csv():
          'DefaultValue', 'ValidationRules', 'DisplayOrder', 'IsActive'],
         'engineering_parameters.csv',
     )
+
 
 # ==================== ROUTINGS & WORK INSTRUCTIONS ====================
 
@@ -1048,17 +1063,6 @@ def delete_routing_instruction(instruction_id):
 
 @api_bp.route('/routings/import', methods=['POST'])
 def import_routings_csv():
-    """
-    Bulk import t_WorkCenterRouting rows.
-
-    t_WorkCenterRouting has NO TenantID column. Tenant isolation is enforced
-    by pre-validating every ProductID and WorkCenterID in the file belongs
-    to the current tenant, in a single batched SELECT per master table.
-    Rows referencing a foreign-tenant product/work center are skipped with
-    an error message, not silently written.
-
-    Natural key (no PK on the table): (ProductID, WorkCenterID, OperationSequence).
-    """
     file = request.files.get('file')
     if not file:
         return jsonify({'success': False, 'error': 'No file uploaded'}), 400
@@ -1075,7 +1079,6 @@ def import_routings_csv():
     except ValueError as e:
         return jsonify({'success': False, 'error': str(e)}), 400
 
-    # ---- Pass 1: collect all distinct ProductIDs and WorkCenterIDs ----
     rows_cache = []
     product_ids = set()
     work_center_ids = set()
@@ -1092,7 +1095,6 @@ def import_routings_csv():
     valid_products = set()
     valid_work_centers = set()
 
-    # ---- Pass 2: batched tenant-validation queries ----
     with engine.connect() as conn:
         if product_ids:
             placeholders = ','.join(f':p{i}' for i in range(len(product_ids)))
@@ -1120,7 +1122,6 @@ def import_routings_csv():
             ).fetchall()
             valid_work_centers = {row[0] for row in rows}
 
-        # ---- Pass 3: upsert with validation ----
         inserted = updated = skipped = 0
         errors = []
 
@@ -1154,26 +1155,19 @@ def import_routings_csv():
                     skipped += 1
                     continue
 
-                # Tenant guard — reject rows referencing another tenant's masters.
                 if pid not in valid_products:
-                    errors.append(
-                        f'Line {line_no}: Product {pid!r} not found in your tenant'
-                    )
+                    errors.append(f'Line {line_no}: Product {pid!r} not found in your tenant')
                     skipped += 1
                     continue
                 if wc not in valid_work_centers:
-                    errors.append(
-                        f'Line {line_no}: Work center {wc!r} not found in your tenant'
-                    )
+                    errors.append(f'Line {line_no}: Work center {wc!r} not found in your tenant')
                     skipped += 1
                     continue
 
                 try:
                     seq = int(float(seq_raw))
                 except (ValueError, TypeError):
-                    errors.append(
-                        f'Line {line_no}: OperationSequence {seq_raw!r} is not a number'
-                    )
+                    errors.append(f'Line {line_no}: OperationSequence {seq_raw!r} is not a number')
                     skipped += 1
                     continue
 
@@ -1189,13 +1183,9 @@ def import_routings_csv():
                 result = upsert_row(
                     conn,
                     't_WorkCenterRouting',
-                    {
-                        'ProductID': pid,
-                        'WorkCenterID': wc,
-                        'OperationSequence': seq
-                    },
+                    {'ProductID': pid, 'WorkCenterID': wc, 'OperationSequence': seq},
                     data,
-                    tenant_id=None,  # table has no TenantID column
+                    tenant_id=None,
                 )
                 if result == 'inserted':
                     inserted += 1
@@ -1219,7 +1209,6 @@ def import_routings_csv():
 
 @api_bp.route('/routings/export')
 def export_routings():
-    """Export routings scoped to the current tenant via the parent product."""
     tenant_id = session.get('tenant_id', 1)
     engine = get_engine()
     with engine.connect() as conn:
@@ -1245,7 +1234,6 @@ def export_routings():
 
 @api_bp.route('/bom')
 def get_bom_for_product():
-    """Get BOM components for a product (used by Join Map)."""
     product_id = request.args.get('product_id')
     if not product_id:
         return jsonify([])
@@ -1279,48 +1267,53 @@ def get_bom_for_product():
 
 def generate_eco_number():
     year = datetime.now().year
+    tenant_id = session.get('tenant_id', 1)
     engine = get_engine()
     with engine.connect() as conn:
-        count = conn.execute(text("""
-            SELECT COUNT(*) FROM t_ECO 
-            WHERE ECONumber LIKE :pattern
-        """), {'pattern': f'ECO-{year}-%'}).fetchone()[0]
-        next_num = count + 1
-        return f"ECO-{year}-{str(next_num).zfill(3)}"
+        if tenant_id == 0:
+            count = conn.execute(text("""
+                SELECT COUNT(*) FROM t_ECO WHERE ECONumber LIKE :pattern
+            """), {'pattern': f'ECO-{year}-%'}).scalar() or 0
+        else:
+            count = conn.execute(text("""
+                SELECT COUNT(*) FROM t_ECO
+                WHERE ECONumber LIKE :pattern
+                  AND (TenantID = :tenant_id OR :tenant_id = 0)
+            """), {'pattern': f'ECO-{year}-%', 'tenant_id': tenant_id}).scalar() or 0
+    return f"ECO-{year}-{str(count + 1).zfill(3)}"
 
 
 @api_bp.route('/eco')
 def get_eco_list():
-    industry, project_id = get_industry_and_project(request)
+    tenant_id = session.get('tenant_id', 1)
     status = request.args.get('status')
     priority = request.args.get('priority')
     product_id = request.args.get('product_id')
 
     engine = get_engine()
     query = """
-        SELECT ECOID, ECONumber, Title, Description, AffectedProductID,
-               Reason, Priority, Status, RequestedBy, RequestedDateKey,
-               ApprovedBy, ApprovedDateKey, ImplementedBy, ImplementedDateKey,
-               ImpactAnalysis, RiskAssessment, ProjectID
-        FROM t_ECO
-        WHERE (DemoIndustryCode = :industry OR DemoIndustryCode IS NULL)
+        SELECT e.ECOID, e.ECONumber, e.Title, e.Description, e.AffectedProductID,
+               e.Reason, e.Priority, e.Status, e.RequestedBy, e.RequestedDateKey,
+               e.ApprovedBy, e.ApprovedDateKey, e.ImplementedBy, e.ImplementedDateKey,
+               e.ImpactAnalysis, e.RiskAssessment, e.ProjectID,
+               p.descEnglish, p.descFarsi
+        FROM t_ECO e
+        LEFT JOIN t_Product p ON p.ProductId = e.AffectedProductID
+        WHERE (e.TenantID = :tenant_id OR :tenant_id = 0)
     """
-    params = {'industry': industry}
+    params = {'tenant_id': tenant_id}
 
-    if project_id and project_id != 'All' and project_id != '':
-        query += " AND ProjectID = :project"
-        params['project'] = project_id
     if status:
-        query += " AND Status = :status"
+        query += " AND e.Status = :status"
         params['status'] = status
     if priority:
-        query += " AND Priority = :priority"
+        query += " AND e.Priority = :priority"
         params['priority'] = priority
     if product_id:
-        query += " AND AffectedProductID = :product"
+        query += " AND e.AffectedProductID = :product"
         params['product'] = product_id
 
-    query += " ORDER BY RequestedDateKey DESC, ECOID DESC"
+    query += " ORDER BY e.RequestedDateKey DESC, e.ECOID DESC"
 
     with engine.connect() as conn:
         rows = conn.execute(text(query), params).fetchall()
@@ -1335,29 +1328,36 @@ def get_eco_list():
             'status': r[7],
             'requestedBy': r[8],
             'requestedDateKey': r[9],
+            'requestedDateFormatted': _format_doc_date(r[9]),
             'approvedBy': r[10],
             'approvedDateKey': r[11],
             'implementedBy': r[12],
             'implementedDateKey': r[13],
             'impactAnalysis': r[14],
             'riskAssessment': r[15],
-            'projectId': r[16]
+            'projectId': r[16],
+            'affectedProductName': r[17],
+            'affectedProductNameLocal': r[18]
         } for r in rows]
     return jsonify(eco_list)
 
 
 @api_bp.route('/eco/<string:eco_id>')
 def get_eco_detail(eco_id):
+    tenant_id = session.get('tenant_id', 1)
     engine = get_engine()
     with engine.connect() as conn:
         row = conn.execute(text("""
-            SELECT ECOID, ECONumber, Title, TitleLocal, Description, DescriptionLocal,
-                   AffectedProductID, Reason, Priority, Status, RequestedBy, RequestedDateKey,
-                   ApprovedBy, ApprovedDateKey, ImplementedBy, ImplementedDateKey,
-                   ImpactAnalysis, RiskAssessment, ProjectID
-            FROM t_ECO
-            WHERE ECOID = :id
-        """), {'id': eco_id}).fetchone()
+            SELECT e.ECOID, e.ECONumber, e.Title, e.TitleLocal, e.Description, e.DescriptionLocal,
+                   e.AffectedProductID, e.Reason, e.Priority, e.Status, e.RequestedBy, e.RequestedDateKey,
+                   e.ApprovedBy, e.ApprovedDateKey, e.ImplementedBy, e.ImplementedDateKey,
+                   e.ImpactAnalysis, e.RiskAssessment, e.ProjectID,
+                   p.descEnglish, p.descFarsi
+            FROM t_ECO e
+            LEFT JOIN t_Product p ON p.ProductId = e.AffectedProductID
+            WHERE e.ECOID = :id
+              AND (e.TenantID = :tenant_id OR :tenant_id = 0)
+        """), {'id': eco_id, 'tenant_id': tenant_id}).fetchone()
         if not row:
             return jsonify({'error': 'ECO not found'}), 404
         return jsonify({
@@ -1373,38 +1373,35 @@ def get_eco_detail(eco_id):
             'status': row[9],
             'requestedBy': row[10],
             'requestedDateKey': row[11],
+            'requestedDateFormatted': _format_doc_date(row[11]),
             'approvedBy': row[12],
             'approvedDateKey': row[13],
             'implementedBy': row[14],
             'implementedDateKey': row[15],
             'impactAnalysis': row[16],
             'riskAssessment': row[17],
-            'projectId': row[18]
+            'projectId': row[18],
+            'affectedProductName': row[19],
+            'affectedProductNameLocal': row[20]
         })
 
 
 @api_bp.route('/eco/stats')
 def eco_stats():
-    industry, project_id = get_industry_and_project(request)
+    tenant_id = session.get('tenant_id', 1)
     engine = get_engine()
-    query = """
-        SELECT 
-            COUNT(*) as total,
-            SUM(CASE WHEN Status = 'Draft' THEN 1 ELSE 0 END) as draft,
-            SUM(CASE WHEN Status = 'Review' THEN 1 ELSE 0 END) as review,
-            SUM(CASE WHEN Status = 'Approved' THEN 1 ELSE 0 END) as approved,
-            SUM(CASE WHEN Status = 'Implemented' THEN 1 ELSE 0 END) as implemented,
-            SUM(CASE WHEN Status = 'Rejected' THEN 1 ELSE 0 END) as rejected
-        FROM t_ECO
-        WHERE (DemoIndustryCode = :industry OR DemoIndustryCode IS NULL)
-    """
-    params = {'industry': industry}
-    if project_id and project_id != 'All' and project_id != '':
-        query += " AND ProjectID = :project"
-        params['project'] = project_id
-
     with engine.connect() as conn:
-        row = conn.execute(text(query), params).fetchone()
+        row = conn.execute(text("""
+            SELECT
+                COUNT(*)                                              AS total,
+                SUM(CASE WHEN Status = 'Draft'       THEN 1 ELSE 0 END) AS draft,
+                SUM(CASE WHEN Status = 'Review'      THEN 1 ELSE 0 END) AS review,
+                SUM(CASE WHEN Status = 'Approved'    THEN 1 ELSE 0 END) AS approved,
+                SUM(CASE WHEN Status = 'Implemented' THEN 1 ELSE 0 END) AS implemented,
+                SUM(CASE WHEN Status = 'Rejected'    THEN 1 ELSE 0 END) AS rejected
+            FROM t_ECO
+            WHERE (TenantID = :tenant_id OR :tenant_id = 0)
+        """), {'tenant_id': tenant_id}).fetchone()
     return jsonify({
         'total': row[0] or 0,
         'draft': row[1] or 0,
@@ -1613,10 +1610,9 @@ def bom_tree(product_id):
     effectivity_date = request.args.get('effectivity_date')
     engine = get_engine()
     today_key = str(int(datetime.now().strftime('%Y%m%d')))
-    lang = session.get('lang', 'en') # <--- Get language HERE
+    lang = session.get('lang', 'en')
 
     with engine.connect() as conn:
-        # (Project check logic remains exactly the same)
         if project_id and project_id not in ('All', ''):
             project_list = [x.strip() for x in project_id.split(',') if x.strip()]
             placeholders = ','.join([f':p{i}' for i in range(len(project_list))])
@@ -1651,16 +1647,15 @@ def bom_tree(product_id):
             for row in rows:
                 if effectivity_date and row[5] and str(row[5]) > effectivity_date:
                     continue
-                
-                # ✅ THE FIX: Strict check
-                display_name = row[1] # English default
+
+                display_name = row[1]
                 if lang == 'fa' and row[2] and str(row[2]).strip() != '':
                     display_name = row[2]
 
                 children.append({
                     'id': row[7],
                     'component_id': row[0],
-                    'name': display_name, # Use the swapped name
+                    'name': display_name,
                     'quantity': float(row[3]) if row[3] else 0,
                     'scrap_factor': row[4],
                     'effectivity': row[5],
@@ -1673,6 +1668,7 @@ def bom_tree(product_id):
         tree = build_tree(conn, product_id)
 
     return jsonify(tree)
+
 
 @api_bp.route('/component', methods=['POST'])
 def add_component():
@@ -1741,17 +1737,6 @@ def where_used(component_id):
 
 @api_bp.route('/import', methods=['POST'])
 def import_bom_csv():
-    """
-    Bulk import t_BOM rows.
-
-    t_BOM HAS TenantID (NOT NULL). Upsert key is
-    (ParentProductID, ComponentProductID, TenantID) — BOM rows for the same
-    parent+component may legitimately exist for different tenants.
-    TenantID is written from session only, never from the CSV.
-
-    Parent and component products are batch-validated against the current
-    tenant in one SELECT each, before any row is touched.
-    """
     file = request.files.get('file')
     if not file:
         return jsonify({'success': False, 'error': 'No file uploaded'}), 400
@@ -1768,7 +1753,6 @@ def import_bom_csv():
     except ValueError as e:
         return jsonify({'success': False, 'error': str(e)}), 400
 
-    # ---- Pass 1: collect all referenced product IDs ----
     rows_cache = []
     referenced_ids = set()
     for line_no, row in enumerate(reader, start=2):
@@ -1796,7 +1780,6 @@ def import_bom_csv():
             ).fetchall()
             valid_ids = {row[0] for row in rows}
 
-        # ---- Pass 2: upsert with validation ----
         inserted = updated = skipped = 0
         errors = []
 
@@ -1819,15 +1802,11 @@ def import_bom_csv():
                     skipped += 1
                     continue
                 if parent not in valid_ids:
-                    errors.append(
-                        f'Line {line_no}: parent product {parent!r} not found in your tenant'
-                    )
+                    errors.append(f'Line {line_no}: parent product {parent!r} not found in your tenant')
                     skipped += 1
                     continue
                 if component not in valid_ids:
-                    errors.append(
-                        f'Line {line_no}: component product {component!r} not found in your tenant'
-                    )
+                    errors.append(f'Line {line_no}: component product {component!r} not found in your tenant')
                     skipped += 1
                     continue
 
@@ -1843,13 +1822,9 @@ def import_bom_csv():
                 result = upsert_row(
                     conn,
                     't_BOM',
-                    {
-                        'ParentProductID': parent,
-                        'ComponentProductID': component,
-                        'TenantID': tenant_id
-                    },
+                    {'ParentProductID': parent, 'ComponentProductID': component, 'TenantID': tenant_id},
                     data,
-                    tenant_id=tenant_id,  # injects on INSERT too
+                    tenant_id=tenant_id,
                 )
                 if result == 'inserted':
                     inserted += 1
@@ -1873,7 +1848,6 @@ def import_bom_csv():
 
 @api_bp.route('/export/<string:product_id>')
 def export_bom_csv(product_id):
-    """Export a product's BOM, scoped to the current tenant."""
     tenant_id = session.get('tenant_id', 1)
     engine = get_engine()
     with engine.connect() as conn:
@@ -1928,14 +1902,12 @@ def bom_stats():
               {project_filter}
         """), params).fetchone()[0]
 
-        # D1 fix — t_ECO instead of t_ChangeOrder
         pending_ecos = conn.execute(
             text("SELECT COUNT(*) FROM t_ECO WHERE Status IN ('Draft', 'Review') "
                  "AND (DemoIndustryCode = :industry OR DemoIndustryCode IS NULL)"),
             {'industry': industry}
         ).fetchone()[0]
 
-        # D3 fix — CheckedOutBy
         locked_docs = conn.execute(text("""
             SELECT COUNT(*) FROM t_EngineeringDocument
             WHERE CheckedOutBy IS NOT NULL
@@ -2004,7 +1976,6 @@ def component_summary(component_id):
                 dk = int(last_batch[1])
                 summary['quality']['last_inspection_date'] = f"{dk//10000}-{(dk%10000)//100:02d}-{dk%100:02d}"
 
-        # t_PurchaseOrderDetail EXISTS (schema confirms). Keep detail join.
         open_pos = conn.execute(text('''
             SELECT COUNT(DISTINCT po.PurchaseOrderID) FROM t_PurchaseOrder po
             JOIN t_PurchaseOrderDetail pod ON po.PurchaseOrderID = pod.PurchaseOrderID
@@ -2157,6 +2128,243 @@ def get_product(product_id):
     return jsonify(product)
 
 
+@api_bp.route('/products/<string:product_id>/profile')
+def get_product_profile(product_id):
+    industry = session.get('demo_industry', 'valve')
+    lang = session.get('lang', 'en')
+    engine = get_engine()
+
+    def _num(value):
+        if value is None or value == '':
+            return None
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return None
+
+    def _localized(en_value, fa_value, alt_fa=None):
+        if lang == 'fa':
+            return (fa_value or '').strip() or (alt_fa or '').strip() or en_value or ''
+        return en_value or (fa_value or '').strip() or (alt_fa or '').strip() or ''
+
+    def _rows(sql, params):
+        try:
+            return conn.execute(text(sql), params).fetchall()
+        except Exception as exc:
+            print(f"product profile query failed: {exc}")
+            return []
+
+    with engine.connect() as conn:
+        row = conn.execute(text("""
+            SELECT p.*,
+                   c.CategoryCode AS CatCode, c.CategoryName AS CatName,
+                   c.CategoryNameLocal AS CatNameLocal,
+                   c.Description AS CatDescription,
+                   c.DescriptionLocal AS CatDescriptionLocal
+            FROM t_Product p
+            LEFT JOIN t_ProductCategory c ON p.ProductCategoryCode = c.CategoryCode
+            WHERE p.ProductId = :pid
+              AND (p.DemoIndustryCode = :industry OR p.DemoIndustryCode IS NULL)
+        """), {'pid': product_id, 'industry': industry}).fetchone()
+
+        if not row:
+            return jsonify({'error': 'Product not found'}), 404
+
+        m = row._mapping
+        params = {'pid': product_id, 'industry': industry}
+
+        bom_rows = _rows("""
+            SELECT b.ComponentProductID AS pid,
+                   p.descEnglish AS name_en, p.descFarsi AS name_fa,
+                   p.ProductNameLocal AS name_local, p.UOM AS uom,
+                   b.Quantity AS qty, b.OperationSequence AS op_seq,
+                   b.ScrapFactor AS scrap_factor, b.Status AS status
+            FROM t_BOM b
+            LEFT JOIN t_Product p ON b.ComponentProductID = p.ProductId
+            WHERE b.ParentProductID = :pid
+              AND (b.DemoIndustryCode = :industry OR b.DemoIndustryCode IS NULL)
+            ORDER BY TRY_CAST(b.OperationSequence AS INT), b.ComponentProductID
+        """, params)
+
+        where_rows = _rows("""
+            SELECT b.ParentProductID AS pid,
+                   p.descEnglish AS name_en, p.descFarsi AS name_fa,
+                   p.ProductNameLocal AS name_local,
+                   b.Quantity AS qty, b.Status AS status
+            FROM t_BOM b
+            LEFT JOIN t_Product p ON b.ParentProductID = p.ProductId
+            WHERE b.ComponentProductID = :pid
+              AND (b.DemoIndustryCode = :industry OR b.DemoIndustryCode IS NULL)
+            ORDER BY b.ParentProductID
+        """, params)
+
+        inventory_rows = _rows("""
+            SELECT WarehouseID, Qty, UnitCost, Currency, Status, DateKey, BatchNumber
+            FROM t_InventoryOnHand
+            WHERE ProductID = :pid
+              AND (DemoIndustryCode = :industry OR DemoIndustryCode IS NULL)
+            ORDER BY WarehouseID, DateKey
+        """, params)
+
+        supplier_rows = _rows("""
+            SELECT sp.SupplierPriceID, sp.SupplierID,
+                   s.SupplierName AS supplier_en,
+                   s.SupplierNameLocal AS supplier_local,
+                   sp.Currency, sp.UnitPrice, sp.MinQty, sp.LeadTimeDays,
+                   sp.EffectiveDateKey, sp.ExpiryDateKey, sp.IsPreferred
+            FROM t_SupplierPrice sp
+            LEFT JOIN t_Suppliers s ON sp.SupplierID = s.SupplierID
+            WHERE sp.ProductID = :pid
+              AND (sp.DemoIndustryCode = :industry OR sp.DemoIndustryCode IS NULL)
+            ORDER BY CASE WHEN sp.IsPreferred IN ('1', 'Yes', 'yes', 'True', 'true')
+                          THEN 0 ELSE 1 END,
+                     TRY_CAST(sp.UnitPrice AS DECIMAL(18,4))
+        """, params)
+
+        price_history_rows = _rows("""
+            SELECT PriceID, Price, Currency, PriceType, EffectiveDateKey,
+                   ExpiryDateKey, CreatedDateKey, Notes
+            FROM t_ProductPriceHistory
+            WHERE ProductID = :pid
+              AND (DemoIndustryCode = :industry OR DemoIndustryCode IS NULL)
+            ORDER BY TRY_CAST(EffectiveDateKey AS INT) DESC
+        """, params)
+
+        project_rows = _rows("""
+            SELECT pp.ProjectID, pr.ProjectName AS project_en,
+                   pr.ProjectNameLocal AS project_local,
+                   pp.RequiredQuantity, pp.Status, pp.DeliveryDateKey,
+                   pp.InstallationSequence, pp.SiteLocation
+            FROM t_ProjectProducts pp
+            LEFT JOIN t_Project pr ON pp.ProjectID = pr.ProjectID
+            WHERE pp.ProductID = :pid
+              AND (pp.DemoIndustryCode = :industry OR pp.DemoIndustryCode IS NULL)
+            ORDER BY pp.ProjectID
+        """, params)
+
+        bom = [{
+            'product_id': r[0],
+            'name': _localized(r[1], r[3], r[2]),
+            'uom': r[4] or '',
+            'quantity': _num(r[5]),
+            'operation_sequence': r[6],
+            'scrap_factor': _num(r[7]),
+            'status': r[8] or '',
+        } for r in bom_rows]
+
+        where_used = [{
+            'product_id': r[0],
+            'name': _localized(r[1], r[3], r[2]),
+            'quantity': _num(r[4]),
+            'status': r[5] or '',
+        } for r in where_rows]
+
+        inventory = [{
+            'warehouse_id': r[0] or '',
+            'quantity': _num(r[1]),
+            'unit_cost': _num(r[2]),
+            'currency': r[3] or '',
+            'status': r[4] or '',
+            'date_key': r[5],
+            'batch_number': r[6] or '',
+        } for r in inventory_rows]
+
+        supplier_prices = [{
+            'supplier_price_id': r[0],
+            'supplier_id': r[1] or '',
+            'supplier_name': _localized(r[2], r[3]),
+            'currency': r[4] or '',
+            'unit_price': _num(r[5]),
+            'min_qty': r[6],
+            'lead_time_days': r[7],
+            'effective_date_key': r[8],
+            'expiry_date_key': r[9],
+            'is_preferred': str(r[10] or '') in ('1', 'Yes', 'yes', 'True', 'true'),
+        } for r in supplier_rows]
+
+        price_history = [{
+            'price_id': r[0],
+            'price': _num(r[1]),
+            'currency': r[2] or '',
+            'price_type': r[3] or '',
+            'effective_date_key': r[4],
+            'expiry_date_key': r[5],
+            'created_date_key': r[6],
+            'notes': r[7] or '',
+        } for r in price_history_rows]
+
+        projects = [{
+            'project_id': r[0],
+            'name': _localized(r[1], r[2]),
+            'required_quantity': _num(r[3]),
+            'status': r[4] or '',
+            'delivery_date_key': r[5],
+            'installation_sequence': r[6],
+            'site_location': r[7] or '',
+        } for r in project_rows]
+
+        on_hand_qty = sum(item['quantity'] or 0 for item in inventory)
+
+        product = {
+            'product_id': m['ProductId'],
+            'name': _localized(m['descEnglish'], m['ProductNameLocal'], m['descFarsi']),
+            'name_en': m['descEnglish'] or '',
+            'name_fa': (m['ProductNameLocal'] or '').strip() or m['descFarsi'] or '',
+            'uom': m['UOM'] or '',
+            'standard_cost': _num(m['StandardCost']),
+            'currency': m['Currency'] or 'USD',
+            'procurement_type': m['ProcurementType'] or '',
+            'lead_time': m['LeadTime'],
+            'min_order_qty': m['MinOrderQty'],
+            'safety_stock': m['SafetyStock'],
+            'batch_size': m['BatchSize'],
+            'scrap_factor': _num(m['ScrapFactor']),
+            'is_manufactured': str(m['IsManufactured'] or '') == '1',
+            'is_engineering_item': str(m['IsEngineeringItem'] or '') == '1',
+            'is_configurable': str(m['IsConfigurable'] or '') == '1',
+            'inspection_required': str(m['InspectionRequired'] or '') == '1',
+            'quality_risk_level': m['QualityRiskLevel'] or '',
+            'quality_criticality': m['QualityCriticality'] or '',
+            'costing_method': m['CostingMethod'] or '',
+            'planning_priority': m['PlanningPriority'] or '',
+            'planning_time_fence_days': m['PlanningTimeFenceDays'] or '',
+            'demand_time_fence_days': m['DemandTimeFenceDays'] or '',
+            'warranty_months': m['WarrantyMonths'] or '',
+            'technical_drawing': m['TechnicalDrawing'] or '',
+            'default_warehouse_id': m['DefaultWarehouseID'] or '',
+            'default_supplier_id': m['DefaultSupplierID'] or '',
+            'rahkaran_part_id': m['RahkaranPartID'],
+            'quick_notes': _localized(m['QuickNotes'], m['QuickNotesLocal']),
+            'critical_quality_points': _localized(
+                m['CriticalQualityPoints'], m['CriticalQualityPointsLocal']),
+            'category_code': m['ProductCategoryCode'] or '',
+            'category_name': _localized(m['CatName'], m['CatNameLocal']) if m['ProductCategoryCode'] else '',
+            'category_description': _localized(
+                m['CatDescription'], m['CatDescriptionLocal']) if m['ProductCategoryCode'] else '',
+            'created_at': m['created_at'] or '',
+            'updated_at': m['updated_at'] or '',
+            'modified_by': m['modified_by'] or '',
+            'demo_industry_code': m['DemoIndustryCode'] or '',
+        }
+
+        return jsonify({
+            'product': product,
+            'bom': bom,
+            'where_used': where_used,
+            'inventory': inventory,
+            'supplier_prices': supplier_prices,
+            'price_history': price_history,
+            'projects': projects,
+            'stats': {
+                'bom_count': len(bom),
+                'where_used_count': len(where_used),
+                'on_hand_qty': round(on_hand_qty, 4),
+                'supplier_count': len(supplier_prices),
+                'project_count': len(projects),
+            },
+        })
+
+
 @api_bp.route('/products/stats')
 def product_stats():
     industry = session.get('demo_industry', 'valve')
@@ -2277,13 +2485,6 @@ def delete_product(product_id):
 
 @api_bp.route('/products/import', methods=['POST'])
 def import_products_csv():
-    """
-    Bulk import t_Product rows, 13-column round-trip set.
-
-    Natural key: ProductId (already the PK). Strict tenant match on existence.
-    TenantID is written from session; DemoIndustryCode is not written.
-    Missing CSV cells default gracefully (empty string, 0).
-    """
     file = request.files.get('file')
     if not file:
         return jsonify({'success': False, 'error': 'No file uploaded'}), 400
@@ -2309,7 +2510,6 @@ def import_products_csv():
         return default if value is None else str(value).strip()
 
     def _num_str(row, key, default='0'):
-        """Numeric column stored as nvarchar. Coerce '10'/'10.0'/'' to '10'."""
         value = row.get(key)
         if value is None:
             return default
@@ -2378,7 +2578,6 @@ def import_products_csv():
 
 @api_bp.route('/products/export')
 def export_products_csv():
-    """Export t_Product with the 13-column round-trip set."""
     tenant_id = session.get('tenant_id', 1)
     engine = get_engine()
     with engine.connect() as conn:
@@ -2418,6 +2617,7 @@ def document_stats():
     doc_type = request.args.get('doc_type')
     project = request.args.get('project')
     checkout = request.args.get('checkout_status')
+    search = (request.args.get('search') or '').strip()
     engine = get_engine()
 
     def count_by_status(stat, conn):
@@ -2429,10 +2629,30 @@ def document_stats():
         if project:
             q += " AND ProjectID = :proj"
             params['proj'] = project
+        if search:
+            q += " AND (DocumentNumber LIKE :search OR Title LIKE :search)"
+            params['search'] = f'%{search}%'
         if checkout == 'checked_out':
             q += " AND CheckedOutBy IS NOT NULL"
         elif checkout == 'available':
             q += " AND CheckedOutBy IS NULL"
+        if project_id and project_id != 'All' and project_id != '':
+            q += " AND ProjectID = :proj"
+            params['proj'] = project_id
+        return conn.execute(text(q), params).fetchone()[0]
+
+    def count_checked_out(conn):
+        q = "SELECT COUNT(*) FROM t_EngineeringDocument WHERE CheckedOutBy IS NOT NULL AND (DemoIndustryCode = :industry OR DemoIndustryCode IS NULL)"
+        params = {'industry': industry}
+        if doc_type:
+            q += " AND DocumentType = :type"
+            params['type'] = doc_type
+        if project:
+            q += " AND ProjectID = :proj"
+            params['proj'] = project
+        if search:
+            q += " AND (DocumentNumber LIKE :search OR Title LIKE :search)"
+            params['search'] = f'%{search}%'
         if project_id and project_id != 'All' and project_id != '':
             q += " AND ProjectID = :proj"
             params['proj'] = project_id
@@ -2443,12 +2663,7 @@ def document_stats():
         under_review = count_by_status('Under Review', conn)
         approved = count_by_status('Approved', conn)
         obsolete = count_by_status('Obsolete', conn)
-        # D3 fix — CheckedOutBy
-        checked_out = conn.execute(text('''
-            SELECT COUNT(*) FROM t_EngineeringDocument
-            WHERE CheckedOutBy IS NOT NULL
-              AND (DemoIndustryCode = :industry OR DemoIndustryCode IS NULL)
-        '''), {'industry': industry}).fetchone()[0]
+        checked_out = count_checked_out(conn)
 
     return jsonify({'draft': draft, 'underReview': under_review, 'approved': approved,
                     'obsolete': obsolete, 'checkedOut': checked_out})
@@ -2461,10 +2676,12 @@ def get_documents():
     status = request.args.get('status')
     checkout = request.args.get('checkout_status')
     project = request.args.get('project')
+    search = (request.args.get('search') or '').strip()
 
     query = '''
         SELECT DocumentID, DocumentNumber, Title, Revision, Status,
-               CheckedOutBy, CheckedOutDate, LastModified, DocumentType, ProjectID
+               CheckedOutBy, CheckedOutDate, LastModified, DocumentType, ProjectID,
+               FilePath, FileName, CreatedDateKey
         FROM t_EngineeringDocument
         WHERE (DemoIndustryCode = :industry OR DemoIndustryCode IS NULL)
     '''
@@ -2485,6 +2702,9 @@ def get_documents():
     if project_id and project_id != 'All' and project_id != '':
         query += ' AND ProjectID = :proj'
         params['proj'] = project_id
+    if search:
+        query += ' AND (DocumentNumber LIKE :search OR Title LIKE :search)'
+        params['search'] = f'%{search}%'
 
     engine = get_engine()
     with engine.connect() as conn:
@@ -2497,9 +2717,15 @@ def get_documents():
             'status': r[4],
             'checkedOutBy': r[5],
             'checkedOutDate': r[6],
+            'checkedOutDateFormatted': _format_doc_date(r[6]),
             'lastModified': r[7],
+            'lastModifiedFormatted': _format_doc_date(r[7]),
             'docType': r[8],
-            'projectId': r[9]
+            'projectId': r[9],
+            'filePath': r[10],
+            'fileName': r[11],
+            'createdDateKey': r[12],
+            'createdDateFormatted': _format_doc_date(r[12]),
         } for r in rows]
     return jsonify(docs)
 
@@ -2523,9 +2749,14 @@ def get_document(doc_id):
             'status': row[8],
             'checkedOutBy': row[17] if len(row) > 17 else None,
             'checkedOutDate': row[18] if len(row) > 18 else None,
+            'checkedOutDateFormatted': _format_doc_date(row[18]) if len(row) > 18 else None,
             'fileName': row[19] if len(row) > 19 else '',
             'filePath': row[7],
             'docType': row[4],
+            'createdDateKey': row[13] if len(row) > 13 else None,
+            'createdDateFormatted': _format_doc_date(row[13]) if len(row) > 13 else None,
+            'lastModified': row[20] if len(row) > 20 else None,
+            'lastModifiedFormatted': _format_doc_date(row[20]) if len(row) > 20 else None,
             'projectId': row[21] if len(row) > 21 else None,
             'notes': row[14]
         }
@@ -2572,6 +2803,12 @@ def create_document():
         })
         conn.commit()
     return jsonify({'success': True, 'message': 'Document created', 'documentId': new_id})
+
+
+@api_bp.route('/documents/upload', methods=['POST'])
+def upload_document_alias():
+    """Alias for POST /documents — the frontend historically posted here."""
+    return create_document()
 
 
 @api_bp.route('/documents/<string:doc_id>/checkout', methods=['POST'])
@@ -2622,7 +2859,6 @@ def checkin_document(doc_id):
             '''), {'new_rev': new_rev, 'fname': filename, 'fpath': file_path,
                    'date': datetime.now().isoformat(), 'id': doc_id})
 
-            # t_DocumentRevisions PK is RevisionID (nvarchar)
             conn.execute(text('''
                 INSERT INTO t_DocumentRevisions
                 (RevisionID, DocumentID, RevisionNumber, ChangeReason, FilePath, CreatedDate)
@@ -2639,9 +2875,26 @@ def checkin_document(doc_id):
     return jsonify({'success': True, 'message': 'Checked in'})
 
 
+# ---------- Share (single implementation) ----------
+
 @api_bp.route('/documents/<string:doc_id>/share', methods=['POST'])
 def share_document(doc_id):
+    import hashlib
+    import secrets
+
+    tenant_id = session.get('tenant_id', 1)
+    if tenant_id == 0:
+        return jsonify({'error': 'Super Admin cannot share documents. Switch to a tenant.'}), 400
+
     data = request.get_json(silent=True) or {}
+
+    recipient_name = (data.get('recipientName') or '').strip()
+    if not recipient_name:
+        return jsonify({'error': 'recipientName is required'}), 400
+
+    recipient_email = (data.get('recipientEmail') or '').strip() or None
+    purpose = (data.get('purpose') or '').strip() or 'For review'
+
     expiry = data.get('expiryDate') or data.get('externalExpiryDate')
     if not expiry:
         return jsonify({'error': 'expiryDate is required (YYYYMMDD or YYYY-MM-DD)'}), 400
@@ -2652,15 +2905,301 @@ def share_document(doc_id):
     except ValueError:
         return jsonify({'error': 'Invalid expiryDate; use YYYYMMDD or YYYY-MM-DD'}), 400
 
-    with get_engine().begin() as conn:
-        result = conn.execute(text('''
+    password = (data.get('password') or '').strip()
+    password_hash = hashlib.sha256(password.encode('utf-8')).hexdigest() if password else None
+
+    token = secrets.token_urlsafe(24)
+
+    engine = get_engine()
+    with engine.connect() as conn:
+        doc = conn.execute(text("""
+            SELECT DocumentID FROM t_EngineeringDocument
+            WHERE DocumentID = :id AND (TenantID = :t OR :t = 0)
+        """), {'id': doc_id, 't': tenant_id}).fetchone()
+        if not doc:
+            return jsonify({'error': 'Document not found for this tenant'}), 404
+
+        conn.execute(text("""
             UPDATE t_EngineeringDocument
-            SET IsExternallyShared = '1', ExternalExpiryDate = :date
-            WHERE DocumentID = :id AND TenantID = :tenant_id
-        '''), {'date': expiry, 'id': doc_id, 'tenant_id': _tenant_id()})
+            SET ShareToken = :tok, SharePassword = :pwd,
+                IsExternallyShared = '1', ExternalExpiryDate = :exp
+            WHERE DocumentID = :id AND (TenantID = :t OR :t = 0)
+        """), {'tok': token, 'pwd': password_hash, 'exp': expiry, 'id': doc_id, 't': tenant_id})
+
+        share_id = _new_id()
+        user_id = session.get('username') or session.get('user_id') or 'user'
+        conn.execute(text("""
+            INSERT INTO t_DocumentShareLog
+                (ShareLogID, DocumentID, TenantID, Token,
+                 RecipientName, RecipientEmail, Purpose,
+                 SharedBy, CreatedAt, ExpiresAt)
+            VALUES
+                (:sid, :did, :tid, :tok,
+                 :rname, :remail, :purpose,
+                 :sharedby, :sharedat, :expires)
+        """), {
+            'sid': share_id, 'did': doc_id, 'tid': tenant_id, 'tok': token,
+            'rname': recipient_name, 'remail': recipient_email, 'purpose': purpose,
+            'sharedby': user_id, 'sharedat': datetime.now().isoformat(),
+            'expires': expiry,
+        })
+        conn.commit()
+
+    share_url = request.host_url.rstrip('/') + '/api/bom/external/doc/' + token
+    return jsonify({
+        'success': True,
+        'shareId': share_id,
+        'token': token,
+        'url': share_url,
+        'expiresAt': expiry,
+        'passwordSet': bool(password_hash),
+        'recipientName': recipient_name,
+        'recipientEmail': recipient_email,
+        'purpose': purpose,
+    })
+
+
+@api_bp.route('/documents/<string:doc_id>/shares', methods=['GET'])
+def get_document_shares(doc_id):
+    tenant_id = session.get('tenant_id', 1)
+    engine = get_engine()
+    with engine.connect() as conn:
+        doc = conn.execute(text("""
+            SELECT DocumentID FROM t_EngineeringDocument
+            WHERE DocumentID = :id AND (TenantID = :t OR :t = 0)
+        """), {'id': doc_id, 't': tenant_id}).fetchone()
+        if not doc:
+            return jsonify({'error': 'Document not found for this tenant'}), 404
+
+        rows = conn.execute(text("""
+            SELECT ShareLogID, Token, RecipientName, RecipientEmail, Purpose,
+                   SharedBy, CreatedAt, ExpiresAt, RevokedAt
+            FROM t_DocumentShareLog
+            WHERE DocumentID = :id AND (TenantID = :t OR :t = 0)
+            ORDER BY CreatedAt DESC
+        """), {'id': doc_id, 't': tenant_id}).fetchall()
+
+    return jsonify([{
+        'shareId': r[0],
+        'token': r[1],
+        'recipientName': r[2],
+        'recipientEmail': r[3],
+        'purpose': r[4],
+        'sharedBy': r[5],
+        'sharedAt': r[6],
+        'sharedAtFormatted': _format_doc_date(r[6]),
+        'expiresAt': r[7],
+        'expiresAtFormatted': _format_doc_date(r[7]),
+        'revokedAt': r[8],
+        'revokedAtFormatted': _format_doc_date(r[8]),
+        'revoked': bool(r[8]),
+    } for r in rows])
+
+
+@api_bp.route('/documents/<string:doc_id>/revoke-share', methods=['POST'])
+def revoke_document_share(doc_id):
+    tenant_id = session.get('tenant_id', 1)
+    if tenant_id == 0:
+        return jsonify({'error': 'Super Admin cannot revoke. Switch to a tenant.'}), 400
+
+    engine = get_engine()
+    with engine.connect() as conn:
+        result = conn.execute(text("""
+            UPDATE t_EngineeringDocument
+            SET ShareToken = NULL, SharePassword = NULL,
+                IsExternallyShared = '0', ExternalExpiryDate = NULL
+            WHERE DocumentID = :id AND (TenantID = :t OR :t = 0)
+        """), {'id': doc_id, 't': tenant_id})
+        conn.commit()
         if result.rowcount == 0:
             return jsonify({'error': 'Document not found for this tenant'}), 404
-    return jsonify({'success': True, 'documentId': doc_id, 'expiryDate': expiry})
+
+        conn.execute(text("""
+            UPDATE t_DocumentShareLog
+            SET RevokedAt = :now
+            WHERE DocumentID = :id AND TenantID = :t AND RevokedAt IS NULL
+        """), {'now': datetime.now().isoformat(), 'id': doc_id, 't': tenant_id})
+        conn.commit()
+
+    return jsonify({'success': True})
+
+
+@api_bp.route('/documents/<string:doc_id>/download', methods=['GET'])
+def download_document(doc_id):
+    """Download the file for an authenticated tenant user. No lock, no checkout."""
+    tenant_id = session.get('tenant_id', 1)
+    engine = get_engine()
+    with engine.connect() as conn:
+        row = conn.execute(text("""
+            SELECT FilePath, FileName FROM t_EngineeringDocument
+            WHERE DocumentID = :id AND (TenantID = :t OR :t = 0)
+        """), {'id': doc_id, 't': tenant_id}).fetchone()
+        if not row:
+            return jsonify({'error': 'Document not found for this tenant'}), 404
+        file_path, file_name = row
+        if not file_path:
+            return jsonify({'error': 'No file attached to this document'}), 404
+        full_path = os.path.join(current_app.root_path, file_path.lstrip('/\\'))
+        if not os.path.exists(full_path):
+            return jsonify({'error': 'File missing on server', 'expected_path': full_path}), 404
+        return send_file(
+            full_path,
+            as_attachment=True,
+            download_name=file_name or os.path.basename(full_path)
+        )
+
+
+@api_bp.route('/documents/<string:doc_id>/revisions', methods=['GET'])
+def get_document_revisions(doc_id):
+    """Version history: every check-in with a new file creates one row."""
+    tenant_id = session.get('tenant_id', 1)
+    engine = get_engine()
+    with engine.connect() as conn:
+        doc = conn.execute(text("""
+            SELECT DocumentID FROM t_EngineeringDocument
+            WHERE DocumentID = :id AND (TenantID = :t OR :t = 0)
+        """), {'id': doc_id, 't': tenant_id}).fetchone()
+        if not doc:
+            return jsonify({'error': 'Document not found for this tenant'}), 404
+
+        rows = conn.execute(text("""
+            SELECT RevisionID, RevisionNumber, ChangeReason, FilePath, CreatedDate, CheckedInDate
+            FROM t_DocumentRevisions
+            WHERE DocumentID = :id
+            ORDER BY TRY_CAST(RevisionNumber AS INT) DESC
+        """), {'id': doc_id}).fetchall()
+
+    return jsonify([{
+        'revisionId': r[0],
+        'revisionNumber': r[1],
+        'changeReason': r[2],
+        'filePath': r[3],
+        'createdDate': r[4],
+        'createdDateFormatted': _format_doc_date(r[4]),
+        'checkedInDate': r[5],
+        'checkedInDateFormatted': _format_doc_date(r[5]),
+    } for r in rows])
+
+
+@api_bp.route('/external/doc/<string:token>', methods=['GET', 'POST'])
+def external_download_by_token(token):
+    import hashlib
+
+    password = ''
+    if request.method == 'POST':
+        password = (request.get_json(silent=True) or {}).get('password', '') or ''
+
+    engine = get_engine()
+    with engine.connect() as conn:
+        row = conn.execute(text("""
+            SELECT DocumentID, FilePath, FileName, SharePassword, ExternalExpiryDate
+            FROM t_EngineeringDocument
+            WHERE ShareToken = :tok AND IsExternallyShared = '1'
+        """), {'tok': token}).fetchone()
+
+        if not row:
+            return jsonify({'error': 'Invalid or revoked share link'}), 404
+
+        doc_id, file_path, file_name, pw_hash, expiry = row
+
+        today = get_today_key()
+        if expiry:
+            try:
+                if int(str(expiry).strip()) < today:
+                    return jsonify({'error': 'Share link has expired'}), 410
+            except (ValueError, TypeError):
+                pass
+
+        if pw_hash:
+            if not password:
+                return jsonify({'error': 'Password required', 'passwordRequired': True}), 401
+            if hashlib.sha256(password.encode('utf-8')).hexdigest() != pw_hash:
+                return jsonify({'error': 'Invalid password'}), 401
+
+        if not file_path:
+            return jsonify({'error': 'File not attached to this document'}), 404
+
+        full_path = os.path.join(current_app.root_path, file_path.lstrip('/\\'))
+        if not os.path.exists(full_path):
+            return jsonify({'error': 'File missing on server'}), 404
+
+        return send_file(
+            full_path,
+            as_attachment=True,
+            download_name=file_name or os.path.basename(full_path)
+        )
+
+
+@api_bp.route('/documents/<string:doc_id>/comments', methods=['GET'])
+def get_document_comments(doc_id):
+    tenant_id = session.get('tenant_id', 1)
+    engine = get_engine()
+    with engine.connect() as conn:
+        doc = conn.execute(text("""
+            SELECT DocumentID FROM t_EngineeringDocument
+            WHERE DocumentID = :id AND (TenantID = :t OR :t = 0)
+        """), {'id': doc_id, 't': tenant_id}).fetchone()
+        if not doc:
+            return jsonify({'error': 'Document not found for this tenant'}), 404
+
+        rows = conn.execute(text("""
+            SELECT CommentID, UserID, Comment, RevisionNumber, CreatedAt
+            FROM t_DocumentComment
+            WHERE DocumentID = :id AND (TenantID = :t OR :t = 0)
+            ORDER BY CreatedAt DESC
+        """), {'id': doc_id, 't': tenant_id}).fetchall()
+
+    return jsonify([{
+        'commentId': r[0],
+        'userId': r[1],
+        'comment': r[2],
+        'revisionNumber': r[3],
+        'createdAt': r[4],
+        'createdAtFormatted': _format_doc_date(r[4]),
+    } for r in rows])
+
+
+@api_bp.route('/documents/<string:doc_id>/comments', methods=['POST'])
+def add_document_comment(doc_id):
+    tenant_id = session.get('tenant_id', 1)
+    if tenant_id == 0:
+        return jsonify({'error': 'Super Admin cannot comment. Switch to a tenant.'}), 400
+
+    if len(doc_id) > 200:
+        return jsonify({'error': 'DocumentID too long (max 200 chars)'}), 400
+
+    data = request.get_json(silent=True) or {}
+    comment = (data.get('comment') or '').strip()
+    if not comment:
+        return jsonify({'error': 'Comment text is required'}), 400
+    if len(comment) > 8000:
+        return jsonify({'error': 'Comment too long (max 8000 chars)'}), 400
+
+    revision = (data.get('revisionNumber') or '').strip() or None
+    user_id = session.get('username') or session.get('user_id') or 'user'
+
+    engine = get_engine()
+    with engine.connect() as conn:
+        doc = conn.execute(text("""
+            SELECT DocumentID FROM t_EngineeringDocument
+            WHERE DocumentID = :id AND (TenantID = :t OR :t = 0)
+        """), {'id': doc_id, 't': tenant_id}).fetchone()
+        if not doc:
+            return jsonify({'error': 'Document not found for this tenant'}), 404
+
+        new_id = _new_id()
+        now = datetime.now().isoformat()
+        conn.execute(text("""
+            INSERT INTO t_DocumentComment
+                (CommentID, DocumentID, TenantID, UserID, Comment, RevisionNumber, CreatedAt)
+            VALUES (:cid, :did, :tid, :uid, :cmt, :rev, :ts)
+        """), {
+            'cid': new_id, 'did': doc_id, 'tid': tenant_id,
+            'uid': user_id, 'cmt': comment, 'rev': revision, 'ts': now
+        })
+        conn.commit()
+
+    return jsonify({'success': True, 'commentId': new_id, 'createdAt': now})
 
 
 @api_bp.route('/documents/<string:doc_id>/subscribe', methods=['POST'])
@@ -2668,7 +3207,6 @@ def subscribe_document(doc_id):
     user_id = request.json.get('userId', 1)
     engine = get_engine()
     with engine.connect() as conn:
-        # t_NotificationSettings has no DocumentID — subscribe by Module/EventType
         exists = conn.execute(
             text("SELECT SettingID FROM t_NotificationSettings "
                  "WHERE UserID = :uid AND Module = 'Engineering' AND EventType = :evt"),
@@ -2760,8 +3298,23 @@ def export_documents_csv():
     return response
 
 
+# ==================== PROJECTS LIST (dropdown) ====================
+
+@api_bp.route('/projects')
+def get_projects():
+    """List projects for the current tenant, for dropdowns."""
+    tenant_id = session.get('tenant_id', 1)
+    engine = get_engine()
+    with engine.connect() as conn:
+        rows = conn.execute(text("""
+            SELECT ProjectID, ProjectName FROM t_Project
+            WHERE (TenantID = :t OR :t = 0)
+            ORDER BY ProjectName
+        """), {'t': tenant_id}).fetchall()
+    return jsonify([{'projectId': r[0], 'projectName': r[1]} for r in rows])
+
+
 # ==================== DOCUMENT CONTROL (WORKFLOW) ENDPOINTS ====================
-# D2 fix — t_WorkflowInstances does not exist. Rewritten on t_Workflow + t_WorkflowDefinitions.
 
 @api_bp.route('/document-control/stats')
 def doc_control_stats():
@@ -3037,7 +3590,7 @@ def update_or_remove_project_document_type(project_id, assignment_id):
               AND (p.TenantID = :tenant_id OR :tenant_id = 0)
         """), {'aid': assignment_id, 'pid': project_id, 'tenant_id': tenant_id}).fetchone()
         if not exists:
-            return jsonify({'error': 'Project document requirement not found for this tenant'}), 404
+            return jsonify({'error': 'Project document type not found for this tenant'}), 404
         if request.method == 'DELETE':
             conn.execute(text("""
                 DELETE FROM t_ProjectDocumentType
@@ -3061,548 +3614,3 @@ def update_or_remove_project_document_type(project_id, assignment_id):
             WHERE ProjectDocumentTypeID = :aid AND ProjectID = :pid
         """), params)
     return jsonify({'success': True})
-
-
-# ==================== EXTERNAL DOCUMENT SHARING ====================
-
-@api_bp.route('/external/documents')
-def external_documents():
-    user_id = request.args.get('user_id')
-    engine = get_engine()
-    today_key = str(get_today_key())
-    if not user_id:
-        query = '''
-            SELECT DocumentID, DocumentNumber, Title, Revision, ExternalExpiryDate
-            FROM t_EngineeringDocument
-            WHERE IsExternallyShared = '1'
-              AND (ExternalExpiryDate IS NULL OR TRY_CAST(ExternalExpiryDate AS INT) >= :today)
-        '''
-        params = {'today': today_key}
-    else:
-        with engine.connect() as conn:
-            user_row = conn.execute(text('''
-                SELECT CompanyID, DefaultProjectID FROM t_Users WHERE UserID = :uid
-            '''), {'uid': user_id}).fetchone()
-            if not user_row:
-                return jsonify({'error': 'User not found'}), 404
-            company_id = user_row[0]
-            project_id = user_row[1]
-            query = '''
-                SELECT DocumentID, DocumentNumber, Title, Revision, ExternalExpiryDate
-                FROM t_EngineeringDocument
-                WHERE IsExternallyShared = '1'
-                  AND (ExternalExpiryDate IS NULL OR TRY_CAST(ExternalExpiryDate AS INT) >= :today)
-                  AND (ProjectID = :proj OR ProjectID IN (
-                      SELECT ProjectID FROM t_Project WHERE CompanyID = :comp
-                  ))
-            '''
-            params = {'today': today_key, 'proj': project_id, 'comp': company_id}
-
-    with engine.connect() as conn:
-        rows = conn.execute(text(query), params).fetchall()
-        docs = [{
-            'docId': r[0],
-            'docNumber': r[1],
-            'title': r[2],
-            'revision': r[3],
-            'expiryDate': r[4]
-        } for r in rows]
-    return jsonify(docs)
-
-
-@api_bp.route('/external/documents/<string:doc_id>/download')
-def external_download(doc_id):
-    engine = get_engine()
-    today_key = str(get_today_key())
-    with engine.connect() as conn:
-        row = conn.execute(text('''
-            SELECT FilePath FROM t_EngineeringDocument
-            WHERE DocumentID = :id AND IsExternallyShared = '1'
-              AND (ExternalExpiryDate IS NULL OR TRY_CAST(ExternalExpiryDate AS INT) >= :today)
-        '''), {'id': doc_id, 'today': today_key}).fetchone()
-        if not row:
-            return jsonify({'error': 'Document not available'}), 404
-        file_path = row[0]
-        if not file_path:
-            return jsonify({'error': 'File not found'}), 404
-        full_path = os.path.join(current_app.root_path, file_path)
-        if not os.path.exists(full_path):
-            return jsonify({'error': 'File missing'}), 404
-        return send_file(full_path, as_attachment=True)
-
-
-@api_bp.route('/external/request-access', methods=['POST'])
-def request_external_access():
-    data = request.json
-    email = data.get('email')
-    doc_id = data.get('docId')
-    print(f"Access request for document {doc_id} from {email}")
-    return jsonify({'success': True, 'message': 'Request sent. You will be notified when access is granted.'})
-
-
-# ==================== DOCUMENT EXCHANGE & APPROVAL ====================
-
-@api_bp.route('/documents/approval/tasks')
-def approval_tasks():
-    user_id = request.args.get('user_id') or '1'
-    industry = session.get('demo_industry', 'valve')
-    engine = get_engine()
-    today_key = str(get_today_key())
-    with engine.connect() as conn:
-        rows = conn.execute(text('''
-            SELECT w.WorkflowID, w.EntityID, d.DocumentNumber, d.Title, d.Revision,
-                   w.CurrentStep, w.Status, w.DueDateKey, w.AssignedTo,
-                   wf.Steps
-            FROM t_Workflow w
-            JOIN t_EngineeringDocument d ON w.EntityID = d.DocumentID
-            JOIN t_WorkflowDefinitions wf ON w.WorkflowTemplateID = wf.WorkflowID
-            WHERE w.EntityType = 'Document'
-              AND w.AssignedTo = :uid
-              AND w.Status NOT IN ('Completed', 'Rejected')
-              AND (d.DemoIndustryCode = :industry OR d.DemoIndustryCode IS NULL)
-            ORDER BY w.DueDateKey ASC
-        '''), {'uid': user_id, 'industry': industry}).fetchall()
-        tasks = []
-        for r in rows:
-            try:
-                steps = json.loads(r[8]) if r[8] else []
-            except Exception:
-                steps = []
-            step_name = ''
-            try:
-                cs = int(r[5]) if r[5] is not None else None
-            except (TypeError, ValueError):
-                cs = None
-            for s in steps:
-                if s.get('step') == cs:
-                    step_name = s.get('name', '')
-                    break
-            tasks.append({
-                'workflowId': r[0],
-                'docId': r[1],
-                'docNumber': r[2],
-                'title': r[3],
-                'revision': r[4],
-                'currentStep': cs,
-                'stepName': step_name,
-                'status': r[6],
-                'dueDateKey': r[7],
-                'assignedTo': r[8],
-                'overdue': r[7] is not None and str(r[7]) < today_key
-            })
-    return jsonify(tasks)
-
-
-@api_bp.route('/documents/approval/stats')
-def approval_stats():
-    user_id = request.args.get('user_id') or '1'
-    industry = session.get('demo_industry', 'valve')
-    engine = get_engine()
-    today_key = str(get_today_key())
-    with engine.connect() as conn:
-        pending = conn.execute(text('''
-            SELECT COUNT(*) FROM t_Workflow w
-            JOIN t_EngineeringDocument d ON w.EntityID = d.DocumentID
-            WHERE w.EntityType = 'Document'
-              AND w.AssignedTo = :uid
-              AND w.Status NOT IN ('Completed', 'Rejected')
-              AND (d.DemoIndustryCode = :industry OR d.DemoIndustryCode IS NULL)
-        '''), {'uid': user_id, 'industry': industry}).fetchone()[0]
-        overdue = conn.execute(text('''
-            SELECT COUNT(*) FROM t_Workflow w
-            JOIN t_EngineeringDocument d ON w.EntityID = d.DocumentID
-            WHERE w.EntityType = 'Document'
-              AND w.AssignedTo = :uid
-              AND w.Status NOT IN ('Completed', 'Rejected')
-              AND w.DueDateKey IS NOT NULL AND w.DueDateKey < :today
-              AND (d.DemoIndustryCode = :industry OR d.DemoIndustryCode IS NULL)
-        '''), {'uid': user_id, 'today': today_key, 'industry': industry}).fetchone()[0]
-    return jsonify({'pendingMyApproval': pending, 'overdueTasks': overdue})
-
-
-@api_bp.route('/documents/approval/list')
-def approval_document_list():
-    industry, project_id = get_industry_and_project(request)
-    doc_type = request.args.get('doc_type')
-    status = request.args.get('status')
-    assigned_to = request.args.get('assigned_to')
-
-    query = '''
-        SELECT d.DocumentID, d.DocumentNumber, d.Title, d.Revision, d.DocumentType,
-               d.Status as DocStatus, w.Status as WorkflowStatus, w.CurrentStep,
-               d.PreparedBy, d.CheckedBy, d.ApprovedBy, w.WorkflowID,
-               wf.Steps
-        FROM t_EngineeringDocument d
-        LEFT JOIN t_Workflow w ON d.DocumentID = w.EntityID AND w.EntityType = 'Document'
-        LEFT JOIN t_WorkflowDefinitions wf ON w.WorkflowTemplateID = wf.WorkflowID
-        WHERE (d.DemoIndustryCode = :industry OR d.DemoIndustryCode IS NULL)
-    '''
-    params = {'industry': industry}
-    if project_id and project_id != 'All' and project_id != '':
-        query += ' AND d.ProjectID = :proj'
-        params['proj'] = project_id
-    if doc_type:
-        query += ' AND d.DocumentType = :type'
-        params['type'] = doc_type
-    if status:
-        query += ' AND (d.Status = :stat OR w.Status = :stat)'
-        params['stat'] = status
-    if assigned_to:
-        query += ' AND (d.PreparedBy = :ass OR d.CheckedBy = :ass OR d.ApprovedBy = :ass OR w.AssignedTo = :ass)'
-        params['ass'] = assigned_to
-
-    engine = get_engine()
-    with engine.connect() as conn:
-        rows = conn.execute(text(query), params).fetchall()
-        docs = []
-        for r in rows:
-            steps_json = r[12] if len(r) > 12 else '[]'
-            try:
-                steps = json.loads(steps_json) if steps_json else []
-            except Exception:
-                steps = []
-            step_name = ''
-            try:
-                cs = int(r[7]) if r[7] is not None else None
-            except (TypeError, ValueError):
-                cs = None
-            if cs is not None:
-                for s in steps:
-                    if s.get('step') == cs:
-                        step_name = s.get('name', '')
-                        break
-            docs.append({
-                'docId': r[0],
-                'docNumber': r[1],
-                'title': r[2],
-                'revision': r[3],
-                'docType': r[4],
-                'docStatus': r[5],
-                'workflowStatus': r[6],
-                'currentStep': cs,
-                'stepName': step_name,
-                'preparedBy': r[8],
-                'checkedBy': r[9],
-                'approvedBy': r[10],
-                'workflowId': r[11] if len(r) > 11 else None
-            })
-    return jsonify(docs)
-
-
-@api_bp.route('/documents/approval/start-workflow/<string:doc_id>', methods=['POST'])
-def start_document_workflow(doc_id):
-    engine = get_engine()
-    with engine.connect() as conn:
-        def_row = conn.execute(text('''
-            SELECT TOP 1 WorkflowID, Steps FROM t_WorkflowDefinitions
-            WHERE EntityType = 'Document' AND IsActive = '1'
-        ''')).fetchone()
-        if not def_row:
-            return jsonify({'error': 'No active workflow definition for Document'}), 400
-        template_id = def_row[0]
-        steps_json = def_row[1]
-        try:
-            steps = json.loads(steps_json) if steps_json else []
-        except Exception:
-            steps = []
-        first_step = steps[0]['step'] if steps else 1
-        current_user = request.json.get('user_id', '1') if request.json else '1'
-        today_key = str(get_today_key())
-        new_wf_id = _new_id()
-        conn.execute(text('''
-            INSERT INTO t_Workflow (
-                WorkflowID, WorkflowTemplateID, EntityType, EntityID, CurrentStep, Status,
-                AssignedTo, AssignedToType, CreatedBy, CreatedDateKey, LastUpdatedDateKey, IsActive
-            ) VALUES (
-                :wid, :tid, 'Document', :eid, :step, 'InProgress',
-                :assigned, 'User', :creator, :datekey, :datekey, '1'
-            )
-        '''), {
-            'wid': new_wf_id,
-            'tid': template_id,
-            'eid': doc_id,
-            'step': str(first_step),
-            'assigned': current_user,
-            'creator': current_user,
-            'datekey': today_key
-        })
-        conn.execute(text('UPDATE t_EngineeringDocument SET WorkflowID = :wid WHERE DocumentID = :did'),
-                     {'wid': new_wf_id, 'did': doc_id})
-        conn.commit()
-    return jsonify({'success': True, 'workflowId': new_wf_id})
-
-
-@api_bp.route('/documents/approval/action/<string:workflow_id>', methods=['POST'])
-def approval_action(workflow_id):
-    data = request.json
-    action = data.get('action')
-    comments = data.get('comments', '')
-    user_id = data.get('user_id', '1')
-
-    engine = get_engine()
-    with engine.connect() as conn:
-        wf = conn.execute(text('''
-            SELECT w.WorkflowTemplateID, w.EntityID, w.CurrentStep, w.Status,
-                   wf.Steps
-            FROM t_Workflow w
-            JOIN t_WorkflowDefinitions wf ON w.WorkflowTemplateID = wf.WorkflowID
-            WHERE w.WorkflowID = :wid
-        '''), {'wid': workflow_id}).fetchone()
-        if not wf:
-            return jsonify({'error': 'Workflow not found'}), 404
-        doc_id = wf[1]
-        try:
-            current_step = int(wf[2] or 0)
-        except (TypeError, ValueError):
-            current_step = 0
-        try:
-            steps = json.loads(wf[4]) if wf[4] else []
-        except Exception:
-            steps = []
-        step_index = None
-        for i, s in enumerate(steps):
-            if s.get('step') == current_step:
-                step_index = i
-                break
-
-        if action == 'reject':
-            if step_index is None or step_index == 0:
-                new_status = 'Rejected'
-                new_step = current_step
-                new_assigned = None
-            else:
-                new_step = steps[step_index - 1]['step']
-                new_status = 'InProgress'
-                new_assigned = None
-            conn.execute(text('''
-                UPDATE t_Workflow SET Status = :stat, CurrentStep = :step, AssignedTo = :ass, LastUpdatedDateKey = :datekey
-                WHERE WorkflowID = :wid
-            '''), {'stat': new_status, 'step': str(new_step), 'ass': new_assigned,
-                   'datekey': str(get_today_key()), 'wid': workflow_id})
-            # SQL Server: use CONCAT instead of ||
-            conn.execute(text("UPDATE t_EngineeringDocument SET Notes = CONCAT(COALESCE(Notes, ''), :note) WHERE DocumentID = :did"),
-                         {'note': f'\nRejected at step {current_step} by user {user_id}: {comments}', 'did': doc_id})
-            conn.commit()
-            return jsonify({'success': True, 'message': f'Document rejected at step {current_step}'})
-        else:
-            if step_index is None or step_index + 1 >= len(steps):
-                new_status = 'Completed'
-                new_step = current_step
-                new_assigned = None
-                conn.execute(text("UPDATE t_EngineeringDocument SET Status = 'Approved' WHERE DocumentID = :did"),
-                             {'did': doc_id})
-            else:
-                new_step = steps[step_index + 1]['step']
-                new_status = 'InProgress'
-                new_assigned = None
-            conn.execute(text('''
-                UPDATE t_Workflow SET Status = :stat, CurrentStep = :step, AssignedTo = :ass, LastUpdatedDateKey = :datekey
-                WHERE WorkflowID = :wid
-            '''), {'stat': new_status, 'step': str(new_step), 'ass': new_assigned,
-                   'datekey': str(get_today_key()), 'wid': workflow_id})
-            if current_step == 2:
-                conn.execute(text('UPDATE t_EngineeringDocument SET CheckedBy = :uid WHERE DocumentID = :did'), {'uid': user_id, 'did': doc_id})
-            elif current_step == 3:
-                conn.execute(text('UPDATE t_EngineeringDocument SET ApprovedBy = :uid WHERE DocumentID = :did'), {'uid': user_id, 'did': doc_id})
-            conn.commit()
-            return jsonify({'success': True, 'message': f'Step {current_step} approved'})
-
-
-@api_bp.route('/documents/exchange/thread/<string:doc_id>')
-def get_exchange_thread(doc_id):
-    tenant_id = _tenant_id()
-    with get_engine().connect() as conn:
-        document = conn.execute(text("""
-            SELECT ProjectID FROM t_EngineeringDocument
-            WHERE DocumentID = :did AND TenantID = :tenant_id
-        """), {'did': doc_id, 'tenant_id': tenant_id}).fetchone()
-        if not document:
-            return jsonify({'error': 'Document not found for this tenant'}), 404
-        rows = conn.execute(text("""
-            SELECT t.ThreadID, t.CustomerProjectID, t.InternalProjectID,
-                   t.CustomerItemID, t.Subject, t.CreatedAt, t.SubjectLocal
-            FROM t_DocumentExchangeThread t
-            WHERE (t.InternalProjectID = :pid OR t.CustomerProjectID = :pid)
-            ORDER BY t.CreatedAt
-        """), {'pid': document[0], 'tenant_id': tenant_id}).fetchall()
-    return jsonify([{
-        'threadId': r[0], 'customerProjectId': r[1], 'internalProjectId': r[2],
-        'customerItemId': r[3], 'subject': r[4], 'createdAt': r[5],
-        'subjectLocal': r[6]
-    } for r in rows])
-
-
-@api_bp.route('/documents/exchange/thread', methods=['POST'])
-def create_exchange_thread():
-    data = request.get_json(silent=True) or {}
-    customer_pid, internal_pid = data.get('customerProjectId'), data.get('internalProjectId')
-    if not customer_pid and not internal_pid:
-        return jsonify({'error': 'At least one project ID is required'}), 400
-    tenant_id, new_id = _tenant_id(), _new_id()
-    with get_engine().begin() as conn:
-        if internal_pid:
-            project = conn.execute(text("""
-                SELECT ProjectID FROM t_Project
-                WHERE ProjectID = :pid AND (TenantID = :tenant_id OR :tenant_id = 0)
-            """), {'pid': internal_pid, 'tenant_id': tenant_id}).fetchone()
-            if not project:
-                return jsonify({'error': 'Internal project not found for this tenant'}), 404
-        conn.execute(text("""
-            INSERT INTO t_DocumentExchangeThread
-            (ThreadID, CustomerProjectID, InternalProjectID, CustomerItemID,
-             Subject, CreatedAt, SubjectLocal)
-            VALUES (:tid, :customer_pid, :internal_pid, :item_id,
-                    :subject, :created_at, :subject_local)
-        """), {
-            'tid': new_id, 'customer_pid': customer_pid, 'internal_pid': internal_pid,
-            'item_id': data.get('customerItemId'), 'subject': data.get('subject'),
-            'created_at': datetime.now().isoformat(), 'subject_local': data.get('subjectLocal')
-        })
-    return jsonify({'success': True, 'threadId': new_id}), 201
-
-
-# ==================== ENGINEERING HANDOVER ====================
-
-@api_bp.route('/handover/items')
-def handover_items():
-    industry, project_id = get_industry_and_project(request)
-    status = request.args.get('status')
-
-    query = '''
-        SELECT p.ProductId, p.descEnglish, p.UOM, p.QuickNotes,
-               p.IsEngineeringItem,
-               CASE WHEN EXISTS (SELECT 1 FROM t_BOM WHERE ParentProductID = p.ProductId AND ComponentProductID != ParentProductID) THEN 1 ELSE 0 END as HasBOM
-        FROM t_Product p
-        WHERE p.IsEngineeringItem = '1'
-          AND (p.DemoIndustryCode = :industry OR p.DemoIndustryCode IS NULL)
-    '''
-    params = {'industry': industry}
-    if project_id and project_id != 'All' and project_id != '':
-        query += ' AND EXISTS (SELECT 1 FROM t_ProjectProducts WHERE ProductID = p.ProductId AND ProjectID = :proj)'
-        params['proj'] = project_id
-    if status == 'pending':
-        query += " AND p.IsEngineeringItem = '1'"
-    elif status == 'product_created':
-        query += " AND p.IsEngineeringItem = '0'"
-
-    engine = get_engine()
-    with engine.connect() as conn:
-        rows = conn.execute(text(query), params).fetchall()
-        items = []
-        for r in rows:
-            quick_notes = r[3] or '{}'
-            try:
-                eng_data = json.loads(quick_notes) if isinstance(quick_notes, str) else {}
-            except Exception:
-                eng_data = {}
-            items.append({
-                'productId': r[0],
-                'description': r[1],
-                'uom': r[2],
-                'tagRange': eng_data.get('tagRange', ''),
-                'pid': eng_data.get('pid', ''),
-                'lineNumber': eng_data.get('lineNumber', ''),
-                'hasBOM': bool(r[5])
-            })
-    return jsonify(items)
-
-
-@api_bp.route('/handover/stats')
-def handover_stats():
-    industry = session.get('demo_industry', 'valve')
-    engine = get_engine()
-    with engine.connect() as conn:
-        finalized = conn.execute(text('''
-            SELECT COUNT(*) FROM t_Product 
-            WHERE IsEngineeringItem = '1' AND (DemoIndustryCode = :industry OR DemoIndustryCode IS NULL)
-        '''), {'industry': industry}).fetchone()[0]
-        products_created = conn.execute(text('''
-            SELECT COUNT(*) FROM t_Product 
-            WHERE IsEngineeringItem = '0' 
-              AND (DemoIndustryCode = :industry OR DemoIndustryCode IS NULL)
-        '''), {'industry': industry}).fetchone()[0]
-        bom_pending = conn.execute(text('''
-            SELECT COUNT(*) FROM t_Product p
-            WHERE p.IsEngineeringItem = '1' 
-              AND (p.DemoIndustryCode = :industry OR p.DemoIndustryCode IS NULL)
-              AND NOT EXISTS (SELECT 1 FROM t_BOM WHERE ParentProductID = p.ProductId AND ComponentProductID != p.ProductId)
-        '''), {'industry': industry}).fetchone()[0]
-    return jsonify({
-        'finalizedItems': finalized,
-        'productsCreated': products_created,
-        'bomsPending': bom_pending
-    })
-
-
-@api_bp.route('/handover/create-product/<string:item_id>', methods=['POST'])
-def handover_create_product(item_id):
-    data = request.json
-    engine = get_engine()
-    with engine.connect() as conn:
-        conn.execute(text('''
-            UPDATE t_Product SET
-                IsEngineeringItem = '0',
-                ProcurementType = :proc,
-                StandardCost = :cost,
-                LeadTime = :lead,
-                UOM = :uom
-            WHERE ProductId = :pid
-        '''), {
-            'pid': item_id,
-            'proc': data.get('ProcurementType', 'Manufactured'),
-            'cost': str(data.get('StandardCost', 0)),
-            'lead': str(data.get('LeadTime', 0)),
-            'uom': data.get('UOM', 'EA')
-        })
-        conn.commit()
-    return jsonify({'success': True, 'message': 'Product created'})
-
-
-@api_bp.route('/handover/link-product/<string:item_id>', methods=['POST'])
-def handover_link_product(item_id):
-    data = request.json
-    target_product_id = data.get('targetProductId')
-    if not target_product_id:
-        return jsonify({'error': 'Target product ID required'}), 400
-    engine = get_engine()
-    with engine.connect() as conn:
-        current_notes = conn.execute(text('SELECT QuickNotes FROM t_Product WHERE ProductId = :pid'), {'pid': item_id}).fetchone()
-        notes = json.loads(current_notes[0]) if current_notes and current_notes[0] else {}
-        notes['linkedToProduct'] = target_product_id
-        conn.execute(text('UPDATE t_Product SET QuickNotes = :notes WHERE ProductId = :pid'),
-                     {'notes': json.dumps(notes), 'pid': item_id})
-        conn.commit()
-    return jsonify({'success': True, 'message': f'Linked to product {target_product_id}'})
-
-
-@api_bp.route('/handover/release/<string:product_id>', methods=['POST'])
-def handover_release(product_id):
-    engine = get_engine()
-    with engine.connect() as conn:
-        bom_ok = conn.execute(text('''
-            SELECT COUNT(*) FROM t_BOM WHERE ParentProductID = :pid AND ComponentProductID != ParentProductID
-        '''), {'pid': product_id}).fetchone()[0]
-        if bom_ok == 0:
-            return jsonify({'error': 'BOM must have at least one valid component'}), 400
-        conn.commit()
-    return jsonify({'success': True, 'message': 'Released to manufacturing'})
-
-
-@api_bp.route('/documents/<string:doc_id>/revisions')
-def document_revisions(doc_id):
-    engine = get_engine()
-    with engine.connect() as conn:
-        rows = conn.execute(text('''
-            SELECT RevisionNumber, FilePath, ChangeReason, CreatedDate, CheckedOutBy
-            FROM t_DocumentRevisions
-            WHERE DocumentID = :did
-            ORDER BY CreatedDate DESC
-        '''), {'did': doc_id}).fetchall()
-        revisions = [{
-            'revision': r[0],
-            'filePath': r[1],
-            'changeNotes': r[2],
-            'createdDate': r[3],
-            'createdBy': r[4]
-        } for r in rows]
-    return jsonify(revisions)

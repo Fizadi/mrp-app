@@ -235,6 +235,12 @@ document.addEventListener('DOMContentLoaded', function() {
         console.error('❌ Apply button not found');
     }
 
+    // Select and date filters apply immediately (shared filter convention).
+    ['ms-filter-status', 'ms-filter-from', 'ms-filter-to'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener('change', function() { loadMilestones(); });
+    });
+
     // Delegated handler for "Complete" buttons in the table
     document.addEventListener('click', function(e) {
         var btn = e.target.closest('.complete-milestone');

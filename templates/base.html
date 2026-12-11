@@ -161,6 +161,18 @@
 {% include 'sidebar.html' with context %}
 
 <div class="main-content" id="mainContent">
+    {% if session.get('must_change_password') %}
+    <div class="container-fluid mt-3">
+        <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2 mb-0" role="alert">
+            <div>
+                <i class="fas fa-exclamation-triangle me-2"></i>{{ get_translation('auth.must_change_password', 'You are still using an initial password. Please change it to keep your account secure.') }}
+            </div>
+            <a href="{{ url_for('auth.change_password') }}" class="btn btn-sm btn-warning">
+                <i class="fas fa-key me-1"></i>{{ get_translation('auth.change_password', 'Change Password') }}
+            </a>
+        </div>
+    </div>
+    {% endif %}
     {% block content %}{% endblock %}
 </div>
 
@@ -363,6 +375,53 @@
         if (!isFinite(n)) return value;
         var locale = (window.i18n && window.i18n.currentLang === 'fa') ? 'fa-IR' : 'en-US';
         try { return n.toLocaleString(locale); } catch (e) { return n.toLocaleString(); }
+    };
+
+    // ============================================================
+    // PRODUCT IDENTITY HELPERS
+    // Show the product ID alongside the product name everywhere.
+    // ============================================================
+    window._productEsc = function(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, function(c) {
+            return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
+        });
+    };
+
+    // "ID — Name" (or whichever part exists). Use for <option> text.
+    window.productLabel = function(id, name, separator) {
+        var pid = (id == null) ? '' : String(id).trim();
+        var pname = (name == null) ? '' : String(name).trim();
+        if (pid && pname) return pid + (separator || ' — ') + pname;
+        return pname || pid;
+    };
+
+    // HTML block with the name on top and the ID muted underneath.
+    // opts: { link, linkTarget, nameHtml }
+    window.productIdentity = function(name, id, opts) {
+        opts = opts || {};
+        var pid = (id == null) ? '' : String(id).trim();
+        var pname = (name == null) ? '' : String(name).trim();
+        var esc = window._productEsc;
+        if (!pname) return esc(pid);
+        var nameHtml = (opts.nameHtml != null)
+            ? opts.nameHtml
+            : (opts.link
+                ? '<a href="' + esc(opts.link) + '"' + (opts.linkTarget ? ' target="' + esc(opts.linkTarget) + '"' : '') + '>' + esc(pname) + '</a>'
+                : '<span class="product-identity-name">' + esc(pname) + '</span>');
+        if (!pid) return nameHtml;
+        return '<span class="product-identity">' + nameHtml +
+            '<small class="product-identity-id">' + esc(pid) + '</small></span>';
+    };
+
+    // Inline variant: "Name  ID" on one line (tree nodes, chips, compact cells).
+    window.productInline = function(name, id) {
+        var pid = (id == null) ? '' : String(id).trim();
+        var pname = (name == null) ? '' : String(name).trim();
+        var esc = window._productEsc;
+        if (!pname) return esc(pid);
+        if (!pid) return esc(pname);
+        return '<span class="product-identity-inline"><span class="product-identity-name">' +
+            esc(pname) + '</span><small class="product-identity-id">' + esc(pid) + '</small></span>';
     };
     
     // ============================================================
@@ -603,6 +662,15 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 });
 </script>
+
+<!-- Ctrl/Cmd+Click (and middle-click) support for JS-driven navigation controls.
+     Real <a href="..."> links already behave natively; buttons/cards that
+     navigate should carry data-nav-url="..." to opt in. -->
+<script src="{{ url_for('static', filename='js/nav-links.js') }}"></script>
+
+<!-- Global UI standardization: row numbers, sticky table headers, KPI/table
+     tagging, filter-aware counts, CSV export and bulk-selection helpers. -->
+<script src="{{ url_for('static', filename='js/ui-standard.js') }}"></script>
 
 {% block scripts %}{% endblock %}
 

@@ -12,23 +12,33 @@
     </nav>
 
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2>{{ get_translation('project.portfolio.title', '📊 Project Portfolio') }}</h2>
-        <button class="btn btn-primary" data-bs-target="#createProjectModal" data-bs-toggle="modal">
-            {{ get_translation('project.portfolio.btn.create', '+ Create Project') }}
-        </button>
+        <h2 class="page-title mb-0">
+            {{ get_translation('project.portfolio.title', '📊 Project Portfolio') }}
+            <span class="badge bg-secondary ms-2 ui-count-badge" id="portfolioCount"
+                  data-count-for="#projects-table">0</span>
+        </h2>
+        <div class="d-flex gap-2 flex-wrap">
+            <button class="btn btn-outline-success" id="exportPortfolioBtn" type="button"
+                    data-export-csv="#projects-table" data-export-filename="project_portfolio">
+                <i class="fas fa-file-csv me-1"></i>{{ get_translation('global.export_csv', 'Export CSV') }}
+            </button>
+            <button class="btn btn-primary" data-bs-target="#createProjectModal" data-bs-toggle="modal">
+                {{ get_translation('project.portfolio.btn.create', '+ Create Project') }}
+            </button>
+        </div>
     </div>
 
     <!-- KPI Cards -->
     <div class="row g-2 mb-4">
-        <div class="col-6 col-md-2"><div class="card text-center p-2 bg-primary text-white"><h6>{{ get_translation('project.portfolio.kpi.active', 'Active') }}</h6><h3 id="kpi-active">0</h3></div></div>
-        <div class="col-6 col-md-2"><div class="card text-center p-2 bg-warning text-white"><h6>{{ get_translation('project.portfolio.kpi.on_hold', 'On Hold') }}</h6><h3 id="kpi-onhold">0</h3></div></div>
-        <div class="col-6 col-md-2"><div class="card text-center p-2 bg-success text-white"><h6>{{ get_translation('project.portfolio.kpi.completed', 'Completed') }}</h6><h3 id="kpi-completed">0</h3></div></div>
-        <div class="col-6 col-md-2"><div class="card text-center p-2 bg-info text-white"><h6>{{ get_translation('project.portfolio.kpi.total_value', 'Total Value') }}</h6><h3 id="kpi-value">0</h3></div></div>
-        <div class="col-6 col-md-2"><div class="card text-center p-2 bg-danger text-white"><h6>{{ get_translation('project.portfolio.kpi.lost', 'Lost') }}</h6><h3 id="kpi-lost">0</h3></div></div>
+        <div class="col-6 col-md-2"><div class="card border-primary h-100 text-center"><div class="card-body p-2"><h6 class="card-title text-primary">{{ get_translation('project.portfolio.kpi.active', 'Active') }}</h6><h3 class="text-primary" id="kpi-active">0</h3></div></div></div>
+        <div class="col-6 col-md-2"><div class="card border-warning h-100 text-center"><div class="card-body p-2"><h6 class="card-title text-warning">{{ get_translation('project.portfolio.kpi.on_hold', 'On Hold') }}</h6><h3 class="text-warning" id="kpi-onhold">0</h3></div></div></div>
+        <div class="col-6 col-md-2"><div class="card border-success h-100 text-center"><div class="card-body p-2"><h6 class="card-title text-success">{{ get_translation('project.portfolio.kpi.completed', 'Completed') }}</h6><h3 class="text-success" id="kpi-completed">0</h3></div></div></div>
+        <div class="col-6 col-md-2"><div class="card border-info h-100 text-center"><div class="card-body p-2"><h6 class="card-title text-info">{{ get_translation('project.portfolio.kpi.total_value', 'Total Value') }}</h6><h3 class="text-info" id="kpi-value">0</h3></div></div></div>
+        <div class="col-6 col-md-2"><div class="card border-danger h-100 text-center"><div class="card-body p-2"><h6 class="card-title text-danger">{{ get_translation('project.portfolio.kpi.lost', 'Lost') }}</h6><h3 class="text-danger" id="kpi-lost">0</h3></div></div></div>
     </div>
 
     <!-- Filters -->
-    <div class="card mb-3 p-3">
+    <div class="card ui-filter-card mb-3 p-3">
         <div class="row g-2 align-items-end">
             <div class="col-md-2">
                 <label>{{ get_translation('project.portfolio.filter.status', 'Status') }}</label>
@@ -212,7 +222,7 @@ function loadPortfolio() {
                 row.insertCell(5).innerText = p.status || '-';
                 row.insertCell(6).innerText = p.winloss_reason || '-';
                 row.insertCell(7).innerText = p.created_by || '-';
-                row.insertCell(8).innerHTML = '<button class="btn btn-info btn-sm edit-project" data-id="' + p.project_id + '"><i class="fas fa-edit me-1"></i> ' + trans.edit + '</button>';
+                row.insertCell(8).innerHTML = '<button class="btn btn-info btn-sm edit-project" data-id="' + p.project_id + '" data-nav-url="/project/dashboard/' + encodeURIComponent(p.project_id) + '"><i class="fas fa-edit me-1"></i> ' + trans.edit + '</button>';
             });
         })
         .catch(function(err) {
@@ -226,16 +236,23 @@ function loadFilterOptions() {
         .then(function(r) { return r.json(); })
         .then(function(data) {
             var statusSel = document.getElementById('filter-status');
+            var pmSel = document.getElementById('filter-pm');
+            var typeSel = document.getElementById('filter-type');
+            var keepStatus = statusSel.value;
+            var keepPm = pmSel.value;
+            var keepType = typeSel.value;
+
             statusSel.innerHTML = '<option value="">' + trans.all + '</option>' +
                 data.statuses.map(function(s) { return '<option>' + s + '</option>'; }).join('');
+            if (keepStatus) statusSel.value = keepStatus;
 
-            var pmSel = document.getElementById('filter-pm');
             pmSel.innerHTML = '<option value="">' + trans.all + '</option>' +
                 data.project_managers.map(function(pm) { return '<option>' + pm + '</option>'; }).join('');
+            if (keepPm) pmSel.value = keepPm;
 
-            var typeSel = document.getElementById('filter-type');
             typeSel.innerHTML = '<option value="">' + trans.all + '</option>' +
                 data.project_types.map(function(t) { return '<option>' + t + '</option>'; }).join('');
+            if (keepType) typeSel.value = keepType;
         })
         .catch(function(err) { console.error('Filter options failed:', err); });
 }
@@ -314,6 +331,12 @@ document.addEventListener('DOMContentLoaded', function() {
     loadFilterOptions();
 
     document.getElementById('apply-filters').addEventListener('click', loadPortfolio);
+
+    // Select filters apply immediately (shared filter convention).
+    ['filter-status', 'filter-pm', 'filter-type', 'filter-wonlost'].forEach(function(id) {
+        document.getElementById(id).addEventListener('change', loadPortfolio);
+    });
+
     document.getElementById('searchProjects').addEventListener('keyup', applySearchFilter);
     document.getElementById('save-new-project').addEventListener('click', saveNewProject);
 

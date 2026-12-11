@@ -52,6 +52,49 @@ def create_app(config_class=Config):
     from app.core.utils import format_date_filter
     app.jinja_env.filters['format_date'] = format_date_filter
 
+    # ------------------------------------------------------------------
+    # PRODUCT IDENTITY HELPERS
+    # ------------------------------------------------------------------
+    # Product catalogs contain thousands of items, so the numeric/text ID is
+    # just as important as the description. These helpers render a consistent
+    # "name with muted ID underneath" block (tables/detail views) and an
+    # "ID — Name" label (select options / compact text).
+    from markupsafe import Markup, escape
+
+    def _product_parts(product_id, product_name):
+        pid = '' if product_id is None else str(product_id).strip()
+        name = '' if product_name is None else str(product_name).strip()
+        return pid, name
+
+    def product_label(product_id, product_name=None, separator=' — '):
+        pid, name = _product_parts(product_id, product_name)
+        if pid and name:
+            return f'{pid}{separator}{name}'
+        return name or pid
+
+    def product_identity(product_name, product_id, link=None, link_target=None):
+        pid, name = _product_parts(product_id, product_name)
+        if not name:
+            return Markup(escape(pid))
+        if not pid:
+            if link:
+                target = f' target="{escape(link_target)}"' if link_target else ''
+                return Markup(f'<a href="{escape(link)}"{target}>{escape(name)}</a>')
+            return Markup(escape(name))
+        if link:
+            target = f' target="{escape(link_target)}"' if link_target else ''
+            name_html = f'<a href="{escape(link)}"{target}>{escape(name)}</a>'
+        else:
+            name_html = f'<span class="product-identity-name">{escape(name)}</span>'
+        return Markup(
+            f'<span class="product-identity">{name_html}'
+            f'<small class="product-identity-id">{escape(pid)}</small></span>'
+        )
+
+    app.jinja_env.globals['product_label'] = product_label
+    app.jinja_env.globals['product_identity'] = product_identity
+    app.jinja_env.filters['product_label'] = product_label
+
     # Set database URI
     if not app.config.get('SQLALCHEMY_DATABASE_URI'):
         db_path = app.config.get('DB_PATH')

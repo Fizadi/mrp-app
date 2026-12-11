@@ -1265,23 +1265,42 @@ def list_workflows():
     engine = get_engine()
     with engine.connect() as conn:
         rows = conn.execute(text("""
-            SELECT wf.WorkflowID, wf.WorkflowCode, wf.WorkflowName, wf.Module, wf.EntityType,
-                   wf.Version, wf.IsActive, wf.Description, wf.CreatedDateKey, wf.ModifiedDateKey
+            SELECT wf.WorkflowID, wf.WorkflowCode, wf.WorkflowName, wf.WorkflowNameLocal,
+                   wf.Module, wf.EntityType, wf.Version, wf.IsActive, wf.Description,
+                   wf.Steps, wf.CreatedDateKey, wf.ModifiedDateKey
             FROM t_WorkflowDefinitions wf
             WHERE (wf.TenantID IS NULL OR wf.TenantID = :tenant_id OR :tenant_id = 0)
             ORDER BY wf.WorkflowCode, TRY_CAST(wf.Version AS INT) DESC
         """), {'tenant_id': tenant_id}).fetchall()
+
+    def _steps_count(raw):
+        if not raw:
+            return 0
+        try:
+            parsed = json.loads(raw)
+        except Exception:
+            return 0
+        if isinstance(parsed, dict) and 'steps' in parsed:
+            return len(parsed['steps'])
+        if isinstance(parsed, list):
+            return len(parsed)
+        return 0
+
     workflows = [{
-        'id': r[0], 'code': r[1], 'name': r[2], 'module': r[3], 'entityType': r[4],
-        'version': r[5], 'isActive': str(r[6]) == '1' if r[6] is not None else False,
-        'description': r[7], 'createdDateKey': r[8], 'modifiedDateKey': r[9]
+        'id': r[0], 'code': r[1], 'name': r[2], 'name_local': r[3] or '',
+        'module': r[4], 'entityType': r[5],
+        'version': r[6], 'isActive': str(r[7]) == '1' if r[7] is not None else False,
+        'description': r[8], 'stepsCount': _steps_count(r[9]),
+        'createdDateKey': r[10], 'modifiedDateKey': r[11]
     } for r in rows]
 
     active_codes = {w['code'] for w in workflows if w['isActive']}
     codes_all = {w['code'] for w in workflows}
     return jsonify({
         'workflows': workflows,
-        'kpi': {'active_workflows': len(active_codes), 'pending_activations': len(codes_all - active_codes)}
+        'kpi': {'total_workflows': len(workflows),
+                'active_workflows': len(active_codes),
+                'pending_activations': len(codes_all - active_codes)}
     })
 
 @api_bp.route('/workflows/<string:workflow_id>')
@@ -1292,7 +1311,7 @@ def get_workflow(workflow_id):
     engine = get_engine()
     with engine.connect() as conn:
         row = conn.execute(text("""
-            SELECT WorkflowID, WorkflowCode, WorkflowName, Module, EntityType, Description, Steps, Version, IsActive, Conditions, ApplicableTo, CreatedDateKey, ModifiedDateKey
+            SELECT WorkflowID, WorkflowCode, WorkflowName, Module, EntityType, Description, Steps, Version, IsActive, Conditions, ApplicableTo, CreatedDateKey, ModifiedDateKey, WorkflowNameLocal
             FROM t_WorkflowDefinitions
             WHERE WorkflowID = :id AND (TenantID IS NULL OR TenantID = :tenant_id OR :tenant_id = 0)
         """), {'id': workflow_id, 'tenant_id': tenant_id}).fetchone()
@@ -1303,7 +1322,8 @@ def get_workflow(workflow_id):
             except: return default
 
         return jsonify({
-            'id': row[0], 'code': row[1], 'name': row[2], 'module': row[3], 'entityType': row[4], 'description': row[5],
+            'id': row[0], 'code': row[1], 'name': row[2], 'name_local': row[13] or '',
+            'module': row[3], 'entityType': row[4], 'description': row[5],
             'steps': safe_json_load(row[6], []), 'version': row[7], 'isActive': str(row[8]) == '1',
             'conditions': safe_json_load(row[9], {}), 'applicableTo': safe_json_load(row[10], {}),
             'createdDateKey': row[11], 'modifiedDateKey': row[12]
@@ -1330,10 +1350,11 @@ def create_workflow():
         today_key = str(int(datetime.now().strftime('%Y%m%d')))
         conn.execute(text("""
             INSERT INTO t_WorkflowDefinitions
-            (WorkflowID, TenantID, WorkflowCode, WorkflowName, Module, EntityType, Description, Steps, Version, IsActive, Conditions, ApplicableTo, CreatedDateKey, ModifiedDateKey, CreatedBy, ModifiedBy)
-            VALUES (:wid, :tenant_id, :code, :name, :mod, :entity, :desc, :steps, '1', '0', :cond, :app, :cdate, :mdate, :cby, :mby)
+            (WorkflowID, TenantID, WorkflowCode, WorkflowName, WorkflowNameLocal, Module, EntityType, Description, Steps, Version, IsActive, Conditions, ApplicableTo, CreatedDateKey, ModifiedDateKey, CreatedBy, ModifiedBy)
+            VALUES (:wid, :tenant_id, :code, :name, :name_local, :mod, :entity, :desc, :steps, '1', '0', :cond, :app, :cdate, :mdate, :cby, :mby)
         """), {
-            'wid': new_id, 'tenant_id': tenant_id, 'code': data['code'], 'name': data['name'], 'mod': data['module'],
+            'wid': new_id, 'tenant_id': tenant_id, 'code': data['code'], 'name': data['name'],
+            'name_local': data.get('name_local', ''), 'mod': data['module'],
             'entity': data['entityType'], 'desc': data.get('description', ''), 'steps': json.dumps(data.get('steps', [])),
             'cond': json.dumps(data.get('conditions', {})), 'app': json.dumps(data.get('applicableTo', {})),
             'cdate': today_key, 'mdate': today_key, 'cby': current_user.get_id(), 'mby': current_user.get_id()
@@ -1362,7 +1383,8 @@ def update_workflow(workflow_id):
         today_key = str(int(datetime.now().strftime('%Y%m%d')))
         
         params = {
-            'name': data.get('name'), 'mod': data.get('module'), 'entity': data.get('entityType'), 'desc': data.get('description', ''),
+            'name': data.get('name'), 'name_local': data.get('name_local', ''),
+            'mod': data.get('module'), 'entity': data.get('entityType'), 'desc': data.get('description', ''),
             'steps': json.dumps(data.get('steps', [])), 'cond': json.dumps(data.get('conditions', {})), 'app': json.dumps(data.get('applicableTo', {})),
             'mdate': today_key, 'mby': current_user.get_id(), 'tenant_id': tenant_id
         }
@@ -1372,8 +1394,8 @@ def update_workflow(workflow_id):
             params.update({'wid': new_id, 'code': cur[0], 'version': new_version_str, 'cdate': today_key, 'cby': current_user.get_id()})
             conn.execute(text("""
                 INSERT INTO t_WorkflowDefinitions
-                (WorkflowID, TenantID, WorkflowCode, WorkflowName, Module, EntityType, Description, Steps, Version, IsActive, Conditions, ApplicableTo, CreatedDateKey, ModifiedDateKey, CreatedBy, ModifiedBy)
-                VALUES (:wid, :tenant_id, :code, :name, :mod, :entity, :desc, :steps, :version, '0', :cond, :app, :cdate, :mdate, :cby, :mby)
+                (WorkflowID, TenantID, WorkflowCode, WorkflowName, WorkflowNameLocal, Module, EntityType, Description, Steps, Version, IsActive, Conditions, ApplicableTo, CreatedDateKey, ModifiedDateKey, CreatedBy, ModifiedBy)
+                VALUES (:wid, :tenant_id, :code, :name, :name_local, :mod, :entity, :desc, :steps, :version, '0', :cond, :app, :cdate, :mdate, :cby, :mby)
             """), params)
             conn.commit()
             return jsonify({'message': 'New version created', 'id': new_id, 'version': new_version_str}), 200
@@ -1381,7 +1403,7 @@ def update_workflow(workflow_id):
             params['id'] = workflow_id
             conn.execute(text("""
                 UPDATE t_WorkflowDefinitions SET
-                WorkflowName = :name, Module = :mod, EntityType = :entity, Description = :desc,
+                WorkflowName = :name, WorkflowNameLocal = :name_local, Module = :mod, EntityType = :entity, Description = :desc,
                 Steps = :steps, Conditions = :cond, ApplicableTo = :app, ModifiedDateKey = :mdate, ModifiedBy = :mby
                 WHERE WorkflowID = :id AND (TenantID = :tenant_id OR :tenant_id = 0)
             """), params)
@@ -1449,6 +1471,23 @@ def update_config(key):
         log_audit('UPDATE_CONFIG', f"Updated config key {key} to {data['value']}")
     return jsonify({'message': 'Configuration updated'})
 
+def _format_audit_timestamp(timestamp, persian_str, calendar):
+    """Return the audit timestamp in the active calendar.
+
+    Persian (Jalali) comes from ``DimDate.PersianStr``; the time-of-day is
+    kept from the original timestamp so the audit trail stays precise.
+    """
+    if not timestamp:
+        return None
+    ts = str(timestamp)
+    if calendar != 'persian':
+        return ts
+    if not persian_str:
+        return ts
+    time_part = ts[11:19] if len(ts) >= 19 else ''
+    return f"{persian_str} {time_part}".strip()
+
+
 @api_bp.route('/audit-log')
 @login_required
 @admin_required
@@ -1463,10 +1502,12 @@ def get_audit_log():
         SELECT TOP (:lim)
             a.AuditID, a.Timestamp, a.DateKey, d.GregorianDate, d.PersianStr,
             a.UserID, u.Username, u.FullName, a.ActionType, a.Module, a.TableName, a.RecordID,
-            a.OldValues, a.NewValues, a.IPAddress, a.Description
+            a.OldValues, a.NewValues, a.IPAddress, a.Description, a.TenantID
         FROM t_AuditLog a
         LEFT JOIN t_Users u ON a.UserID = u.UserID
-        LEFT JOIN DimDate d ON a.DateKey = d.DateKey
+        LEFT JOIN DimDate d
+               ON d.DateKey = COALESCE(NULLIF(a.DateKey, ''),
+                                       REPLACE(LEFT(a.Timestamp, 10), '-', ''))
         WHERE (a.TenantID IS NULL OR a.TenantID = :tenant_id OR :tenant_id = 0)
     """
     params = {'lim': limit, 'tenant_id': tenant_id}
@@ -1481,10 +1522,13 @@ def get_audit_log():
 
     with engine.connect() as conn:
         rows = conn.execute(text(query), params).fetchall()
+        calendar = session.get('calendar', 'gregorian')
         logs = [{
             'id': r[0], 'timestamp': str(r[1]) if r[1] else None, 'dateKey': r[2],
-            'gregorianDate': r[3], 'persianStr': r[4], 'userId': r[5], 'username': r[6] or f'User {r[5]}', 'fullName': r[7],
-            'action': r[8], 'module': r[9], 'tableName': r[10], 'recordId': r[11], 'oldValues': r[12], 'newValues': r[13], 'ipAddress': r[14], 'description': r[15]
+            'gregorianDate': r[3], 'persianStr': r[4],
+            'displayTimestamp': _format_audit_timestamp(r[1], r[4], calendar),
+            'userId': r[5], 'username': r[6] or f'User {r[5]}', 'fullName': r[7],
+            'action': r[8], 'module': r[9], 'tableName': r[10], 'recordId': r[11], 'oldValues': r[12], 'newValues': r[13], 'ipAddress': r[14], 'description': r[15], 'tenantId': r[16]
         } for r in rows]
 
         today_key_str = str(int(datetime.now().strftime('%Y%m%d')))
@@ -1543,9 +1587,13 @@ def export_audit_log():
 
     query = """
         SELECT a.Timestamp, u.Username, a.ActionType, a.Module, a.TableName,
-               a.RecordID, a.IPAddress, a.Description, a.OldValues, a.NewValues
+               a.RecordID, a.IPAddress, a.Description, a.OldValues, a.NewValues,
+               d.PersianStr
         FROM t_AuditLog a
         LEFT JOIN t_Users u ON a.UserID = u.UserID
+        LEFT JOIN DimDate d
+               ON d.DateKey = COALESCE(NULLIF(a.DateKey, ''),
+                                       REPLACE(LEFT(a.Timestamp, 10), '-', ''))
         WHERE (a.TenantID IS NULL OR a.TenantID = :tenant_id OR :tenant_id = 0)
     """
     params = {'tenant_id': tenant_id}
@@ -1564,8 +1612,10 @@ def export_audit_log():
     writer = csv.writer(output)
     writer.writerow(['Timestamp', 'User', 'Action', 'Module', 'Table', 'RecordID',
                      'IPAddress', 'Description', 'OldValues', 'NewValues'])
+    calendar = session.get('calendar', 'gregorian')
     for r in rows:
-        writer.writerow([r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9]])
+        writer.writerow([_format_audit_timestamp(r[0], r[10], calendar),
+                         r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9]])
     return current_app.response_class(
         output.getvalue().encode('utf-8-sig'), mimetype='text/csv',
         headers={'Content-Disposition': 'attachment; filename=audit_log.csv'}

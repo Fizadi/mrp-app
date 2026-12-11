@@ -26,10 +26,10 @@
             <button class="btn btn-outline-success" id="logActivityBtn">
                 <i class="fas fa-clock me-1"></i>{{ get_translation('crm.opportunities.btn.log_activity', 'Log Activity') }}
             </button>
-            <button class="btn btn-success sync-btn" data-scope="products" type="button">
+            <button class="btn btn-outline-warning sync-btn" data-scope="products" type="button">
                 <i class="fas fa-sync-alt me-1"></i>{{ get_translation('crm.products.sync', 'Sync Products') }}
             </button>
-            <button class="btn btn-success sync-btn" data-scope="all" type="button">
+            <button class="btn btn-warning sync-btn" data-scope="all" type="button">
                 <i class="fas fa-sync-alt me-1"></i>{{ get_translation('crm.sync.all', 'Sync All') }}
             </button>
             <button class="btn btn-secondary" onclick="window.history.back()">
@@ -124,9 +124,12 @@
 
         <!-- Contacts Tab -->
         <div class="tab-pane fade" id="tabContacts">
-            <div class="d-flex justify-content-end mb-2">
+            <div class="d-flex justify-content-end mb-2 gap-2">
+                <button class="btn btn-sm btn-primary" id="createContactBtn">
+                    <i class="fas fa-user-plus me-1"></i>{{ get_translation('crm.contact.create_new', 'Create New Contact') }}
+                </button>
                 <button class="btn btn-sm btn-success" id="linkContactBtn">
-                    <i class="fas fa-plus me-1"></i>{{ get_translation('crm.opportunity.link_contact', 'Link Contact') }}
+                    <i class="fas fa-link me-1"></i>{{ get_translation('crm.opportunity.link_contact', 'Link Existing') }}
                 </button>
             </div>
             <div class="table-responsive">
@@ -325,6 +328,113 @@
             <div class="modal-footer">
                 <button class="btn btn-secondary" data-bs-dismiss="modal">{{ get_translation('global.cancel', 'Cancel') }}</button>
                 <button class="btn btn-primary" id="saveLinkBtn">{{ get_translation('global.save', 'Link') }}</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Create / Edit Contact Modal -->
+<div class="modal fade" id="contactEditModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 id="contactEditTitle">{{ get_translation('crm.contact.create', 'Create Contact') }}</h5>
+                <button class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="contactEditId"/>
+                <div class="row g-2">
+                    <div class="col-md-6">
+                        <label class="form-label">{{ get_translation('crm.contact.first_name', 'First Name') }} *</label>
+                        <div class="bilingual-pair">
+                            <input class="form-control" id="ceFirstName" placeholder="EN" dir="ltr"/>
+                            <input class="form-control" id="ceFirstNameFa" placeholder="FA" dir="rtl"/>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">{{ get_translation('crm.contact.last_name', 'Last Name') }}</label>
+                        <div class="bilingual-pair">
+                            <input class="form-control" id="ceLastName" placeholder="EN" dir="ltr"/>
+                            <input class="form-control" id="ceLastNameFa" placeholder="FA" dir="rtl"/>
+                        </div>
+                    </div>
+                </div>
+                <div class="row g-2 mt-1">
+                    <div class="col-md-6">
+                        <label class="form-label">{{ get_translation('crm.contact.job_title', 'Job Title') }}</label>
+                        <div class="bilingual-pair">
+                            <input class="form-control" id="ceJobTitle" placeholder="EN" dir="ltr"/>
+                            <input class="form-control" id="ceJobTitleFa" placeholder="FA" dir="rtl"/>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">{{ get_translation('crm.contact.department', 'Department') }}</label>
+                        <div class="bilingual-pair">
+                            <input class="form-control" id="ceDepartment" placeholder="EN" dir="ltr"/>
+                            <input class="form-control" id="ceDepartmentFa" placeholder="FA" dir="rtl"/>
+                        </div>
+                    </div>
+                </div>
+                <div class="row g-2 mt-1">
+                    <div class="col-md-6">
+                        <label class="form-label">{{ get_translation('crm.contact.email', 'Email') }}</label>
+                        <input class="form-control" id="ceEmail" type="email"/>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">{{ get_translation('crm.contact.mobile', 'Mobile') }}</label>
+                        <input class="form-control" id="ceMobile"/>
+                    </div>
+                </div>
+                <div class="row g-2 mt-1">
+                    <div class="col-md-6">
+                        <label class="form-label">{{ get_translation('crm.contact.direct_phone', 'Direct Phone') }}</label>
+                        <input class="form-control" id="ceDirectPhone"/>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">{{ get_translation('crm.contact.extension', 'Ext.') }}</label>
+                        <input class="form-control" id="ceExtension"/>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">{{ get_translation('crm.contact.linkedin', 'LinkedIn') }}</label>
+                        <input class="form-control" id="ceLinkedIn"/>
+                    </div>
+                </div>
+                <div class="mt-2">
+                    <label class="form-label">{{ get_translation('crm.contact.notes', 'Notes') }}</label>
+                    <textarea class="form-control" id="ceNotes" rows="2"></textarea>
+                </div>
+                <div class="form-check mt-2">
+                    <input class="form-check-input" type="checkbox" id="ceIsPrimary"/>
+                    <label class="form-check-label">{{ get_translation('crm.contact.is_primary_master', 'Primary contact for company') }}</label>
+                </div>
+                <hr class="my-3" id="ceLinkSection"/>
+                <div id="ceLinkSectionInner">
+                    <h6 class="mb-2">{{ get_translation('crm.contact.also_link', 'Also link to this opportunity') }}</h6>
+                    <div class="row g-2">
+                        <div class="col-md-6">
+                            <label class="form-label">{{ get_translation('crm.contact.role', 'Role on Deal') }}</label>
+                            <select class="form-select" id="ceLinkRole">
+                                <option value="DecisionMaker">{{ get_translation('crm.contact.role.decision_maker', 'Decision Maker') }}</option>
+                                <option value="Influencer" selected>{{ get_translation('crm.contact.role.influencer', 'Influencer') }}</option>
+                                <option value="Champion">{{ get_translation('crm.contact.role.champion', 'Champion') }}</option>
+                                <option value="Blocker">{{ get_translation('crm.contact.role.blocker', 'Blocker') }}</option>
+                                <option value="Technical">{{ get_translation('crm.contact.role.technical', 'Technical') }}</option>
+                                <option value="Procurement">{{ get_translation('crm.contact.role.procurement', 'Procurement') }}</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">{{ get_translation('crm.contact.link_primary', 'Primary on this deal?') }}</label>
+                            <select class="form-select" id="ceLinkPrimary">
+                                <option value="0">{{ get_translation('global.no', 'No') }}</option>
+                                <option value="1">{{ get_translation('global.yes', 'Yes') }}</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-bs-dismiss="modal">{{ get_translation('global.cancel', 'Cancel') }}</button>
+                <button class="btn btn-primary" id="saveContactEditBtn">{{ get_translation('global.save', 'Save') }}</button>
             </div>
         </div>
     </div>
@@ -982,6 +1092,7 @@ function roleLabel(raw) {
 (function () {
     'use strict';
 
+    // Defensive picker-reinit aliasing (Playbook §5.8)
     function noopReinit() {
         if (typeof window.__realReinitDateTimePickers === 'function') {
             window.__realReinitDateTimePickers();
@@ -991,6 +1102,7 @@ function roleLabel(raw) {
     window.reinitDatePickers     = window.reinitDatePickers     || window.reinitDateTimePickers;
     window.reinitDateTimePickers = window.reinitDateTimePickers || window.reinitDatePickers;
 
+    // opportunityId is a GUID string, not int — do NOT parseInt (§26.8)
     var pathParts = window.location.pathname.split('/').filter(Boolean);
     var opportunityId = pathParts[pathParts.length - 1];
     var currentOpp = null;
@@ -1026,8 +1138,21 @@ function roleLabel(raw) {
             var subEl = document.getElementById('oppSubline');
             if (subEl) subEl.textContent = (opp.customer_name || '') + ' · Created ' + (fmtKey(opp.created_date_key) || '—');
 
+            // IRR is canonical everywhere in the app (the API stores Value in IRR).
+            // Foreign currency, when present, is only a secondary reference line.
+            var irrValue = Math.trunc(Number(opp.amount_irr || opp.value || 0)).toLocaleString('en-US') + ' IRR';
+            var valueCardValue = irrValue;
+            var valueCardSub = '';
+            var hasForeign = !!(opp.currency && opp.currency !== 'IRR' &&
+                opp.amount_foreign !== null && opp.amount_foreign !== undefined);
+            if (hasForeign) {
+                var foreignValue = Math.trunc(Number(opp.amount_foreign || 0)).toLocaleString('en-US') + ' ' + opp.currency;
+                var rateValue = Math.trunc(Number(opp.exchange_rate || 0)).toLocaleString('en-US');
+                valueCardSub = foreignValue + ' @ ' + rateValue;
+            }
+
             var cards = [
-                { label: t('crm.opportunity.value', 'Value'),       value: '$' + (opp.value || 0).toLocaleString(), color: 'primary' },
+                { label: t('crm.opportunity.value', 'Value'),       value: valueCardValue, sub: valueCardSub, color: 'primary' },
                 { label: t('crm.opportunity.probability', 'Probability'), value: (opp.probability || 0) + '%',             color: 'info' },
                 { label: t('crm.opportunities.table.stage', 'Stage'),       value: stageLabel(opp.stage),                    color: 'warning' },
                 { label: t('global.status', 'Status'),      value: statusLabel(opp.status),                  color: 'success' }
@@ -1037,14 +1162,23 @@ function roleLabel(raw) {
                 cardsEl.innerHTML = cards.map(function (c) {
                     return '<div class="col-6 col-md-3"><div class="card border-' + c.color + ' h-100">' +
                         '<div class="card-body text-center"><h6 class="text-' + c.color + '">' + esc(c.label) +
-                        '</h6><p class="h4 mb-0">' + esc(c.value) + '</p></div></div></div>';
+                        '</h6><p class="h4 mb-0">' + esc(c.value) + '</p>' +
+                        (c.sub ? '<div class="small text-muted mt-1">' + esc(c.sub) + '</div>' : '') +
+                        '</div></div></div>';
                 }).join('');
+            }
+
+            var valueRow = irrValue;
+            if (hasForeign) {
+                var foreignValue = Math.trunc(Number(opp.amount_foreign || 0)).toLocaleString('en-US') + ' ' + opp.currency;
+                var rateValue = Math.trunc(Number(opp.exchange_rate || 0)).toLocaleString('en-US');
+                valueRow = foreignValue + '  →  ' + irrValue + ' (rate ' + rateValue + ')';
             }
 
             var rows = [
                 [t('crm.opportunity.field.name', 'Name'), opp.name],
                 [t('crm.opportunity.field.customer', 'Customer'), opp.customer_name || '—'],
-                [t('crm.opportunity.value', 'Value'), '$' + (opp.value || 0).toLocaleString()],
+                [t('crm.opportunity.value', 'Value'), valueRow],
                 [t('crm.opportunity.probability', 'Probability'), (opp.probability || 0) + '%'],
                 [t('crm.opportunities.table.stage', 'Stage'), stageLabel(opp.stage) || '—'],
                 [t('global.status', 'Status'), statusLabel(opp.status) || '—'],
@@ -1129,7 +1263,7 @@ function roleLabel(raw) {
         return null;
     }
 
-    function loadContacts() {
+        function loadContacts() {
         console.log('📥 loading contacts');
         api('/api/crm/opportunities/' + opportunityId + '/contacts')
             .then(function (list) {
@@ -1157,8 +1291,9 @@ function roleLabel(raw) {
                         '<td>' + esc(c.email || '') + '</td>' +
                         '<td><span class="badge bg-secondary">' + esc(roleLabel(c.role)) + '</span></td>' +
                         '<td>' +
-                            '<button class="btn btn-primary btn-sm add-channel-btn me-1" data-contact-id="' + esc(c.contact_id) + '" data-contact-name="' + esc(c.full_name) + '" title="' + t('crm.channel.add_title', 'Add Channel') + '"><i class="fas fa-plus me-1"></i> {{ get_translation('global.add', 'Add') }}</button>' +
-                            '<button class="btn btn-danger btn-sm unlink-btn" data-link="' + esc(c.link_id) + '" title="' + t('crm.opportunity.confirm_unlink', 'Unlink this contact?') + '"><i class="fas fa-unlink me-1"></i> {{ get_translation('global.unlink', 'Unlink') }}</button>' +
+                            '<button class="btn btn-sm btn-outline-warning edit-contact-btn me-1" data-contact-id="' + esc(c.contact_id) + '" title="Edit Contact"><i class="fas fa-edit"></i></button>' +
+                            '<button class="btn btn-sm btn-outline-success add-channel-btn me-1" data-contact-id="' + esc(c.contact_id) + '" data-contact-name="' + esc(c.full_name) + '" title="' + t('crm.channel.add_title', 'Add Channel') + '"><i class="fas fa-plus"></i></button>' +
+                            '<button class="btn btn-sm btn-outline-danger unlink-btn" data-link="' + esc(c.link_id) + '" title="' + t('crm.opportunity.confirm_unlink', 'Unlink this contact?') + '"><i class="fas fa-unlink"></i></button>' +
                         '</td>' +
                     '</tr>';
 
@@ -1197,6 +1332,12 @@ function roleLabel(raw) {
                     });
                 });
 
+                document.querySelectorAll('.edit-contact-btn').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        openContactEditModal(btn.getAttribute('data-contact-id'));
+                    });
+                });
+
                 document.querySelectorAll('.unlink-btn').forEach(function (btn) {
                     btn.addEventListener('click', function () {
                         if (!confirm(t('crm.opportunity.confirm_unlink', 'Unlink this contact?'))) return;
@@ -1212,6 +1353,8 @@ function roleLabel(raw) {
                 if (el) el.innerHTML = '<tr><td colspan="7" class="text-danger">Error: ' + esc(err.message) + '</td></tr>';
             });
     }
+	
+	
 
     function loadChannelsForContact(contactId) {
         var container = document.querySelector('.channels-container[data-contact-id="' + contactId + '"]');
@@ -1242,9 +1385,9 @@ function roleLabel(raw) {
                                 '<div class="mt-1">' + primary + preferred + '</div>' +
                             '</div>' +
                             '<div class="d-flex flex-column gap-1">' +
-                                '<button class="btn btn-secondary btn-sm copy-channel-btn" data-value="' + esc(ch.value) + '" title="Copy"><i class="fas fa-copy me-1"></i> {{ get_translation('global.copy', 'Copy') }}</button>' +
-                                (openUrl ? '<a class="btn btn-sm btn-outline-primary" href="' + openUrl + '" target="_blank" rel="noopener" title="Open"><i class="fas fa-external-link-alt me-1"></i> {{ get_translation('global.open_link', 'Open') }}</a>' : '') +
-                                '<button class="btn btn-danger btn-sm del-channel-btn" data-id="' + esc(ch.channel_id) + '" title="' + t('global.delete', 'Delete') + '"><i class="fas fa-trash me-1"></i> {{ get_translation('global.delete', 'Delete') }}</button>' +
+                                '<button class="btn btn-sm btn-outline-secondary copy-channel-btn" data-value="' + esc(ch.value) + '" title="Copy"><i class="fas fa-copy"></i></button>' +
+                                (openUrl ? '<a class="btn btn-sm btn-outline-primary" href="' + openUrl + '" target="_blank" rel="noopener" title="Open"><i class="fas fa-external-link-alt"></i></a>' : '') +
+                                '<button class="btn btn-sm btn-outline-danger del-channel-btn" data-id="' + esc(ch.channel_id) + '" title="' + t('global.delete', 'Delete') + '"><i class="fas fa-trash"></i></button>' +
                             '</div>' +
                         '</div>' +
                     '</div>';
@@ -1321,38 +1464,121 @@ function roleLabel(raw) {
             var el = document.getElementById('tasksBody');
             if (!el) return;
             if (!list || !list.length) {
-                el.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">' + t('crm.opportunity.no_tasks', 'No tasks yet') + '</td></tr>';
+                el.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">' +
+                    t('crm.opportunity.no_tasks', 'No tasks yet') + '</td></tr>';
                 return;
             }
+
+            var todayKey = parseInt(new Date().toISOString().slice(0,10).replace(/-/g,''), 10);
+
             el.innerHTML = list.map(function (tk) {
-                var statusBadge = tk.status === 'Done'
-                    ? '<span class="badge bg-success">' + t('global.status.completed', 'Completed') + '</span>'
-                    : '<span class="badge bg-warning text-dark">' + esc(statusLabel(tk.status || 'Open')) + '</span>';
+                // ── Due status badge ─────────────────────────────────
+                var dueInfo = '';
+                if (tk.due_date_key) {
+                    var dk = parseInt(tk.due_date_key, 10);
+                    var diffDays = Math.round((dk - todayKey) / 1);   // rough
+                    if (dk < todayKey) {
+                        dueInfo = '<span class="badge bg-danger ms-1">Overdue</span>';
+                    } else if (dk === todayKey) {
+                        dueInfo = '<span class="badge bg-warning text-dark ms-1">Due today</span>';
+                    } else {
+                        // show "in N days" if within 14 days
+                        var days = Math.floor((dk - todayKey) / 10000 * 365);
+                        // safer: convert both to Date and diff
+                        var y1 = Math.floor(todayKey/10000), m1 = Math.floor((todayKey%10000)/100)-1, d1 = todayKey%100;
+                        var y2 = Math.floor(dk/10000), m2 = Math.floor((dk%10000)/100)-1, d2 = dk%100;
+                        var dateA = new Date(y1, m1, d1);
+                        var dateB = new Date(y2, m2, d2);
+                        var realDays = Math.round((dateB - dateA) / 86400000);
+                        if (realDays <= 7) {
+                            dueInfo = '<span class="badge bg-info ms-1">in ' + realDays + ' day' + (realDays!==1?'s':'') + '</span>';
+                        }
+                    }
+                }
+
+                // ── Status badge ─────────────────────────────────────
+                var statusBadge;
+                if (tk.status === 'Done') {
+                    statusBadge = '<span class="badge bg-success">Done</span>';
+                } else if (tk.status === 'InProgress') {
+                    statusBadge = '<span class="badge bg-info text-dark">In Progress</span>';
+                } else {
+                    statusBadge = '<span class="badge bg-warning text-dark">Open</span>';
+                }
+
+                // ── Priority badge ───────────────────────────────────
                 var priBadge = ({High:'danger', Medium:'warning', Low:'secondary'})[tk.priority] || 'secondary';
-                var checkbox = tk.status === 'Done'
-                    ? '<input type="checkbox" checked disabled>'
-                    : '<input type="checkbox" class="task-check" data-id="' + esc(tk.task_id) + '">';
-                return '<tr>' +
-                    '<td>' + checkbox + '</td>' +
-                    '<td>' + esc(tk.subject) + '</td>' +
-                    '<td>' + esc(tk.due_date_formatted || '—') + '</td>' +
+
+                // ── Checkbox (toggleable) ────────────────────────────
+                var checkbox = '<input type="checkbox" class="task-check" data-id="' + esc(tk.task_id) + '"'
+                             + (tk.status === 'Done' ? ' checked' : '') + '>';
+
+                // ── Assignee line ────────────────────────────────────
+                var assignee = tk.assigned_user_id
+                    ? '<i class="fas fa-user me-1 text-muted"></i>' + esc(tk.assigned_user_name || 'Assigned')
+                    : '<i class="fas fa-user-slash me-1 text-muted"></i>Unassigned';
+
+                // ── Meta line ────────────────────────────────────────
+                var metaParts = [];
+                if (tk.due_date_formatted) metaParts.push('Due ' + esc(tk.due_date_formatted));
+                metaParts.push(assignee);
+                if (tk.status === 'Done' && tk.completed_date_formatted) {
+                    metaParts.push('✓ ' + esc(tk.completed_date_formatted));
+                }
+                var metaLine = '<div class="small text-muted mt-1">' + metaParts.join('  •  ') + '</div>';
+
+                // ── Notes line (collapsible) ─────────────────────────
+                var notesLine = tk.notes
+                    ? '<div class="small mt-1 task-notes" style="display:none;">' + esc(tk.notes) + '</div>' +
+                      '<a href="#" class="small task-notes-toggle" data-id="' + esc(tk.task_id) + '">Show notes</a>'
+                    : '';
+
+                return '<tr data-task-id="' + esc(tk.task_id) + '">' +
+                    '<td style="width:36px;">' + checkbox + '</td>' +
+                    '<td>' +
+                        '<div class="fw-bold">' + esc(tk.subject) + '</div>' +
+                        metaLine +
+                        notesLine +
+                    '</td>' +
+                    '<td>' + statusBadge + dueInfo + '</td>' +
                     '<td><span class="badge bg-' + priBadge + '">' + esc(priorityLabel(tk.priority)) + '</span></td>' +
-                    '<td>' + statusBadge + '</td>' +
-                    '<td><button class="btn btn-danger btn-sm del-task" data-id="' + esc(tk.task_id) + '"><i class="fas fa-trash me-1"></i> {{ get_translation('global.delete', 'Delete') }}</button></td>' +
-                    '</tr>';
+                    '<td>' + esc(tk.due_date_formatted || '—') + '</td>' +
+                    '<td><button class="btn btn-sm btn-outline-danger del-task" data-id="' + esc(tk.task_id) + '"><i class="fas fa-trash"></i></button></td>' +
+                '</tr>';
             }).join('');
 
-            document.querySelectorAll('.task-check').forEach(function (cb) {
+            // ── Wire up toggles ─────────────────────────────────────
+            el.querySelectorAll('.task-check').forEach(function (cb) {
                 cb.addEventListener('change', function () {
+                    var newStatus = cb.checked ? 'Done' : 'Open';
                     fetch('/api/crm/tasks/' + cb.getAttribute('data-id'), {
                         method: 'PATCH',
                         headers: {'Content-Type': 'application/json'},
                         credentials: 'same-origin',
-                        body: JSON.stringify({ status: 'Done' })
+                        body: JSON.stringify({ status: newStatus })
                     }).then(loadTasks);
                 });
             });
-            document.querySelectorAll('.del-task').forEach(function (btn) {
+
+            // ── Wire up notes toggle ────────────────────────────────
+            el.querySelectorAll('.task-notes-toggle').forEach(function (a) {
+                a.addEventListener('click', function (ev) {
+                    ev.preventDefault();
+                    var row = a.closest('tr');
+                    var notes = row.querySelector('.task-notes');
+                    if (!notes) return;
+                    if (notes.style.display === 'none') {
+                        notes.style.display = 'block';
+                        a.textContent = 'Hide notes';
+                    } else {
+                        notes.style.display = 'none';
+                        a.textContent = 'Show notes';
+                    }
+                });
+            });
+
+            // ── Wire up delete ──────────────────────────────────────
+            el.querySelectorAll('.del-task').forEach(function (btn) {
                 btn.addEventListener('click', function () {
                     if (!confirm(t('crm.opportunity.confirm_delete_task', 'Delete this task?'))) return;
                     fetch('/api/crm/tasks/' + btn.getAttribute('data-id'), {
@@ -1400,7 +1626,7 @@ function roleLabel(raw) {
                     '<td><span class="badge ' + dirClass + '">' + esc(docDirectionLabel(d.direction)) + '</span></td>' +
                     '<td>' + esc(docChannelLabel(d.channel)) + '</td>' +
                     '<td>' + esc(d.created_date_formatted || '') + '</td>' +
-                    '<td><button class="btn btn-danger btn-sm del-doc" data-id="' + esc(d.doc_id) + '"><i class="fas fa-trash me-1"></i> {{ get_translation('global.delete', 'Delete') }}</button></td>' +
+                    '<td><button class="btn btn-sm btn-outline-danger del-doc" data-id="' + esc(d.doc_id) + '"><i class="fas fa-trash"></i></button></td>' +
                 '</tr>';
             }).join('');
 
@@ -1441,14 +1667,32 @@ function roleLabel(raw) {
                 if (totalEl) totalEl.textContent = '—';
                 return;
             }
-            var grand = 0;
+            var grandIrr = 0;
+            var grandByCurrency = {};   // e.g. { USD: 123, IRR: 456 }
             body.innerHTML = list.map(function (p) {
-                grand += p.line_total || 0;
+                var cur = p.currency || 'IRR';
+                var curIsIrr = cur === 'IRR';
+                var lineTotal = Number(p.line_total || 0);
+                grandByCurrency[cur] = (grandByCurrency[cur] || 0) + lineTotal;
+                if (curIsIrr) {
+                    grandIrr += lineTotal;
+                } else if (currentOpp && currentOpp.exchange_rate) {
+                    grandIrr += lineTotal * Number(currentOpp.exchange_rate);
+                }
+
                 var unit = p.override_price != null ? p.override_price : p.estimated_unit_price;
-                var unitTxt = unit != null ? Number(unit).toLocaleString() : '<span class="text-muted">—</span>';
-                var ovrTxt  = p.override_price != null
-                    ? '<span class="text-warning fw-bold">' + Number(p.override_price).toLocaleString() + '</span>'
+                var unitTxt = unit != null
+                    ? Number(unit).toLocaleString('en-US') + ' ' + cur
                     : '<span class="text-muted">—</span>';
+                var ovrTxt = p.override_price != null
+                    ? '<span class="text-warning fw-bold">' + Number(p.override_price).toLocaleString('en-US') + ' ' + cur + '</span>'
+                    : '<span class="text-muted">—</span>';
+
+                var lineTotalTxt = lineTotal.toLocaleString('en-US') + ' ' + cur;
+                if (!curIsIrr && currentOpp && currentOpp.exchange_rate) {
+                    var lineTotalIrr = Math.trunc(lineTotal * Number(currentOpp.exchange_rate || 0)).toLocaleString('en-US');
+                    lineTotalTxt += '<br><small class="text-muted">' + lineTotalIrr + ' IRR</small>';
+                }
                 var badge = '';
                 if (p.override_price != null) badge = '<span class="badge bg-warning text-dark ms-1">' + t('crm.product.source.override', 'Override') + '</span>';
                 else if (p.estimated_unit_price != null) badge = '<span class="badge bg-info ms-1">' + t('crm.product.source.standard', 'Standard') + '</span>';
@@ -1462,15 +1706,26 @@ function roleLabel(raw) {
                     '<td>' + (p.quantity || 0) + '</td>' +
                     '<td>' + unitTxt + '</td>' +
                     '<td>' + ovrTxt + '</td>' +
-                    '<td>' + Number(p.line_total || 0).toLocaleString() + '</td>' +
-                    '<td>' + esc(p.currency || 'USD') + '</td>' +
+                    '<td>' + lineTotalTxt + '</td>' +
+                    '<td>' + esc(cur) + '</td>' +
                     '<td>' +
-                        '<button class="btn btn-info btn-sm me-1 edit-product-btn" data-link="' + esc(p.link_id) + '"><i class="fas fa-edit me-1"></i> {{ get_translation('global.edit', 'Edit') }}</button>' +
-                        '<button class="btn btn-danger btn-sm del-product-btn" data-link="' + esc(p.link_id) + '"><i class="fas fa-trash me-1"></i> {{ get_translation('global.delete', 'Delete') }}</button>' +
+                        '<button class="btn btn-sm btn-outline-warning me-1 edit-product-btn" data-link="' + esc(p.link_id) + '"><i class="fas fa-edit"></i></button>' +
+                        '<button class="btn btn-sm btn-outline-danger del-product-btn" data-link="' + esc(p.link_id) + '"><i class="fas fa-trash"></i></button>' +
                     '</td>' +
                 '</tr>';
             }).join('');
-            if (totalEl) totalEl.textContent = Number(grand).toLocaleString();
+            if (totalEl) {
+                var irrTxt = Math.trunc(grandIrr).toLocaleString('en-US') + ' IRR';
+                var nonIrrKeys = Object.keys(grandByCurrency).filter(function (k) { return k !== 'IRR'; });
+                if (nonIrrKeys.length) {
+                    var breakdown = nonIrrKeys.map(function (k) {
+                        return Math.trunc(grandByCurrency[k]).toLocaleString('en-US') + ' ' + k;
+                    }).join(' + ');
+                    totalEl.innerHTML = irrTxt + '<br><small class="text-muted">(' + breakdown + ')</small>';
+                } else {
+                    totalEl.innerHTML = irrTxt;
+                }
+            }
 
             body.querySelectorAll('.edit-product-btn').forEach(function (btn) {
                 btn.addEventListener('click', function () { openProductModal(btn.getAttribute('data-link')); });
@@ -1509,7 +1764,7 @@ function roleLabel(raw) {
             var sel = document.getElementById('productSelect');
             var html = '<option value="">' + t('global.select', 'Select') + '</option>';
             list.forEach(function (p) {
-                html += '<option value="' + esc(p.product_id) + '">' + esc(p.name) + '</option>';
+                html += '<option value="' + esc(p.product_id) + '">' + esc(productLabel(p.product_id, p.name)) + '</option>';
             });
             sel.innerHTML = html;
         });
@@ -1657,7 +1912,7 @@ function roleLabel(raw) {
                     '<td><i class="fas fa-phone me-1 text-muted"></i>' + esc(p.phone_number) + range + ext + primary + '</td>' +
                     '<td>' + esc(phoneTypeLabel(p.phone_type)) + '</td>' +
                     '<td>' + esc(p.label || '') + '</td>' +
-                    '<td><button class="btn btn-danger btn-sm del-phone-btn" data-id="' + esc(p.phone_id) + '"><i class="fas fa-trash me-1"></i> {{ get_translation('global.delete', 'Delete') }}</button></td>' +
+                    '<td><button class="btn btn-sm btn-outline-danger del-phone-btn" data-id="' + esc(p.phone_id) + '"><i class="fas fa-trash"></i></button></td>' +
                 '</tr>';
             }).join('');
 
@@ -1811,6 +2066,120 @@ function roleLabel(raw) {
         }).catch(function (err) { alert('Error: ' + err.message); });
     }
 
+    // ---------- Contact Master Create / Edit ----------
+    function _fillContactForm(c) {
+        document.getElementById('ceFirstName').value    = c.first_name    || '';
+        document.getElementById('ceFirstNameFa').value  = c.first_name_fa || '';
+        document.getElementById('ceLastName').value     = c.last_name     || '';
+        document.getElementById('ceLastNameFa').value   = c.last_name_fa  || '';
+        document.getElementById('ceJobTitle').value     = c.job_title     || '';
+        document.getElementById('ceJobTitleFa').value   = c.job_title_fa  || '';
+        document.getElementById('ceDepartment').value   = c.department    || '';
+        document.getElementById('ceDepartmentFa').value = c.department_fa || '';
+        document.getElementById('ceEmail').value        = c.email         || '';
+        document.getElementById('ceMobile').value       = c.mobile        || '';
+        document.getElementById('ceDirectPhone').value  = c.direct_phone  || '';
+        document.getElementById('ceExtension').value    = c.extension     || '';
+        document.getElementById('ceLinkedIn').value     = c.linkedin_url  || '';
+        document.getElementById('ceNotes').value        = c.notes         || '';
+        document.getElementById('ceIsPrimary').checked  = (c.is_primary === '1' || c.is_primary === 1);
+    }
+
+    function openContactCreateModal() {
+        document.getElementById('contactEditId').value = '';
+        document.getElementById('contactEditTitle').textContent =
+            t('crm.contact.create', 'Create Contact');
+        _fillContactForm({});
+        document.getElementById('ceLinkSection').style.display = '';
+        document.getElementById('ceLinkSectionInner').style.display = '';
+        document.getElementById('ceLinkRole').value = 'Influencer';
+        document.getElementById('ceLinkPrimary').value = '0';
+        new bootstrap.Modal(document.getElementById('contactEditModal')).show();
+    }
+
+    function openContactEditModal(contactId) {
+        document.getElementById('contactEditId').value = contactId;
+        document.getElementById('contactEditTitle').textContent =
+            t('crm.contact.edit', 'Edit Contact');
+        document.getElementById('ceLinkSection').style.display = 'none';
+        document.getElementById('ceLinkSectionInner').style.display = 'none';
+
+        fetch('/api/crm/contacts/' + encodeURIComponent(contactId), { credentials: 'same-origin' })
+            .then(function (r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            })
+            .then(function (c) {
+                _fillContactForm(c);
+                new bootstrap.Modal(document.getElementById('contactEditModal')).show();
+            })
+            .catch(function (err) {
+                console.error('openContactEditModal:', err);
+                alert('Error loading contact: ' + err.message);
+            });
+    }
+
+    function saveContactEdit() {
+        var id = document.getElementById('contactEditId').value;
+        var isEdit = !!id;
+        var payload = {
+            first_name:    document.getElementById('ceFirstName').value,
+            first_name_fa: document.getElementById('ceFirstNameFa').value,
+            last_name:     document.getElementById('ceLastName').value,
+            last_name_fa:  document.getElementById('ceLastNameFa').value,
+            job_title:     document.getElementById('ceJobTitle').value,
+            job_title_fa:  document.getElementById('ceJobTitleFa').value,
+            department:    document.getElementById('ceDepartment').value,
+            department_fa: document.getElementById('ceDepartmentFa').value,
+            email:         document.getElementById('ceEmail').value,
+            mobile:        document.getElementById('ceMobile').value,
+            direct_phone:  document.getElementById('ceDirectPhone').value,
+            extension:     document.getElementById('ceExtension').value,
+            linkedin_url:  document.getElementById('ceLinkedIn').value,
+            notes:         document.getElementById('ceNotes').value,
+            is_primary:    document.getElementById('ceIsPrimary').checked ? '1' : '0',
+        };
+        if (!payload.first_name && !payload.last_name && !payload.first_name_fa && !payload.last_name_fa) {
+            alert('At least one name is required'); return;
+        }
+
+        var url, method;
+        if (isEdit) {
+            url = '/api/crm/contacts/' + encodeURIComponent(id);
+            method = 'PUT';
+        } else {
+            if (!currentOpp || !currentOpp.customer_id) {
+                alert('No customer linked to this opportunity — cannot create contact'); return;
+            }
+            payload.company_id = currentOpp.customer_id;
+            payload.opportunity_id = opportunityId;
+            payload.role = document.getElementById('ceLinkRole').value;
+            payload.link_primary = document.getElementById('ceLinkPrimary').value;
+            url = '/api/crm/contacts';
+            method = 'POST';
+        }
+
+        fetch(url, {
+            method: method,
+            headers: {'Content-Type': 'application/json'},
+            credentials: 'same-origin',
+            body: JSON.stringify(payload)
+        })
+        .then(function (r) {
+            return r.text().then(function (txt) {
+                var body = null; try { body = txt ? JSON.parse(txt) : null; } catch (_) {}
+                if (!r.ok) throw new Error((body && body.error) || ('HTTP ' + r.status));
+                return body;
+            });
+        })
+        .then(function () {
+            var m = bootstrap.Modal.getInstance(document.getElementById('contactEditModal'));
+            if (m) m.hide();
+            loadContacts();
+        })
+        .catch(function (err) { alert('Error: ' + err.message); });
+    }
+
     // ---------- Init ----------
     document.addEventListener('DOMContentLoaded', function () {
         var el;
@@ -1821,6 +2190,10 @@ function roleLabel(raw) {
         el = document.getElementById('saveTaskBtn'); if (el) el.addEventListener('click', saveTask);
         el = document.getElementById('linkContactBtn'); if (el) el.addEventListener('click', openLinkContactModal);
         el = document.getElementById('saveLinkBtn'); if (el) el.addEventListener('click', saveLink);
+        var createContactBtn = document.getElementById('createContactBtn');
+        if (createContactBtn) createContactBtn.addEventListener('click', openContactCreateModal);
+        var saveContactEditBtn = document.getElementById('saveContactEditBtn');
+        if (saveContactEditBtn) saveContactEditBtn.addEventListener('click', saveContactEdit);
         el = document.getElementById('addDocumentBtn'); if (el) el.addEventListener('click', openDocumentModal);
         el = document.getElementById('saveDocumentBtn'); if (el) el.addEventListener('click', saveDocument);
 
@@ -1873,7 +2246,6 @@ function roleLabel(raw) {
 </script>
 
 <script>
-// Sync buttons — defensive attach (idempotent; no-op if auto-init ran).
 document.addEventListener('DOMContentLoaded', function () {
     if (!(window.SyncButton && typeof window.SyncButton.attach === 'function')) return;
     window.SyncButton.attach('.sync-btn[data-scope="products"]', {

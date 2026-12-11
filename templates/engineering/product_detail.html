@@ -1,0 +1,619 @@
+{% extends "base.html" %}
+
+{% block title %}{{ get_translation('engineering.product_detail.title', 'Product Details') }} - {{ product_id }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-3">
+    <!-- Breadcrumb -->
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ url_for('dashboard.dashboard') }}">{{ get_translation('home', 'Home') }}</a></li>
+            <li class="breadcrumb-item">{{ get_translation('engineering', 'Engineering') }}</li>
+            <li class="breadcrumb-item"><a href="/engineering/products">{{ get_translation('engineering.products.title', 'Product Management') }}</a></li>
+            <li class="breadcrumb-item active">{{ product_id }}</li>
+        </ol>
+    </nav>
+
+    <!-- Loading State -->
+    <div id="loadingState" class="text-center py-5">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">{{ get_translation('global.loading', 'Loading...') }}</span>
+        </div>
+        <p class="mt-2 text-muted">{{ get_translation('engineering.product_detail.loading', 'Loading product details...') }}</p>
+    </div>
+
+    <!-- Error State -->
+    <div id="errorState" class="alert alert-danger" style="display: none;">
+        <i class="fas fa-exclamation-triangle me-1"></i>
+        <span id="errorMessage"></span>
+        <a class="btn btn-sm btn-secondary ms-3" href="/engineering/products">
+            <i class="fas fa-arrow-left me-1"></i>{{ get_translation('engineering.product_detail.back', 'Back to Products') }}
+        </a>
+    </div>
+
+    <!-- Detail Content -->
+    <div id="detailContent" style="display: none;">
+        <!-- Page Header -->
+        <div class="d-flex flex-column flex-md-row justify-content-md-between align-items-md-start mb-4 gap-2">
+            <div>
+                <h2 class="page-title mb-1">
+                    <i class="fas fa-box me-2"></i><span id="headerName"></span>
+                </h2>
+                <div class="text-muted d-flex flex-wrap align-items-center gap-2">
+                    <span class="badge bg-secondary" id="headerId"></span>
+                    <span class="badge bg-info" id="headerCategory" style="display: none;"></span>
+                    <span class="badge bg-primary" id="headerProcurement"></span>
+                </div>
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+                <a class="btn btn-secondary" href="/engineering/products">
+                    <i class="fas fa-arrow-left me-1"></i>{{ get_translation('engineering.product_detail.back', 'Back to Products') }}
+                </a>
+            </div>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="row mb-4 g-3">
+            <div class="col-md-3 col-sm-6">
+                <div class="card text-white bg-primary h-100">
+                    <div class="card-body">
+                        <h6 class="card-title">{{ get_translation('engineering.products.table.standard_cost', 'Standard Cost') }}</h6>
+                        <p class="card-text h4 mb-0" id="kpiStandardCost">—</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-sm-6">
+                <div class="card text-white bg-info h-100">
+                    <div class="card-body">
+                        <h6 class="card-title">{{ get_translation('engineering.products.table.procurement_type', 'Procurement Type') }}</h6>
+                        <p class="card-text h4 mb-0" id="kpiProcurement">—</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-sm-6">
+                <div class="card text-white bg-success h-100">
+                    <div class="card-body">
+                        <h6 class="card-title">{{ get_translation('engineering.product_detail.on_hand', 'On Hand') }}</h6>
+                        <p class="card-text h4 mb-0" id="kpiOnHand">—</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-sm-6">
+                <div class="card text-white bg-warning h-100">
+                    <div class="card-body">
+                        <h6 class="card-title">{{ get_translation('engineering.product_detail.components', 'BOM Components') }}</h6>
+                        <p class="card-text h4 mb-0" id="kpiBomCount">—</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <ul class="nav nav-tabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabOverview" type="button">
+                    <i class="fas fa-info-circle me-1"></i>{{ get_translation('engineering.product_detail.overview', 'Overview') }}
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabBom" type="button">
+                    <i class="fas fa-sitemap me-1"></i>{{ get_translation('engineering.product_detail.bom', 'BOM Components') }}
+                    <span class="badge bg-secondary ms-1" id="tabBomCount">0</span>
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabWhereUsed" type="button">
+                    <i class="fas fa-level-up-alt me-1"></i>{{ get_translation('engineering.product_detail.where_used', 'Where Used') }}
+                    <span class="badge bg-secondary ms-1" id="tabWhereCount">0</span>
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabInventory" type="button">
+                    <i class="fas fa-warehouse me-1"></i>{{ get_translation('engineering.product_detail.inventory', 'Inventory') }}
+                    <span class="badge bg-secondary ms-1" id="tabInventoryCount">0</span>
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabSuppliers" type="button">
+                    <i class="fas fa-truck me-1"></i>{{ get_translation('engineering.product_detail.suppliers', 'Suppliers & Pricing') }}
+                    <span class="badge bg-secondary ms-1" id="tabSupplierCount">0</span>
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabProjects" type="button">
+                    <i class="fas fa-project-diagram me-1"></i>{{ get_translation('engineering.product_detail.projects', 'Projects') }}
+                    <span class="badge bg-secondary ms-1" id="tabProjectCount">0</span>
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content bg-body p-3 border border-top-0 rounded-bottom">
+            <!-- Overview -->
+            <div class="tab-pane fade show active" id="tabOverview">
+                <div class="row g-3">
+                    <div class="col-lg-6">
+                        <div class="card h-100">
+                            <div class="card-header">{{ get_translation('engineering.product_detail.general', 'General Information') }}</div>
+                            <div class="card-body p-0">
+                                <table class="table table-sm table-striped mb-0">
+                                    <tbody id="generalBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg-6">
+                        <div class="card h-100">
+                            <div class="card-header">{{ get_translation('engineering.product_detail.planning_quality', 'Planning & Quality') }}</div>
+                            <div class="card-body p-0">
+                                <table class="table table-sm table-striped mb-0">
+                                    <tbody id="planningBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12" id="notesCardWrap" style="display: none;">
+                        <div class="card">
+                            <div class="card-header">{{ get_translation('engineering.product_detail.notes', 'Notes') }}</div>
+                            <div class="card-body">
+                                <div class="mb-2" id="quickNotesWrap" style="display: none;">
+                                    <div class="text-muted small">{{ get_translation('engineering.product_detail.quick_notes', 'Quick Notes') }}</div>
+                                    <div id="quickNotes"></div>
+                                </div>
+                                <div id="criticalPointsWrap" style="display: none;">
+                                    <div class="text-muted small">{{ get_translation('engineering.product_detail.critical_points', 'Critical Quality Points') }}</div>
+                                    <div id="criticalPoints"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- BOM Components -->
+            <div class="tab-pane fade" id="tabBom">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>{{ get_translation('engineering.products.table.product_id', 'Component ID') }}</th>
+                                <th>{{ get_translation('engineering.products.table.description', 'Description') }}</th>
+                                <th>{{ get_translation('engineering.product_detail.quantity', 'Quantity') }}</th>
+                                <th>{{ get_translation('engineering.products.table.uom', 'UOM') }}</th>
+                                <th>{{ get_translation('engineering.product_detail.operation', 'Operation') }}</th>
+                                <th>{{ get_translation('engineering.product_detail.scrap_factor', 'Scrap Factor') }}</th>
+                                <th>{{ get_translation('engineering.product_detail.status', 'Status') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody id="bomBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Where Used -->
+            <div class="tab-pane fade" id="tabWhereUsed">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>{{ get_translation('engineering.product_detail.parent', 'Parent Product') }}</th>
+                                <th>{{ get_translation('engineering.products.table.description', 'Description') }}</th>
+                                <th>{{ get_translation('engineering.product_detail.quantity', 'Quantity') }}</th>
+                                <th>{{ get_translation('engineering.product_detail.status', 'Status') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody id="whereUsedBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Inventory -->
+            <div class="tab-pane fade" id="tabInventory">
+                <div class="d-flex justify-content-end mb-2">
+                    <span class="text-muted">{{ get_translation('engineering.product_detail.total_qty', 'Total Quantity') }}:
+                        <strong id="inventoryTotal">—</strong>
+                    </span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>{{ get_translation('engineering.product_detail.warehouse', 'Warehouse') }}</th>
+                                <th>{{ get_translation('engineering.product_detail.batch', 'Batch') }}</th>
+                                <th>{{ get_translation('engineering.product_detail.quantity', 'Quantity') }}</th>
+                                <th>{{ get_translation('engineering.product_detail.unit_cost', 'Unit Cost') }}</th>
+                                <th>{{ get_translation('engineering.product_detail.currency', 'Currency') }}</th>
+                                <th>{{ get_translation('engineering.product_detail.status', 'Status') }}</th>
+                                <th>{{ get_translation('engineering.product_detail.date', 'Date') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventoryBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Suppliers & Pricing -->
+            <div class="tab-pane fade" id="tabSuppliers">
+                <div class="card mb-3">
+                    <div class="card-header">{{ get_translation('engineering.product_detail.supplier_prices', 'Supplier Prices') }}</div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>{{ get_translation('engineering.product_detail.supplier', 'Supplier') }}</th>
+                                        <th>{{ get_translation('engineering.product_detail.unit_price', 'Unit Price') }}</th>
+                                        <th>{{ get_translation('engineering.product_detail.currency', 'Currency') }}</th>
+                                        <th>{{ get_translation('engineering.product_detail.min_qty', 'Min Qty') }}</th>
+                                        <th>{{ get_translation('engineering.products.fields.lead_time', 'Lead Time (days)') }}</th>
+                                        <th>{{ get_translation('engineering.product_detail.effective', 'Effective') }}</th>
+                                        <th>{{ get_translation('engineering.product_detail.expiry', 'Expiry') }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="supplierBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">{{ get_translation('engineering.product_detail.price_history', 'Price History') }}</div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>{{ get_translation('engineering.product_detail.price', 'Price') }}</th>
+                                        <th>{{ get_translation('engineering.product_detail.currency', 'Currency') }}</th>
+                                        <th>{{ get_translation('engineering.product_detail.price_type', 'Price Type') }}</th>
+                                        <th>{{ get_translation('engineering.product_detail.effective', 'Effective') }}</th>
+                                        <th>{{ get_translation('engineering.product_detail.expiry', 'Expiry') }}</th>
+                                        <th>{{ get_translation('engineering.product_detail.notes', 'Notes') }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="priceHistoryBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Projects -->
+            <div class="tab-pane fade" id="tabProjects">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>{{ get_translation('engineering.product_detail.project', 'Project') }}</th>
+                                <th>{{ get_translation('engineering.products.table.description', 'Description') }}</th>
+                                <th>{{ get_translation('engineering.product_detail.required_qty', 'Required Qty') }}</th>
+                                <th>{{ get_translation('engineering.product_detail.status', 'Status') }}</th>
+                                <th>{{ get_translation('engineering.product_detail.delivery_date', 'Delivery Date') }}</th>
+                                <th>{{ get_translation('engineering.product_detail.install_sequence', 'Installation Sequence') }}</th>
+                                <th>{{ get_translation('engineering.product_detail.site_location', 'Site Location') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody id="projectsBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    'use strict';
+
+    var productId = {{ product_id|tojson }};
+    var profile = null;
+
+    function t(key, fallback) {
+        return (window.i18n && window.i18n.t) ? window.i18n.t(key, fallback) : (fallback || key);
+    }
+
+    function esc(value) {
+        return String(value == null ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function num(value) {
+        if (value === null || value === undefined || value === '') return '—';
+        var n = Number(value);
+        if (!isFinite(n)) return esc(value);
+        return window.fmtNum ? window.fmtNum(n) : n.toLocaleString();
+    }
+
+    function txt(value) {
+        if (value === null || value === undefined || value === '') return '—';
+        return esc(value);
+    }
+
+    function dateKey(value) {
+        if (!value) return '—';
+        var s = String(value).trim();
+        if (/^\d{8}$/.test(s)) {
+            s = s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8);
+        }
+        return esc(window.formatDisplayDate ? window.formatDisplayDate(s) : s);
+    }
+
+    function yesNo(flag) {
+        return flag ? t('engineering.product_detail.yes', 'Yes') : t('engineering.product_detail.no', 'No');
+    }
+
+    function procurementLabel(value) {
+        if (!value) return '—';
+        return t('engineering.products.type.' + String(value).toLowerCase(), value);
+    }
+
+    function statusLabel(value) {
+        if (!value) return '—';
+        var key = 'global.' + String(value).trim().toLowerCase().replace(/\s+/g, '_');
+        return t(key, value);
+    }
+
+    function row(label, value) {
+        return '<tr><th class="text-muted fw-normal" style="width: 45%;">' + esc(label) +
+            '</th><td>' + value + '</td></tr>';
+    }
+
+    function emptyRow(colspan, message) {
+        return '<tr><td colspan="' + colspan + '" class="text-center text-muted py-4">' + esc(message) + '</td></tr>';
+    }
+
+    function renderOverview() {
+        var p = profile.product;
+
+        var general = [
+            [t('engineering.product_detail.product_id', 'Product ID'), '<code>' + txt(p.product_id) + '</code>'],
+            [t('engineering.product_detail.name_en', 'English Name'), txt(p.name_en)],
+            [t('engineering.product_detail.name_fa', 'Persian Name'), txt(p.name_fa)],
+            [t('engineering.product_detail.category', 'Category'),
+                p.category_name ? esc(p.category_name) + (p.category_code ? ' <small class="text-muted">(' + esc(p.category_code) + ')</small>' : '') : '—'],
+            [t('engineering.products.fields.uom', 'UOM'), txt(p.uom)],
+            [t('engineering.products.table.procurement_type', 'Procurement Type'), esc(procurementLabel(p.procurement_type))],
+            [t('engineering.product_detail.currency', 'Currency'), txt(p.currency)],
+            [t('engineering.products.table.standard_cost', 'Standard Cost'),
+                p.standard_cost !== null ? num(p.standard_cost) + ' ' + esc(p.currency) : '—'],
+            [t('engineering.products.fields.technical_drawing', 'Technical Drawing'),
+                p.technical_drawing ? '<a href="' + esc(p.technical_drawing) + '" target="_blank" rel="noopener">' + esc(p.technical_drawing) + '</a>' : '—'],
+            [t('engineering.product_detail.default_warehouse', 'Default Warehouse'), txt(p.default_warehouse_id)],
+            [t('engineering.product_detail.default_supplier', 'Default Supplier'), txt(p.default_supplier_id)],
+            [t('engineering.product_detail.rahkaran', 'Rahkaran Part ID'), p.rahkaran_part_id != null ? txt(p.rahkaran_part_id) : '—'],
+            [t('engineering.product_detail.created', 'Created'), p.created_at ? dateKey(p.created_at) : '—'],
+            [t('engineering.product_detail.updated', 'Updated'), p.updated_at ? dateKey(p.updated_at) : '—'],
+            [t('engineering.product_detail.modified_by', 'Modified By'), txt(p.modified_by)]
+        ];
+
+        var planning = [
+            [t('engineering.products.fields.lead_time', 'Lead Time (days)'), txt(p.lead_time)],
+            [t('engineering.products.fields.min_order_qty', 'Min Order Qty'), txt(p.min_order_qty)],
+            [t('engineering.products.fields.safety_stock', 'Safety Stock'), txt(p.safety_stock)],
+            [t('engineering.products.fields.batch_size', 'Batch Size'), txt(p.batch_size)],
+            [t('engineering.product_detail.scrap_factor', 'Scrap Factor'), p.scrap_factor != null ? num(p.scrap_factor) : '—'],
+            [t('engineering.product_detail.manufactured', 'Manufactured'), yesNo(p.is_manufactured)],
+            [t('engineering.product_detail.engineering_item', 'Engineering Item'), yesNo(p.is_engineering_item)],
+            [t('engineering.product_detail.configurable', 'Configurable'), yesNo(p.is_configurable)],
+            [t('engineering.product_detail.inspection', 'Inspection Required'), yesNo(p.inspection_required)],
+            [t('engineering.product_detail.quality_risk', 'Quality Risk Level'), txt(p.quality_risk_level)],
+            [t('engineering.product_detail.quality_criticality', 'Quality Criticality'), txt(p.quality_criticality)],
+            [t('engineering.product_detail.costing_method', 'Costing Method'), txt(p.costing_method)],
+            [t('engineering.product_detail.planning_priority', 'Planning Priority'), txt(p.planning_priority)],
+            [t('engineering.product_detail.planning_fence', 'Planning Time Fence (days)'), txt(p.planning_time_fence_days)],
+            [t('engineering.product_detail.demand_fence', 'Demand Time Fence (days)'), txt(p.demand_time_fence_days)],
+            [t('engineering.products.table.warranty', 'Warranty (months)'), txt(p.warranty_months)]
+        ];
+
+        document.getElementById('generalBody').innerHTML =
+            general.map(function (r) { return row(r[0], r[1]); }).join('');
+        document.getElementById('planningBody').innerHTML =
+            planning.map(function (r) { return row(r[0], r[1]); }).join('');
+
+        if (p.quick_notes || p.critical_quality_points) {
+            document.getElementById('notesCardWrap').style.display = '';
+            if (p.quick_notes) {
+                document.getElementById('quickNotesWrap').style.display = '';
+                document.getElementById('quickNotes').textContent = p.quick_notes;
+            }
+            if (p.critical_quality_points) {
+                document.getElementById('criticalPointsWrap').style.display = '';
+                document.getElementById('criticalPoints').textContent = p.critical_quality_points;
+            }
+        }
+    }
+
+    function renderBom() {
+        var body = document.getElementById('bomBody');
+        if (!profile.bom.length) {
+            body.innerHTML = emptyRow(7, t('engineering.product_detail.no_bom', 'No BOM components defined'));
+            return;
+        }
+        body.innerHTML = profile.bom.map(function (item) {
+            return '<tr>' +
+                '<td><a href="/engineering/product/' + encodeURIComponent(item.product_id) + '">' + txt(item.product_id) + '</a></td>' +
+                '<td>' + txt(item.name) + '</td>' +
+                '<td>' + num(item.quantity) + '</td>' +
+                '<td>' + txt(item.uom) + '</td>' +
+                '<td>' + txt(item.operation_sequence) + '</td>' +
+                '<td>' + (item.scrap_factor != null ? num(item.scrap_factor) : '—') + '</td>' +
+                '<td>' + esc(statusLabel(item.status)) + '</td>' +
+                '</tr>';
+        }).join('');
+    }
+
+    function renderWhereUsed() {
+        var body = document.getElementById('whereUsedBody');
+        if (!profile.where_used.length) {
+            body.innerHTML = emptyRow(4, t('engineering.product_detail.no_where_used', 'Not used in any BOM'));
+            return;
+        }
+        body.innerHTML = profile.where_used.map(function (item) {
+            return '<tr>' +
+                '<td><a href="/engineering/product/' + encodeURIComponent(item.product_id) + '">' + txt(item.product_id) + '</a></td>' +
+                '<td>' + txt(item.name) + '</td>' +
+                '<td>' + num(item.quantity) + '</td>' +
+                '<td>' + esc(statusLabel(item.status)) + '</td>' +
+                '</tr>';
+        }).join('');
+    }
+
+    function renderInventory() {
+        var body = document.getElementById('inventoryBody');
+        var p = profile.product;
+        document.getElementById('inventoryTotal').textContent =
+            num(profile.stats.on_hand_qty) + (p.uom ? ' ' + esc(p.uom) : '');
+        if (!profile.inventory.length) {
+            body.innerHTML = emptyRow(7, t('engineering.product_detail.no_inventory', 'No inventory records'));
+            return;
+        }
+        body.innerHTML = profile.inventory.map(function (item) {
+            return '<tr>' +
+                '<td>' + txt(item.warehouse_id) + '</td>' +
+                '<td>' + txt(item.batch_number) + '</td>' +
+                '<td>' + num(item.quantity) + '</td>' +
+                '<td>' + (item.unit_cost != null ? num(item.unit_cost) : '—') + '</td>' +
+                '<td>' + txt(item.currency) + '</td>' +
+                '<td>' + esc(statusLabel(item.status)) + '</td>' +
+                '<td>' + dateKey(item.date_key) + '</td>' +
+                '</tr>';
+        }).join('');
+    }
+
+    function renderSuppliers() {
+        var supplierBody = document.getElementById('supplierBody');
+        var historyBody = document.getElementById('priceHistoryBody');
+
+        if (!profile.supplier_prices.length) {
+            supplierBody.innerHTML = emptyRow(7, t('engineering.product_detail.no_suppliers', 'No supplier prices'));
+        } else {
+            supplierBody.innerHTML = profile.supplier_prices.map(function (item) {
+                var name = item.supplier_name || item.supplier_id;
+                var preferred = item.is_preferred
+                    ? ' <span class="badge bg-success">' + esc(t('engineering.product_detail.preferred', 'Preferred')) + '</span>'
+                    : '';
+                return '<tr>' +
+                    '<td>' + txt(name) + preferred + '</td>' +
+                    '<td>' + (item.unit_price != null ? num(item.unit_price) : '—') + '</td>' +
+                    '<td>' + txt(item.currency) + '</td>' +
+                    '<td>' + txt(item.min_qty) + '</td>' +
+                    '<td>' + txt(item.lead_time_days) + '</td>' +
+                    '<td>' + dateKey(item.effective_date_key) + '</td>' +
+                    '<td>' + dateKey(item.expiry_date_key) + '</td>' +
+                    '</tr>';
+            }).join('');
+        }
+
+        if (!profile.price_history.length) {
+            historyBody.innerHTML = emptyRow(6, t('engineering.product_detail.no_price_history', 'No price history'));
+        } else {
+            historyBody.innerHTML = profile.price_history.map(function (item) {
+                return '<tr>' +
+                    '<td>' + (item.price != null ? num(item.price) : '—') + '</td>' +
+                    '<td>' + txt(item.currency) + '</td>' +
+                    '<td>' + txt(item.price_type) + '</td>' +
+                    '<td>' + dateKey(item.effective_date_key) + '</td>' +
+                    '<td>' + dateKey(item.expiry_date_key) + '</td>' +
+                    '<td>' + txt(item.notes) + '</td>' +
+                    '</tr>';
+            }).join('');
+        }
+    }
+
+    function renderProjects() {
+        var body = document.getElementById('projectsBody');
+        if (!profile.projects.length) {
+            body.innerHTML = emptyRow(7, t('engineering.product_detail.no_projects', 'Not linked to any project'));
+            return;
+        }
+        body.innerHTML = profile.projects.map(function (item) {
+            return '<tr>' +
+                '<td>' + txt(item.project_id) + '</td>' +
+                '<td>' + txt(item.name) + '</td>' +
+                '<td>' + num(item.required_quantity) + '</td>' +
+                '<td>' + esc(statusLabel(item.status)) + '</td>' +
+                '<td>' + dateKey(item.delivery_date_key) + '</td>' +
+                '<td>' + txt(item.installation_sequence) + '</td>' +
+                '<td>' + txt(item.site_location) + '</td>' +
+                '</tr>';
+        }).join('');
+    }
+
+    function renderHeader() {
+        var p = profile.product;
+        document.getElementById('headerName').textContent = p.name || p.product_id;
+        document.getElementById('headerId').textContent = p.product_id;
+        document.getElementById('headerProcurement').textContent = procurementLabel(p.procurement_type);
+        if (p.category_name) {
+            var cat = document.getElementById('headerCategory');
+            cat.textContent = p.category_name;
+            cat.style.display = '';
+        }
+
+        document.getElementById('kpiStandardCost').textContent =
+            p.standard_cost !== null ? num(p.standard_cost) + ' ' + p.currency : '—';
+        document.getElementById('kpiProcurement').textContent = procurementLabel(p.procurement_type);
+        document.getElementById('kpiOnHand').textContent =
+            num(profile.stats.on_hand_qty) + (p.uom ? ' ' + p.uom : '');
+        document.getElementById('kpiBomCount').textContent = num(profile.stats.bom_count);
+
+        document.getElementById('tabBomCount').textContent = profile.stats.bom_count;
+        document.getElementById('tabWhereCount').textContent = profile.stats.where_used_count;
+        document.getElementById('tabInventoryCount').textContent = profile.inventory.length;
+        document.getElementById('tabSupplierCount').textContent = profile.stats.supplier_count;
+        document.getElementById('tabProjectCount').textContent = profile.stats.project_count;
+    }
+
+    function showError(message) {
+        document.getElementById('loadingState').style.display = 'none';
+        document.getElementById('detailContent').style.display = 'none';
+        var box = document.getElementById('errorState');
+        document.getElementById('errorMessage').textContent = message;
+        box.style.display = '';
+    }
+
+    function loadProfile() {
+        fetch('/api/bom/products/' + encodeURIComponent(productId) + '/profile', {
+            credentials: 'same-origin'
+        })
+            .then(function (response) {
+                return response.json().then(function (data) {
+                    if (!response.ok) {
+                        throw new Error(data && data.error ? data.error : 'HTTP ' + response.status);
+                    }
+                    return data;
+                });
+            })
+            .then(function (data) {
+                profile = data;
+                renderHeader();
+                renderOverview();
+                renderBom();
+                renderWhereUsed();
+                renderInventory();
+                renderSuppliers();
+                renderProjects();
+                document.getElementById('loadingState').style.display = 'none';
+                document.getElementById('detailContent').style.display = '';
+            })
+            .catch(function (error) {
+                console.error('Product profile load failed:', error);
+                var message;
+                if (error && error.message === 'Product not found') {
+                    message = t('engineering.product_detail.not_found', 'Product not found');
+                } else {
+                    message = t('engineering.product_detail.load_error', 'Could not load product details.') +
+                        ' ' + (error.message || '');
+                }
+                showError(message);
+            });
+    }
+
+    loadProfile();
+})();
+</script>
+{% endblock %}

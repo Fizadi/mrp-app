@@ -285,7 +285,7 @@ function loadProductsList() {
             var select = document.getElementById('product-id');
             var html = '<option value="">' + trans.select_product + '</option>';
             products.forEach(function(p) {
-                html += '<option value="' + p.ProductId + '">' + (p.ProductName || p.ProductId) + '</option>';
+                html += '<option value="' + window._productEsc(p.ProductId) + '">' + window._productEsc(window.productLabel(p.ProductId, p.ProductName)) + '</option>';
             });
             select.innerHTML = html;
         })
@@ -346,6 +346,7 @@ function renderTree(nodes, parentUl) {
         var label;
         if (node.project_product_id !== undefined) {
             label = icon + ' <strong>' + escapeHtml(node.product_name) + '</strong>'
+                  + ' <span class="text-muted ms-1">(' + escapeHtml(node.product_id || '') + ')</span>'
                   + ' <span class="badge bg-secondary ms-2">' + trans.qty_label + ' ' + node.required_quantity + '</span>'
                   + (node.delivery_date ? '<span class="badge bg-info ms-1">Due: ' + formatDateKey(node.delivery_date) + '</span>' : '')
                   + '<span class="badge ' + getStatusBadgeClass(node.status) + ' ms-1">' + node.status + '</span>';
@@ -388,7 +389,7 @@ function renderTree(nodes, parentUl) {
 function showSidePanel(node) {
     if (!node) return;
 
-    document.getElementById('detailName').textContent = node.component_name || node.product_name || '';
+    document.getElementById('detailName').innerHTML = window.productIdentity(node.component_name || node.product_name, node.component_id || node.product_id);
     document.getElementById('detailQty').textContent = node.quantity || node.required_quantity || 0;
     document.getElementById('detailScrap').textContent = node.scrap_factor || 0;
     document.getElementById('detailEffectivity').textContent = node.effectivity_date || 'N/A';

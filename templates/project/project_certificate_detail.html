@@ -107,7 +107,7 @@ function loadProductsForDropdown() {
         let select = $('#productLineSelect');
         select.empty().append('<option value="">Select product...</option>');
         products.forEach(p => {
-            select.append(`<option value="${p.id}" data-price="${p.unit_price}">${p.id} - ${p.name || p.id}</option>`);
+            select.append(`<option value="${window._productEsc(p.id)}" data-price="${p.unit_price}">${window._productEsc(window.productLabel(p.id, p.name))}</option>`);
         });
     });
 }

@@ -3529,7 +3529,8 @@ def list_machines():
             m.TenantID,
             po.ProductionOrderId as CurrentOrderId,
             p.descEnglish as CurrentProductName,
-            p.descFarsi as CurrentProductNameFarsi
+            p.descFarsi as CurrentProductNameFarsi,
+            po.ProductId as CurrentProductId
         FROM t_Machine m
         LEFT JOIN t_WorkCenter wc ON m.WorkCenterID = wc.WorkCenterID
         LEFT JOIN t_ProductionOrder po ON m.CurrentJobID = po.ProductionOrderId
@@ -3591,6 +3592,7 @@ def list_machines():
             'currentJobId': r[14],
             'currentOrderId': r[17],
             'currentProductName': product_name or 'N/A',
+            'currentProductId': r[20],
             'isActive': is_active
         })
 
@@ -5147,7 +5149,9 @@ def material_planning_results():
             r.PlannedOrderReceipts,
             r.PlannedOrderReleases,
             r.OrderType,
-            r.IsFirm
+            r.IsFirm,
+            p.descEnglish,
+            p.descFarsi
         FROM t_MRPRunResults r
         LEFT JOIN t_Product p ON r.ProductID = p.ProductId
         WHERE {where_clause}
@@ -5186,6 +5190,8 @@ def material_planning_results():
             'plannedOrderReleases': float(r[8] or 0),
             'orderType': r[9] or 'Manufacturing',
             'isFirm': str(r[10]) == '1',
+            'productName': r[11],
+            'productNameLocal': r[12],
             'status': status
         })
 

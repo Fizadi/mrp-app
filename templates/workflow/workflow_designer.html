@@ -4,7 +4,7 @@
 {% block content %}
 <div class="container-fluid px-4 py-3">
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1 class="h3"><i class="fas fa-project-diagram me-2"></i>{{ get_translation('workflow.designer.title', 'Workflow Designer') }}</h1>
+        <h1 class="page-title h3"><i class="fas fa-project-diagram me-2"></i>{{ get_translation('workflow.designer.title', 'Workflow Designer') }}</h1>
         <div>
             <button class="btn btn-outline-success me-2" id="importBtn"><i class="fas fa-upload"></i>{{ get_translation('workflow.designer.import', 'Import JSON') }}</button>
             <button class="btn btn-primary" id="createWorkflowBtn"><i class="fas fa-plus"></i>{{ get_translation('workflow.designer.new_workflow', 'New Workflow') }}</button>
@@ -144,32 +144,32 @@
                                     <label>{{ get_translation('workflow.designer.module', 'Module') }} *</label>
                                     <select class="form-select" id="workflowModule" required="">
                                         <option value="">{{ get_translation('global.select', 'Select...') }}</option>
-                                        <option value="Quality">Quality</option>
-                                        <option value="Production">Production</option>
-                                        <option value="Purchasing">Purchasing</option>
-                                        <option value="Sales">Sales</option>
-                                        <option value="Supply Chain">Supply Chain</option>
-                                        <option value="Manufacturing">Manufacturing</option>
-                                        <option value="Finance">Finance</option>
-                                        <option value="Engineering">Engineering</option>
+                                        <option value="Quality">{{ get_translation('workflow.module.quality', 'Quality') }}</option>
+                                        <option value="Production">{{ get_translation('workflow.module.production', 'Production') }}</option>
+                                        <option value="Purchasing">{{ get_translation('workflow.module.purchasing', 'Purchasing') }}</option>
+                                        <option value="Sales">{{ get_translation('workflow.module.sales', 'Sales') }}</option>
+                                        <option value="Supply Chain">{{ get_translation('workflow.module.supply_chain', 'Supply Chain') }}</option>
+                                        <option value="Manufacturing">{{ get_translation('workflow.module.manufacturing', 'Manufacturing') }}</option>
+                                        <option value="Finance">{{ get_translation('workflow.module.finance', 'Finance') }}</option>
+                                        <option value="Engineering">{{ get_translation('workflow.module.engineering', 'Engineering') }}</option>
                                     </select>
                                 </div>
                                 <div class="col-md-6">
                                     <label>{{ get_translation('workflow.designer.entity_type', 'Entity Type') }} *</label>
                                     <select class="form-select" id="workflowEntityType" required="">
                                         <option value="">{{ get_translation('global.select', 'Select...') }}</option>
-                                        <option value="QualityPlan">Quality Plan</option>
-                                        <option value="Defect">Defect</option>
-                                        <option value="Document">Document</option>
-                                        <option value="PurchaseOrder">Purchase Order</option>
-                                        <option value="SalesOrder">Sales Order</option>
-                                        <option value="JobOrder">Job Order</option>
-                                        <option value="ProductionOrder">Production Order</option>
-                                        <option value="NCR">NCR</option>
-                                        <option value="CAPA">CAPA</option>
-                                        <option value="Audit">Audit</option>
-                                        <option value="ServiceRequest">Service Request</option>
-                                        <option value="ExpenseReport">Expense Report</option>
+                                        <option value="QualityPlan">{{ get_translation('workflow.entity.quality_plan', 'Quality Plan') }}</option>
+                                        <option value="Defect">{{ get_translation('workflow.entity.defect', 'Defect') }}</option>
+                                        <option value="Document">{{ get_translation('workflow.entity.document', 'Document') }}</option>
+                                        <option value="PurchaseOrder">{{ get_translation('workflow.entity.purchase_order', 'Purchase Order') }}</option>
+                                        <option value="SalesOrder">{{ get_translation('workflow.entity.sales_order', 'Sales Order') }}</option>
+                                        <option value="JobOrder">{{ get_translation('workflow.entity.job_order', 'Job Order') }}</option>
+                                        <option value="ProductionOrder">{{ get_translation('workflow.entity.production_order', 'Production Order') }}</option>
+                                        <option value="NCR">{{ get_translation('workflow.entity.ncr', 'NCR') }}</option>
+                                        <option value="CAPA">{{ get_translation('workflow.entity.capa', 'CAPA') }}</option>
+                                        <option value="Audit">{{ get_translation('workflow.entity.audit', 'Audit') }}</option>
+                                        <option value="ServiceRequest">{{ get_translation('workflow.entity.service_request', 'Service Request') }}</option>
+                                        <option value="ExpenseReport">{{ get_translation('workflow.entity.expense_report', 'Expense Report') }}</option>
                                     </select>
                                 </div>
                                 <div class="col-12">
@@ -277,13 +277,13 @@
                 <div class="mb-2">
                     <label>{{ get_translation('workflow.designer.action_type', 'Action Type') }}</label>
                     <select class="form-select" id="stepType">
-                        <option value="approval">✓ Approval</option>
-                        <option value="review">⟳ Review</option>
-                        <option value="signoff">✍ Sign-off</option>
-                        <option value="notification">🔔 Notification</option>
-                        <option value="condition">❓ Condition</option>
-                        <option value="enter_data">✏️ Enter Data</option>
-                        <option value="assign">👤 Assign</option>
+                        <option value="approval">{{ get_translation('workflow.action.approval', '✓ Approval') }}</option>
+                        <option value="review">{{ get_translation('workflow.action.review', '⟳ Review') }}</option>
+                        <option value="signoff">{{ get_translation('workflow.action.signoff', '✍ Sign-off') }}</option>
+                        <option value="notification">{{ get_translation('workflow.action.notification', '🔔 Notification') }}</option>
+                        <option value="condition">{{ get_translation('workflow.action.condition', '❓ Condition') }}</option>
+                        <option value="enter_data">{{ get_translation('workflow.action.enter_data', '✏️ Enter Data') }}</option>
+                        <option value="assign">{{ get_translation('workflow.action.assign', '👤 Assign') }}</option>
                     </select>
                 </div>
                 <div class="mb-2 approval-specific">
@@ -572,6 +572,52 @@ var trans = {
     close: {{ get_translation('global.close', 'Close')|tojson }},
     select: {{ get_translation('global.select', 'Select...')|tojson }},
     import: {{ get_translation('global.import', 'Import')|tojson }},
+    is_fa: {{ (lang == 'fa')|tojson }},
+    'workflow.designer.status_active': {{ get_translation('workflow.designer.status_active', 'Active')|tojson }},
+    'workflow.designer.status_archived': {{ get_translation('workflow.designer.status_archived', 'Archived')|tojson }},
+    'workflow.designer.status_draft': {{ get_translation('workflow.designer.status_draft', 'Draft')|tojson }},
+    'workflow.designer.step': {{ get_translation('workflow.designer.step', 'Step')|tojson }},
+    'workflow.designer.role': {{ get_translation('workflow.designer.role', 'Role')|tojson }},
+    'workflow.designer.any_approver': {{ get_translation('workflow.designer.any_approver', 'Any approver')|tojson }},
+    'workflow.designer.all_approvers': {{ get_translation('workflow.designer.all_approvers', 'All approvers')|tojson }},
+    'workflow.designer.days': {{ get_translation('workflow.designer.days', 'days')|tojson }},
+    'workflow.designer.condition': {{ get_translation('workflow.designer.condition', 'Condition')|tojson }},
+    'workflow.designer.unassigned': {{ get_translation('workflow.designer.unassigned', 'Unassigned')|tojson }},
+    'workflow.designer.confirm_deactivate': {{ get_translation('workflow.designer.confirm_deactivate', 'Deactivate this workflow?')|tojson }},
+    'workflow.designer.confirm_delete_step': {{ get_translation('workflow.designer.confirm_delete_step', 'Delete this step?')|tojson }},
+    'workflow.designer.contains': {{ get_translation('workflow.designer.contains', 'contains')|tojson }},
+    'workflow.designer.field': {{ get_translation('workflow.designer.field', 'Field')|tojson }},
+    'workflow.designer.value': {{ get_translation('workflow.designer.value', 'Value')|tojson }},
+    'workflow.designer.key_example': {{ get_translation('workflow.designer.key_example', 'Key (e.g., projects)')|tojson }},
+    'workflow.designer.value_example': {{ get_translation('workflow.designer.value_example', 'Value (JSON array or string)')|tojson }},
+    'workflow.designer.click_add_step': {{ get_translation('workflow.designer.click_add_step', 'Click Add Step.')|tojson }},
+    'workflow.module.quality': {{ get_translation('workflow.module.quality', 'Quality')|tojson }},
+    'workflow.module.production': {{ get_translation('workflow.module.production', 'Production')|tojson }},
+    'workflow.module.purchasing': {{ get_translation('workflow.module.purchasing', 'Purchasing')|tojson }},
+    'workflow.module.sales': {{ get_translation('workflow.module.sales', 'Sales')|tojson }},
+    'workflow.module.supply_chain': {{ get_translation('workflow.module.supply_chain', 'Supply Chain')|tojson }},
+    'workflow.module.manufacturing': {{ get_translation('workflow.module.manufacturing', 'Manufacturing')|tojson }},
+    'workflow.module.finance': {{ get_translation('workflow.module.finance', 'Finance')|tojson }},
+    'workflow.module.engineering': {{ get_translation('workflow.module.engineering', 'Engineering')|tojson }},
+    'workflow.entity.quality_plan': {{ get_translation('workflow.entity.quality_plan', 'Quality Plan')|tojson }},
+    'workflow.entity.defect': {{ get_translation('workflow.entity.defect', 'Defect')|tojson }},
+    'workflow.entity.document': {{ get_translation('workflow.entity.document', 'Document')|tojson }},
+    'workflow.entity.purchase_order': {{ get_translation('workflow.entity.purchase_order', 'Purchase Order')|tojson }},
+    'workflow.entity.sales_order': {{ get_translation('workflow.entity.sales_order', 'Sales Order')|tojson }},
+    'workflow.entity.job_order': {{ get_translation('workflow.entity.job_order', 'Job Order')|tojson }},
+    'workflow.entity.production_order': {{ get_translation('workflow.entity.production_order', 'Production Order')|tojson }},
+    'workflow.entity.ncr': {{ get_translation('workflow.entity.ncr', 'NCR')|tojson }},
+    'workflow.entity.capa': {{ get_translation('workflow.entity.capa', 'CAPA')|tojson }},
+    'workflow.entity.audit': {{ get_translation('workflow.entity.audit', 'Audit')|tojson }},
+    'workflow.entity.service_request': {{ get_translation('workflow.entity.service_request', 'Service Request')|tojson }},
+    'workflow.entity.expense_report': {{ get_translation('workflow.entity.expense_report', 'Expense Report')|tojson }},
+    'workflow.action.approval': {{ get_translation('workflow.action.approval', '✓ Approval')|tojson }},
+    'workflow.action.review': {{ get_translation('workflow.action.review', '⟳ Review')|tojson }},
+    'workflow.action.signoff': {{ get_translation('workflow.action.signoff', '✍ Sign-off')|tojson }},
+    'workflow.action.notification': {{ get_translation('workflow.action.notification', '🔔 Notification')|tojson }},
+    'workflow.action.condition': {{ get_translation('workflow.action.condition', '❓ Condition')|tojson }},
+    'workflow.action.enter_data': {{ get_translation('workflow.action.enter_data', '✏️ Enter Data')|tojson }},
+    'workflow.action.assign': {{ get_translation('workflow.action.assign', '👤 Assign')|tojson }},
 };
 
 function t(key, defaultText) {
@@ -579,6 +625,45 @@ function t(key, defaultText) {
         return trans[key];
     }
     return defaultText || key;
+}
+
+// Build a translation key fragment from a DB enum value:
+//   "Supply Chain" -> "supply_chain", "QualityPlan" -> "quality_plan"
+function translationKeyPart(value) {
+    return String(value || '')
+        .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '');
+}
+
+function tModule(value) {
+    return t('workflow.module.' + translationKeyPart(value), value || '');
+}
+
+function tEntity(value) {
+    return t('workflow.entity.' + translationKeyPart(value), value || '');
+}
+
+function tAction(value) {
+    return t('workflow.action.' + translationKeyPart(value), value || '');
+}
+
+function displayWorkflowName(w) {
+    if (trans.is_fa && w.name_local && String(w.name_local).trim()) {
+        return w.name_local;
+    }
+    return w.name || w.name_local || '';
+}
+
+function displayStepName(step, stepNumber) {
+    if (trans.is_fa && step.name_local && String(step.name_local).trim()) {
+        return step.name_local;
+    }
+    if (step.name && String(step.name).trim()) {
+        return step.name;
+    }
+    return t('workflow.designer.step', 'Step') + ' ' + stepNumber;
 }
 
 function getEl(id) {
@@ -658,8 +743,8 @@ function renderVisualView(stepsData) {
         var colorClass = actionColors[actionType] || 'secondary';
         var icon = actionIcons[actionType] || 'fa-circle';
         var isRequired = step.required || false;
-        var stepName = step.name_local || step.name || 'Step ' + stepNumber;
-        var roleName = step.role || 'Unassigned';
+        var stepName = displayStepName(step, stepNumber);
+        var roleName = step.role || t('workflow.designer.unassigned', 'Unassigned');
         var dueDays = step.dueDays || 0;
         
         html += '<div class="workflow-step">';
@@ -679,20 +764,21 @@ function renderVisualView(stepsData) {
             html += '            <span class="badge bg-danger ms-2" title="Required">*</span>';
         }
         html += '        </div>';
-        if (step.name_local && step.name_local !== step.name) {
+        if (step.name_local && step.name_local !== step.name && !trans.is_fa) {
             html += '        <div class="step-title-local">' + escapeHtml(step.name_local) + '</div>';
         }
         html += '        <div class="step-meta">';
-        html += '            <span class="badge bg-' + colorClass + '">' + escapeHtml(actionType.replace('_', ' ').toUpperCase()) + '</span>';
+        html += '            <span class="badge bg-' + colorClass + '">' + escapeHtml(tAction(actionType)) + '</span>';
         html += '            <span class="badge bg-secondary"><i class="fas fa-user me-1"></i>' + escapeHtml(roleName) + '</span>';
         if (dueDays > 0) {
-            html += '            <span class="badge bg-info"><i class="fas fa-clock me-1"></i>' + dueDays + ' days</span>';
+            html += '            <span class="badge bg-info"><i class="fas fa-clock me-1"></i>' + dueDays + ' ' + t('workflow.designer.days', 'days') + '</span>';
         }
         if (step.condition) {
-            html += '            <span class="badge bg-warning text-dark"><i class="fas fa-code-branch me-1"></i>Condition</span>';
+            html += '            <span class="badge bg-warning text-dark"><i class="fas fa-code-branch me-1"></i>' + t('workflow.designer.condition', 'Condition') + '</span>';
         }
         if (step.approvalType && (actionType === 'approval' || actionType === 'review' || actionType === 'signoff')) {
-            html += '            <span class="badge bg-light text-dark">' + escapeHtml(step.approvalType) + '</span>';
+            var approvalLabel = step.approvalType === 'all' ? t('workflow.designer.all_approvers', 'All approvers') : t('workflow.designer.any_approver', 'Any approver');
+            html += '            <span class="badge bg-light text-dark">' + escapeHtml(approvalLabel) + '</span>';
         }
         html += '        </div>';
         html += '    </div>';
@@ -743,8 +829,8 @@ function renderWorkflowTable(workflows) {
     workflows.forEach(function(w, idx) {
         var rowNumber = idx + 1;
         var statusBadge = w.isActive ? 
-            '<span class="badge bg-success">Active</span>' : 
-            (w.isArchived ? '<span class="badge bg-secondary">Archived</span>' : '<span class="badge bg-warning text-dark">Draft</span>');
+            '<span class="badge bg-success">' + t('workflow.designer.status_active', 'Active') + '</span>' : 
+            (w.isArchived ? '<span class="badge bg-secondary">' + t('workflow.designer.status_archived', 'Archived') + '</span>' : '<span class="badge bg-warning text-dark">' + t('workflow.designer.status_draft', 'Draft') + '</span>');
         
         var actions = '';
         actions += '<button class="btn btn-info btn-sm edit-workflow me-1" data-id="' + w.id + '"><i class="fas fa-edit me-1"></i> {{ get_translation('global.edit', 'Edit') }}</button> ';
@@ -759,9 +845,9 @@ function renderWorkflowTable(workflows) {
         html += '<tr>' +
             '<td class="text-center text-muted">' + rowNumber + '</td>' +
             '<td><strong>' + escapeHtml(w.code) + '</strong></td>' +
-            '<td>' + escapeHtml(w.name_local || w.name) + '</td>' +
-            '<td>' + escapeHtml(w.module) + '</td>' +
-            '<td>' + escapeHtml(w.entityType) + '</td>' +
+            '<td>' + escapeHtml(displayWorkflowName(w)) + '</td>' +
+            '<td>' + escapeHtml(tModule(w.module)) + '</td>' +
+            '<td>' + escapeHtml(tEntity(w.entityType)) + '</td>' +
             '<td>v' + (w.version || 1) + '</td>' +
             '<td>' + statusBadge + '</td>' +
             '<td>' + (w.stepsCount || 0) + '</td>' +
@@ -833,7 +919,7 @@ function addConditionRow(field, value) {
     var div = document.createElement('div');
     div.className = 'list-group-item d-flex gap-2 align-items-center';
     div.innerHTML = `
-        <input type="text" class="form-control condition-field" placeholder="Field" value="${escapeHtml(field || '')}" style="width: 35%;">
+        <input type="text" class="form-control condition-field" placeholder="${t('workflow.designer.field', 'Field')}" value="${escapeHtml(field || '')}" style="width: 35%;">
         <select class="form-select condition-operator" style="width: 20%;">
             <option value="=">=</option>
             <option value="!=">≠</option>
@@ -841,9 +927,9 @@ function addConditionRow(field, value) {
             <option value="<"><</option>
             <option value=">=">≥</option>
             <option value="<=">≤</option>
-            <option value="contains">contains</option>
+            <option value="contains">${t('workflow.designer.contains', 'contains')}</option>
         </select>
-        <input type="text" class="form-control condition-value" placeholder="Value" value="${escapeHtml(value || '')}" style="width: 35%;">
+        <input type="text" class="form-control condition-value" placeholder="${t('workflow.designer.value', 'Value')}" value="${escapeHtml(value || '')}" style="width: 35%;">
         <button type="button" class="btn btn-danger btn-sm remove-condition"><i class="fas fa-trash me-1"></i> {{ get_translation('global.remove', 'Remove') }}</button>
     `;
     container.appendChild(div);
@@ -887,8 +973,8 @@ function addApplicableRow(key, value) {
     var div = document.createElement('div');
     div.className = 'list-group-item d-flex gap-2 align-items-center';
     div.innerHTML = `
-        <input type="text" class="form-control applicable-key" placeholder="Key (e.g., projects)" value="${escapeHtml(key || '')}" style="width: 30%;">
-        <input type="text" class="form-control applicable-value" placeholder="Value (JSON array or string)" value="${escapeHtml(value || '')}" style="width: 55%;">
+        <input type="text" class="form-control applicable-key" placeholder="${t('workflow.designer.key_example', 'Key (e.g., projects)')}" value="${escapeHtml(key || '')}" style="width: 30%;">
+        <input type="text" class="form-control applicable-value" placeholder="${t('workflow.designer.value_example', 'Value (JSON array or string)')}" value="${escapeHtml(value || '')}" style="width: 55%;">
         <button type="button" class="btn btn-danger btn-sm remove-applicable"><i class="fas fa-trash me-1"></i> {{ get_translation('global.remove', 'Remove') }}</button>
     `;
     container.appendChild(div);
@@ -918,12 +1004,12 @@ function renderStepsList() {
     var container = getEl('stepsList');
     if (!container) return;
     if (!steps || steps.length === 0) {
-        container.innerHTML = '<li class="list-group-item text-muted">' + t('workflow.designer.no_steps', 'No steps defined') + '. Click Add Step.</li>';
+        container.innerHTML = '<li class="list-group-item text-muted">' + t('workflow.designer.no_steps', 'No steps defined') + '. ' + t('workflow.designer.click_add_step', 'Click Add Step.') + '</li>';
         return;
     }
     var html = '';
     steps.forEach(function(step, idx) {
-        var stepName = step.name_local || step.name || 'Step ' + (idx + 1);
+        var stepName = displayStepName(step, idx + 1);
         var actionType = step.type || 'approval';
         var colorClass = actionColors[actionType] || 'secondary';
         var icon = actionIcons[actionType] || 'fa-circle';
@@ -931,10 +1017,10 @@ function renderStepsList() {
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
                             <strong><i class="fas ${icon} text-${colorClass} me-1"></i>${idx+1}. ${escapeHtml(stepName)}</strong>
-                            <span class="badge bg-${colorClass} ms-2">${escapeHtml(actionType)}</span>
+                            <span class="badge bg-${colorClass} ms-2">${escapeHtml(tAction(actionType))}</span>
                             ${step.required ? '<span class="badge bg-danger ms-1">*</span>' : ''}
                             <br>
-                            <small>Role: ${step.role || '-'} | Due: ${step.dueDays || 0} days</small>
+                            <small>${t('workflow.designer.role', 'Role')}: ${escapeHtml(step.role || '-')} | ${t('workflow.designer.due', 'Due')}: ${step.dueDays || 0} ${t('workflow.designer.days', 'days')}</small>
                         </div>
                         <div>
                             <button class="btn btn-secondary btn-sm move-up" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''}><i class="fas fa-arrow-up me-1"></i> {{ get_translation('global.move_up', 'Move Up') }}</button>
@@ -1147,7 +1233,7 @@ document.addEventListener('DOMContentLoaded', function() {
         var btn = e.target.closest('.deactivate-workflow');
         if (!btn) return;
         var id = btn.getAttribute('data-id');
-        if (!confirm(t('confirm', 'Deactivate this workflow?'))) return;
+        if (!confirm(t('workflow.designer.confirm_deactivate', 'Deactivate this workflow?'))) return;
         fetch('/api/admin/workflows/' + id + '/deactivate', { method: 'POST' })
             .then(function(r) { return r.json(); })
             .then(function(data) {
@@ -1209,7 +1295,7 @@ document.addEventListener('DOMContentLoaded', function() {
         var btn = e.target.closest('.delete-step-btn');
         if (!btn) return;
         var idx = parseInt(btn.getAttribute('data-idx'));
-        if (confirm(t('confirm', 'Delete this step?'))) {
+        if (confirm(t('workflow.designer.confirm_delete_step', 'Delete this step?'))) {
             steps.splice(idx, 1);
             renderStepsList();
             renderVisualView(steps);
@@ -1276,7 +1362,7 @@ document.addEventListener('DOMContentLoaded', function() {
     if (deleteStepBtn) {
         deleteStepBtn.addEventListener('click', function() {
             var idx = parseInt(getEl('stepIndex').value);
-            if (idx >= 0 && confirm(t('confirm', 'Delete this step?'))) {
+            if (idx >= 0 && confirm(t('workflow.designer.confirm_delete_step', 'Delete this step?'))) {
                 steps.splice(idx, 1);
                 renderStepsList();
                 renderVisualView(steps);

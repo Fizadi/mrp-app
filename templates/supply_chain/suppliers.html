@@ -8,7 +8,7 @@
 <li class="breadcrumb-item active">{{ get_translation('supply_chain.suppliers', 'Suppliers') }}</li>
 </ol>
 </nav>
-<h2>{{ get_translation('supplier_management.title', 'Supplier Management') }}</h2>
+<h2 class="page-title mb-0"><i class="fas fa-truck-loading me-2"></i>{{ get_translation('supplier_management.title', 'Supplier Management') }}</h2>
 <!-- Filters -->
 <div class="row mb-3">
 <div class="col-md-3">
@@ -149,8 +149,8 @@ $(document).ready(function() {
                     <td><span class="badge bg-${ratingClass}">${rating}</span></td>
                     <td>${statusBadge}</td>
                     <td>
-                        <button class="btn btn-sm btn-secondary portal-btn" data-id="${s.id}" data-name="${s.name}">${portalUserText}</button>
-                        <button class="btn btn-secondary btn-sm share-btn" data-id="${s.id}"><i class="fas fa-share-alt me-1"></i> ${shareDocText}</button>
+                        <button class="btn btn-sm btn-info portal-btn" data-id="${s.id}" data-name="${s.name}">${portalUserText}</button>
+                        <button class="btn btn-success btn-sm share-btn" data-id="${s.id}"><i class="fas fa-share-alt me-1"></i> ${shareDocText}</button>
                         <button class="btn btn-secondary btn-sm detail-btn" data-id="${s.id}"><i class="fas fa-eye me-1"></i> ${detailsText}</button>
                     </td>
                 </tr>`;
@@ -249,6 +249,17 @@ $(document).ready(function() {
 
     $('#refreshBtn').click(loadSuppliers);
     loadSuppliers();
+
+    // Filters apply like the CRM opportunities reference: selects apply
+    // immediately, text inputs apply after a short typing pause.
+    var supplierFilterTimer = null;
+    ['#filterCategory', '#filterRatingMin', '#filterRatingMax'].forEach(function (sel) {
+        $(sel).on('input', function () {
+            clearTimeout(supplierFilterTimer);
+            supplierFilterTimer = setTimeout(loadSuppliers, 300);
+        });
+    });
+    $('#filterStatus').on('change', loadSuppliers);
 });
 </script>
 {% endblock %}

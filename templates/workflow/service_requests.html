@@ -12,7 +12,7 @@
     </nav>
 
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2>{{ get_translation('service.title', 'Service Requests') }}</h2>
+        <h2 class="page-title mb-0"><i class="fas fa-headset me-2"></i>{{ get_translation('service.title', 'Service Requests') }}</h2>
         <div>
             <button class="btn btn-success me-2" data-bs-toggle="modal" data-bs-target="#createServiceModal">
                 <i class="fas fa-plus"></i> {{ get_translation('service.create', 'Create Request') }}
@@ -88,28 +88,28 @@
                     <label>{{ get_translation('service.status', 'Status') }}</label>
                     <select class="form-select" id="filterStatus">
                         <option value="">{{ get_translation('global.all', 'All') }}</option>
-                        <option value="Open">Open</option>
-                        <option value="InProgress">In Progress</option>
-                        <option value="Resolved">Resolved</option>
-                        <option value="Closed">Closed</option>
+                        <option value="Open">{{ get_translation('service.status.open', 'Open') }}</option>
+                        <option value="InProgress">{{ get_translation('service.status.in_progress', 'In Progress') }}</option>
+                        <option value="Resolved">{{ get_translation('service.status.resolved', 'Resolved') }}</option>
+                        <option value="Closed">{{ get_translation('service.status.closed', 'Closed') }}</option>
                     </select>
                 </div>
                 <div class="col-md-2">
                     <label>{{ get_translation('service.warranty_status', 'Warranty') }}</label>
                     <select class="form-select" id="filterWarranty">
                         <option value="">{{ get_translation('global.all', 'All') }}</option>
-                        <option value="UnderWarranty">Under Warranty</option>
-                        <option value="OutOfWarranty">Out of Warranty</option>
+                        <option value="UnderWarranty">{{ get_translation('service.under_warranty', 'Under Warranty') }}</option>
+                        <option value="OutOfWarranty">{{ get_translation('service.out_of_warranty', 'Out of Warranty') }}</option>
                     </select>
                 </div>
                 <div class="col-md-2">
                     <label>{{ get_translation('service.priority', 'Priority') }}</label>
                     <select class="form-select" id="filterPriority">
                         <option value="">{{ get_translation('global.all', 'All') }}</option>
-                        <option value="Critical">Critical</option>
-                        <option value="High">High</option>
-                        <option value="Medium">Medium</option>
-                        <option value="Low">Low</option>
+                        <option value="Critical">{{ get_translation('service.priority.critical', 'Critical') }}</option>
+                        <option value="High">{{ get_translation('service.priority.high', 'High') }}</option>
+                        <option value="Medium">{{ get_translation('service.priority.medium', 'Medium') }}</option>
+                        <option value="Low">{{ get_translation('service.priority.low', 'Low') }}</option>
                     </select>
                 </div>
                 <div class="col-md-2 d-flex align-items-end">
@@ -183,21 +183,22 @@
                         <div class="col-md-6 mb-2">
                             <label>{{ get_translation('service.priority', 'Priority') }}</label>
                             <select class="form-select" id="servicePriority">
-                                <option value="Low">Low</option>
-                                <option value="Medium" selected>Medium</option>
-                                <option value="High">High</option>
-                                <option value="Critical">Critical</option>
+                                <option value="Low">{{ get_translation('service.priority.low', 'Low') }}</option>
+                                <option value="Medium" selected>{{ get_translation('service.priority.medium', 'Medium') }}</option>
+                                <option value="High">{{ get_translation('service.priority.high', 'High') }}</option>
+                                <option value="Critical">{{ get_translation('service.priority.critical', 'Critical') }}</option>
                             </select>
                         </div>
                         <div class="col-md-6 mb-2">
                             <label>{{ get_translation('service.issue_type', 'Issue Type') }}</label>
                             <select class="form-select" id="serviceIssueType">
-                                <option value="Mechanical">Mechanical</option>
-                                <option value="Electrical">Electrical</option>
-                                <option value="Software">Software</option>
-                                <option value="Performance">Performance</option>
-                                <option value="Installation">Installation</option>
-                                <option value="Other">Other</option>
+                                <option value="Mechanical">{{ get_translation('service.issue.mechanical', 'Mechanical') }}</option>
+                                <option value="Electrical">{{ get_translation('service.issue.electrical', 'Electrical') }}</option>
+                                <option value="Software">{{ get_translation('service.issue.software', 'Software') }}</option>
+                                <option value="Performance">{{ get_translation('service.issue.performance', 'Performance') }}</option>
+                                <option value="Installation">{{ get_translation('service.issue.installation', 'Installation') }}</option>
+                                <option value="Calibration">{{ get_translation('service.issue.calibration', 'Calibration') }}</option>
+                                <option value="Other">{{ get_translation('service.issue.other', 'Other') }}</option>
                             </select>
                         </div>
                         <div class="col-md-12 mb-2">
@@ -380,7 +381,18 @@ var trans = {
     'service.issue.installation': {{ get_translation('service.issue.installation', 'Installation')|tojson }},
     'service.issue.calibration': {{ get_translation('service.issue.calibration', 'Calibration')|tojson }},
     'service.issue.software': {{ get_translation('service.issue.software', 'Software')|tojson }},
-    'service.issue.other': {{ get_translation('service.issue.other', 'Other')|tojson }}
+    'service.issue.other': {{ get_translation('service.issue.other', 'Other')|tojson }},
+    
+    // Detail modal helpers
+    'service.unassigned': {{ get_translation('service.unassigned', 'Unassigned')|tojson }},
+    'service.not_resolved': {{ get_translation('service.not_resolved', 'Not resolved yet')|tojson }},
+    'service.no_technicians': {{ get_translation('service.no_technicians', 'No technicians available')|tojson }},
+    'service.error_loading_technicians': {{ get_translation('service.error_loading_technicians', 'Error loading technicians')|tojson }},
+    'service.error_loading_details': {{ get_translation('service.error_loading_details', 'Error loading request details')|tojson }},
+    'service.unknown_error': {{ get_translation('service.unknown_error', 'Unknown error')|tojson }},
+    'service.confirm_close': {{ get_translation('service.confirm_close', 'Close this request?')|tojson }},
+    'global.yes': {{ get_translation('global.yes', 'Yes')|tojson }},
+    'global.no': {{ get_translation('global.no', 'No')|tojson }}
 };
 
 console.log('✅ Translations loaded:', Object.keys(trans).length, 'keys');
@@ -512,7 +524,7 @@ function renderRequests(requests) {
     
     // Translation helpers
     function getTranslatedStatus(status) {
-        var key = 'service.status.' + (status || 'open').toLowerCase();
+        var key = 'service.status.' + String(status || 'open').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
         return t(key, status || 'Open');
     }
     
@@ -563,7 +575,7 @@ function renderRequests(requests) {
             '<td>' + (r.RequestNumber || '-') + '</td>' +
             '<td>' + (r.CustomerName || '-') + '</td>' +
             '<td>' + (r.SerialNumber || '-') + '</td>' +
-            '<td>' + (r.ProductName || '-') + '</td>' +
+            '<td>' + (r.ProductName || r.ProductID ? window.productIdentity(r.ProductName, r.ProductID) : '-') + '</td>' +
             '<td>' + issueDisplay + '</td>' +
             '<td>' + priorityBadge + '</td>' +
             '<td>' + statusBadge + '</td>' +
@@ -634,14 +646,14 @@ function loadCustomers() {
 }
 
 function loadProducts() {
-    fetch('/api/production-orders/products-search?q=')
+    fetch('/api/manufacturing/production-orders/products-search?q=')
         .then(function(r) { return r.json(); })
         .then(function(products) {
             var select = getEl('serviceProduct');
             if (select && Array.isArray(products)) {
                 var opts = '<option value="">' + t('select', 'Select...') + '</option>';
                 products.forEach(function(p) {
-                    opts += '<option value="' + p.id + '">' + p.id + ' - ' + p.name + '</option>';
+                    opts += '<option value="' + window._productEsc(p.id) + '">' + window._productEsc(window.productLabel(p.id, p.name)) + '</option>';
                 });
                 select.innerHTML = opts;
             }
@@ -668,13 +680,13 @@ function loadTechnicians() {
                     opts += '<option value="' + t.id + '">' + (t.name || t.username) + '</option>';
                 });
             } else {
-                opts += '<option value="" disabled>No technicians available</option>';
+                opts += '<option value="" disabled>' + t('service.no_technicians', 'No technicians available') + '</option>';
             }
             select.innerHTML = opts;
         })
         .catch(function(err) {
             console.error('Error loading technicians:', err);
-            select.innerHTML = '<option value="">Error loading technicians</option>';
+            select.innerHTML = '<option value="">' + t('service.error_loading_technicians', 'Error loading technicians') + '</option>';
         });
 }
 
@@ -687,7 +699,7 @@ function openRequestDetail(requestId) {
     // Show loading state
     var modal = new bootstrap.Modal(document.getElementById('requestDetailModal'));
     var body = document.getElementById('requestDetailBody');
-    if (body) body.innerHTML = '<div class="text-center py-4"><i class="fas fa-spinner fa-spin fa-2x"></i><p class="mt-2">Loading...</p></div>';
+    if (body) body.innerHTML = '<div class="text-center py-4"><i class="fas fa-spinner fa-spin fa-2x"></i><p class="mt-2">' + t('loading', 'Loading...') + '</p></div>';
     modal.show();
     
     // ✅ FIXED: Changed from '/workflow/api/service-requests/' to '/api/workflow/service-requests/'
@@ -700,14 +712,14 @@ function openRequestDetail(requestId) {
             if (data.success) {
                 renderRequestDetail(data.request);
             } else {
-                showToast('Error: ' + (data.error || 'Unknown error'), 'error');
-                if (body) body.innerHTML = '<p class="text-danger">Error loading request details</p>';
+                showToast(t('global.error', 'Error') + ': ' + (data.error || t('service.unknown_error', 'Unknown error')), 'error');
+                if (body) body.innerHTML = '<p class="text-danger">' + t('service.error_loading_details', 'Error loading request details') + '</p>';
             }
         })
         .catch(function(err) {
             console.error('Error loading request detail:', err);
-            showToast('Error loading request details: ' + err.message, 'error');
-            if (body) body.innerHTML = '<p class="text-danger">Error loading request details</p>';
+            showToast(t('service.error_loading_details', 'Error loading request details') + ': ' + err.message, 'error');
+            if (body) body.innerHTML = '<p class="text-danger">' + t('service.error_loading_details', 'Error loading request details') + '</p>';
         });
 }
 
@@ -717,7 +729,7 @@ function renderRequestDetail(request) {
     
     // Translation helpers
     function getTranslatedStatus(status) {
-        var key = 'service.status.' + (status || 'open').toLowerCase();
+        var key = 'service.status.' + String(status || 'open').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
         return t(key, status || 'Open');
     }
     
@@ -728,21 +740,21 @@ function renderRequestDetail(request) {
     
     var statusDisplay = getTranslatedStatus(request.Status);
     var priorityDisplay = getTranslatedPriority(request.Priority);
-    var warrantyDisplay = request.IsUnderWarranty ? 'Yes' : 'No';
+    var warrantyDisplay = request.IsUnderWarranty ? t('global.yes', 'Yes') : t('global.no', 'No');
     
     var html = '<div class="row">' +
-        '<div class="col-md-6 mb-2"><label><strong>Request Number:</strong></label><p>' + (request.RequestNumber || '-') + '</p></div>' +
-        '<div class="col-md-6 mb-2"><label><strong>Customer:</strong></label><p>' + (request.CustomerName || '-') + '</p></div>' +
-        '<div class="col-md-6 mb-2"><label><strong>Product:</strong></label><p>' + (request.ProductName || '-') + '</p></div>' +
-        '<div class="col-md-6 mb-2"><label><strong>Serial Number:</strong></label><p>' + (request.SerialNumber || '-') + '</p></div>' +
-        '<div class="col-md-6 mb-2"><label><strong>Issue Type:</strong></label><p>' + (request.IssueType || '-') + '</p></div>' +
-        '<div class="col-md-6 mb-2"><label><strong>Priority:</strong></label><p>' + priorityDisplay + '</p></div>' +
-        '<div class="col-md-6 mb-2"><label><strong>Status:</strong></label><p>' + statusDisplay + '</p></div>' +
-        '<div class="col-md-6 mb-2"><label><strong>Under Warranty:</strong></label><p>' + warrantyDisplay + '</p></div>' +
-        '<div class="col-md-6 mb-2"><label><strong>Assigned To:</strong></label><p>' + (request.AssignedToName || 'Unassigned') + '</p></div>' +
-        '<div class="col-md-6 mb-2"><label><strong>Cost:</strong></label><p>$' + (request.Cost || 0) + '</p></div>' +
-        '<div class="col-md-12 mb-2"><label><strong>Issue Description:</strong></label><p>' + (request.IssueDescription || '-') + '</p></div>' +
-        '<div class="col-md-12 mb-2"><label><strong>Resolution:</strong></label><p>' + (request.Resolution || 'Not resolved yet') + '</p></div>' +
+        '<div class="col-md-6 mb-2"><label><strong>' + t('service.request_number', 'Request #') + ':</strong></label><p>' + (request.RequestNumber || '-') + '</p></div>' +
+        '<div class="col-md-6 mb-2"><label><strong>' + t('service.customer', 'Customer') + ':</strong></label><p>' + (request.CustomerName || '-') + '</p></div>' +
+        '<div class="col-md-6 mb-2"><label><strong>' + t('service.product', 'Product') + ':</strong></label><p>' + (request.ProductID ? window.productIdentity(request.ProductName, request.ProductID) : (request.ProductName || '-')) + '</p></div>' +
+        '<div class="col-md-6 mb-2"><label><strong>' + t('service.serial_number', 'Serial #') + ':</strong></label><p>' + (request.SerialNumber || '-') + '</p></div>' +
+        '<div class="col-md-6 mb-2"><label><strong>' + t('service.issue_type', 'Issue Type') + ':</strong></label><p>' + (request.IssueType || '-') + '</p></div>' +
+        '<div class="col-md-6 mb-2"><label><strong>' + t('service.priority', 'Priority') + ':</strong></label><p>' + priorityDisplay + '</p></div>' +
+        '<div class="col-md-6 mb-2"><label><strong>' + t('service.status', 'Status') + ':</strong></label><p>' + statusDisplay + '</p></div>' +
+        '<div class="col-md-6 mb-2"><label><strong>' + t('service.under_warranty', 'Under Warranty') + ':</strong></label><p>' + warrantyDisplay + '</p></div>' +
+        '<div class="col-md-6 mb-2"><label><strong>' + t('service.assigned_to', 'Assigned To') + ':</strong></label><p>' + (request.AssignedToName || t('service.unassigned', 'Unassigned')) + '</p></div>' +
+        '<div class="col-md-6 mb-2"><label><strong>' + t('service.cost', 'Cost') + ':</strong></label><p>$' + (request.Cost || 0) + '</p></div>' +
+        '<div class="col-md-12 mb-2"><label><strong>' + t('service.issue_description', 'Issue Description') + ':</strong></label><p>' + (request.IssueDescription || '-') + '</p></div>' +
+        '<div class="col-md-12 mb-2"><label><strong>' + t('service.resolution', 'Resolution') + ':</strong></label><p>' + (request.Resolution || t('service.not_resolved', 'Not resolved yet')) + '</p></div>' +
         '</div>';
     
     body.innerHTML = html;
@@ -958,7 +970,7 @@ document.addEventListener('DOMContentLoaded', function() {
         
         if (btn.classList.contains('close-request')) {
             var requestId = btn.getAttribute('data-id');
-            if (confirm(t('service.close', 'Close this request?'))) {
+            if (confirm(t('service.confirm_close', 'Close this request?'))) {
                 // ✅ FIXED: Changed from '/workflow/api/service-requests/' to '/api/workflow/service-requests/'
                 fetch('/api/workflow/service-requests/' + requestId + '/close', {
                     method: 'POST',
