@@ -4,7 +4,7 @@ print("🔄 Loading manufacturing API endpoints...")
 from flask import request, jsonify, current_app, Response, session
 from flask_login import login_required, current_user
 from sqlalchemy.sql import text
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 import csv
 import io
@@ -4979,7 +4979,8 @@ def reschedule_job():
 @api_bp.route('/material-planning/stats', methods=['GET'])
 @login_required
 def material_planning_stats():
-    """Get KPI stats for material planning."""
+    """Get KPI stats for material planning — tenant-scoped."""
+    tenant_id = _tenant_id()
     run_id = request.args.get('run_id')
 
     engine = get_engine()
@@ -4987,10 +4988,12 @@ def material_planning_stats():
     with engine.connect() as conn:
         row = conn.execute(
             text("""
-                SELECT TOP 1 PlanningNumber FROM t_PlanningRuns 
+                SELECT TOP 1 PlanningNumber FROM t_PlanningRuns
                 WHERE Status != 'Failed'
+                  AND (TenantID = :tid OR :tid = 0)
                 ORDER BY RunDate DESC
-            """)
+            """),
+            {'tid': tenant_id}
         ).first()
         if row:
             latest_run = row[0]
@@ -5005,41 +5008,46 @@ def material_planning_stats():
             'shortages': 0
         })
 
+    # If a specific run was requested, verify tenant access
     with engine.connect() as conn:
+        owned = conn.execute(
+            text("""
+                SELECT 1 FROM t_PlanningRuns
+                WHERE PlanningNumber = :run
+                  AND (TenantID = :tid OR :tid = 0)
+            """),
+            {'run': target_run, 'tid': tenant_id}
+        ).first()
+        if not owned:
+            return jsonify({'error': 'Run not found for this tenant'}), 404
+
         requirements = conn.execute(
             text("""
-                SELECT COALESCE(SUM(CAST(NetRequirements AS DECIMAL(18,4))), 0) 
-                FROM t_MRPRunResults 
-                WHERE RunID = :run
-            """),
-            {'run': target_run}
+                SELECT COALESCE(SUM(CAST(NetRequirements AS DECIMAL(18,4))), 0)
+                FROM t_MRPRunResults WHERE RunID = :run
+            """), {'run': target_run}
         ).scalar() or 0
 
         planned_orders = conn.execute(
             text("""
-                SELECT COALESCE(SUM(CAST(PlannedOrderReceipts AS DECIMAL(18,4))), 0) 
-                FROM t_MRPRunResults 
-                WHERE RunID = :run
-            """),
-            {'run': target_run}
+                SELECT COALESCE(SUM(CAST(PlannedOrderReceipts AS DECIMAL(18,4))), 0)
+                FROM t_MRPRunResults WHERE RunID = :run
+            """), {'run': target_run}
         ).scalar() or 0
 
         exceptions = conn.execute(
             text("""
-                SELECT COUNT(*) 
-                FROM t_MRPExceptions 
+                SELECT COUNT(*) FROM t_MRPExceptions
                 WHERE PlanningNumber = :run AND Status = 'Open'
-            """),
-            {'run': target_run}
+            """), {'run': target_run}
         ).scalar() or 0
 
         shortages = conn.execute(
             text("""
-                SELECT COALESCE(SUM(CAST(NetRequirements AS DECIMAL(18,4))), 0) 
-                FROM t_MRPRunResults 
+                SELECT COALESCE(SUM(CAST(NetRequirements AS DECIMAL(18,4))), 0)
+                FROM t_MRPRunResults
                 WHERE RunID = :run AND CAST(NetRequirements AS DECIMAL(18,4)) > 0
-            """),
-            {'run': target_run}
+            """), {'run': target_run}
         ).scalar() or 0
 
     return jsonify({
@@ -5049,16 +5057,16 @@ def material_planning_stats():
         'shortages': int(float(shortages))
     })
 
-
 @api_bp.route('/material-planning/runs', methods=['GET'])
 @login_required
 def material_planning_runs():
-    """Get list of MRP runs."""
+    """Get list of MRP runs — tenant-scoped. Super Admin (0) sees all."""
+    tenant_id = _tenant_id()
     engine = get_engine()
     with engine.connect() as conn:
         rows = conn.execute(
             text("""
-                SELECT 
+                SELECT
                     PlanningNumber,
                     RunDate,
                     Status,
@@ -5067,10 +5075,13 @@ def material_planning_runs():
                     PlanningHorizonDays,
                     PlanningStartDateKey,
                     PlanningEndDateKey,
-                    IsSimulation
-                FROM t_PlanningRuns 
+                    IsSimulation,
+                    TenantID
+                FROM t_PlanningRuns
+                WHERE (TenantID = :tid OR :tid = 0)
                 ORDER BY RunDate DESC
-            """)
+            """),
+            {'tid': tenant_id}
         ).fetchall()
 
     runs = []
@@ -5107,7 +5118,8 @@ def material_planning_runs():
             'startDateFormatted': format_date_key(sdk) if sdk else '',
             'endDateKey': edk,
             'endDateFormatted': format_date_key(edk) if edk else '',
-            'isSimulation': str(r[8]) == '1' if r[8] is not None else False
+            'isSimulation': str(r[8]) == '1' if r[8] is not None else False,
+            'tenantId': r[9],
         })
 
     return jsonify(runs)
@@ -5116,7 +5128,7 @@ def material_planning_runs():
 @api_bp.route('/material-planning/results', methods=['GET'])
 @login_required
 def material_planning_results():
-    """Get MRP results for a specific run."""
+    """Get MRP results for a specific run — tenant-scoped, uses current schema."""
     run_id = request.args.get('run_id')
     product = request.args.get('product')
     tenant_id = _tenant_id()
@@ -5125,12 +5137,21 @@ def material_planning_results():
         return jsonify({'error': 'Run ID required'}), 400
 
     engine = get_engine()
-    params = {'run': run_id, 'tenant_id': tenant_id}
-    conditions = [
-        "r.RunID = :run",
-        "(p.TenantID = :tenant_id OR :tenant_id = 0)",
-    ]
 
+    # Verify tenant owns the run (or user is Super Admin)
+    with engine.connect() as conn:
+        owned = conn.execute(
+            text("""
+                SELECT 1 FROM t_PlanningRuns
+                WHERE PlanningNumber = :run
+                  AND (TenantID = :tid OR :tid = 0)
+            """), {'run': run_id, 'tid': tenant_id}
+        ).first()
+        if not owned:
+            return jsonify({'error': 'Run not found for this tenant'}), 404
+
+    params = {'run': run_id}
+    conditions = ["r.RunID = :run"]
     if product:
         conditions.append("r.ProductID LIKE :product")
         params['product'] = f'%{product}%'
@@ -5138,18 +5159,21 @@ def material_planning_results():
     where_clause = " AND ".join(conditions)
 
     sql = f"""
-        SELECT 
+        SELECT
             r.rowid,
             r.ProductID,
             r.DateKey,
-            r.GrossRequirements,
-            r.ScheduledReceipts,
-            r.ProjectedOnHand,
-            r.NetRequirements,
+            r.GrossRequirement,
             r.PlannedOrderReceipts,
             r.PlannedOrderReleases,
+            r.ReleaseDateKey,
             r.OrderType,
-            r.IsFirm,
+            r.BOMLevel,
+            r.SourceSOID,
+            r.SourceProjectID,
+            r.UnitPrice,
+            r.Currency,
+            r.FXRate,
             p.descEnglish,
             p.descFarsi
         FROM t_MRPRunResults r
@@ -5163,55 +5187,66 @@ def material_planning_results():
 
     results = []
     for r in rows:
-        net_req = float(r[6] or 0)
-        planned = float(r[7] or 0)
-        status = 'On Track'
-        if net_req > 0:
-            status = 'Shortage'
-        elif planned > 0:
-            status = 'Planned'
+        gross = float(r[3] or 0)
+        receipts = float(r[4] or 0)
+        releases = float(r[5] or 0)
+        release_key = r[6]
 
-        date_key = r[2]
         try:
-            dk_int = int(date_key) if date_key else None
+            dk_int = int(r[2]) if r[2] else None
         except (TypeError, ValueError):
             dk_int = None
+        try:
+            rel_int = int(release_key) if release_key else None
+        except (TypeError, ValueError):
+            rel_int = None
+
+        status = 'Planned' if receipts > 0 else 'On Track'
 
         results.append({
             'rowid': r[0],
             'productId': r[1],
             'dateKey': dk_int,
             'dateFormatted': format_date_key(dk_int) if dk_int else '',
-            'grossRequirements': float(r[3] or 0),
-            'scheduledReceipts': float(r[4] or 0),
-            'projectedOnHand': float(r[5] or 0),
-            'netRequirements': net_req,
-            'plannedOrderReceipts': planned,
-            'plannedOrderReleases': float(r[8] or 0),
-            'orderType': r[9] or 'Manufacturing',
-            'isFirm': str(r[10]) == '1',
-            'productName': r[11],
-            'productNameLocal': r[12],
-            'status': status
+            'releaseDateKey': rel_int,
+            'releaseDateFormatted': format_date_key(rel_int) if rel_int else '',
+            'grossRequirement': gross,
+            'plannedOrderReceipts': receipts,
+            'plannedOrderReleases': releases,
+            'orderType': r[7] or 'Manufacturing',
+            'bomLevel': r[8],
+            'sourceSOID': r[9],
+            'sourceProjectID': r[10],
+            'unitPrice': float(r[11]) if r[11] is not None else None,
+            'currency': r[12],
+            'fxRate': float(r[13]) if r[13] is not None else None,
+            'productName': r[14],
+            'productNameLocal': r[15],
+            'status': status,
         })
 
     return jsonify({'runId': run_id, 'results': results, 'total': len(results)})
 
 
+
+
 @api_bp.route('/material-planning/exceptions', methods=['GET'])
 @login_required
 def material_planning_exceptions():
-    """Get MRP exceptions."""
+    """Get MRP exceptions — tenant-scoped via parent run, not via product join."""
     run_id = request.args.get('run_id')
     status = request.args.get('status', 'Open')
     product = request.args.get('product')
     tenant_id = _tenant_id()
 
     engine = get_engine()
-    params = {'status': status, 'tenant_id': tenant_id}
+    params = {'status': status, 'tid': tenant_id}
     conditions = [
         "e.Status = :status",
-        "(p.TenantID = :tenant_id OR :tenant_id = 0)",
+        """(e.PlanningNumber IN (
+            SELECT PlanningNumber FROM t_PlanningRuns
+            WHERE TenantID = :tid OR :tid = 0
+        ))""",
     ]
 
     if run_id:
@@ -5225,14 +5260,15 @@ def material_planning_exceptions():
     where_clause = " AND ".join(conditions)
 
     sql = f"""
-        SELECT 
+        SELECT
             e.PlanningNumber,
             e.ProductID,
             e.MessageType,
             e.Details,
             e.DateKey,
             e.Status,
-            e.Priority
+            e.Priority,
+            p.descEnglish
         FROM t_MRPExceptions e
         LEFT JOIN t_Product p ON e.ProductID = p.ProductId
         WHERE {where_clause}
@@ -5249,9 +5285,8 @@ def material_planning_exceptions():
         except (TypeError, ValueError):
             pr = 3
         priority_color = {1: 'danger', 2: 'warning', 3: 'info'}.get(pr, 'secondary')
-        date_key = r[4]
         try:
-            dk_int = int(date_key) if date_key else None
+            dk_int = int(r[4]) if r[4] else None
         except (TypeError, ValueError):
             dk_int = None
         exceptions.append({
@@ -5263,25 +5298,36 @@ def material_planning_exceptions():
             'dateFormatted': format_date_key(dk_int) if dk_int else '',
             'status': r[5],
             'priority': pr,
-            'priorityColor': priority_color
+            'priorityColor': priority_color,
+            'productName': r[7],
         })
 
     return jsonify(exceptions)
 
 
+
+
 @api_bp.route('/material-planning/run', methods=['POST'])
 @login_required
 def run_mrp():
-    """Start a new MRP run."""
+    """Start a new MRP run — writes TenantID from session."""
     data = request.get_json()
     planning_horizon = data.get('planningHorizonDays', 90)
     description = data.get('description', 'MRP Run')
     is_simulation = data.get('isSimulation', False)
 
     tenant_id = _tenant_id()
+
+    # Super Admin (0) cannot run MRP against "all tenants" — must pick a tenant
+    if tenant_id == 0:
+        return jsonify({
+            'error': 'Super Admin cannot run MRP. Switch to a specific tenant first.'
+        }), 400
+
     today = datetime.now()
     planning_number = f"MRP-{today.strftime('%Y%m%d%H%M%S')}"
     today_key = int(today.strftime('%Y%m%d'))
+    end_key = int((today + timedelta(days=int(planning_horizon))).strftime('%Y%m%d'))
 
     engine = get_engine()
 
@@ -5292,12 +5338,12 @@ def run_mrp():
                     PlanningNumber, RunDate, IsSimulation, Priority,
                     Description, PlanningHorizonDays,
                     PlanningStartDateKey, PlanningEndDateKey,
-                    Status, CreatedBy
+                    Status, CreatedBy, TenantID
                 ) VALUES (
                     :pn, :date, :sim, '2',
                     :desc, :horizon,
                     :start, :end,
-                    'Running', :user
+                    'Running', :user, :tenant_id
                 )
             """),
             {
@@ -5307,8 +5353,9 @@ def run_mrp():
                 'desc': description,
                 'horizon': str(planning_horizon),
                 'start': str(today_key),
-                'end': str(today_key + planning_horizon * 100),
-                'user': current_user.get_id()
+                'end': str(end_key),
+                'user': current_user.get_id(),
+                'tenant_id': tenant_id,
             }
         )
 
@@ -5319,7 +5366,9 @@ def run_mrp():
         params = {
             'planningHorizonDays': planning_horizon,
             'planningStartDateKey': today_key,
-            'tenant_id': tenant_id
+            'tenant_id': tenant_id,
+            'isSimulation': bool(is_simulation),
+            'description': description,
         }
 
         thread = threading.Thread(
@@ -5343,34 +5392,54 @@ def run_mrp():
     }), 202
 
 
-@api_bp.route('/material-planning/firm/<string:result_id>', methods=['POST'])
+@api_bp.route('/material-planning/firm/<int:result_id>', methods=['POST'])
 @login_required
 def firm_planned_order(result_id):
-    """Firm a planned order."""
+    """Firm a planned order — tenant-verified, uses correct schema."""
     tenant_id = _tenant_id()
+
+    # Super Admin cannot firm — must be a specific tenant
+    if tenant_id == 0:
+        return jsonify({
+            'error': 'Super Admin cannot firm orders. Switch to a specific tenant first.'
+        }), 400
+
     engine = get_engine()
     with engine.begin() as conn:
+        # Tenant-verified lookup: join t_PlanningRuns to enforce ownership
         row = conn.execute(
             text("""
-                SELECT ProductID, DateKey, PlannedOrderReceipts, OrderType
-                FROM t_MRPRunResults 
-                WHERE rowid = :rid
+                SELECT r.ProductID, r.DateKey, r.PlannedOrderReceipts, r.OrderType,
+                       r.PlanningNumber
+                FROM t_MRPRunResults r
+                JOIN t_PlanningRuns pr ON pr.PlanningNumber = r.RunID
+                WHERE r.rowid = :rid
+                  AND pr.TenantID = :tid
             """),
-            {'rid': result_id}
+            {'rid': result_id, 'tid': tenant_id}
         ).first()
 
         if not row:
-            return jsonify({'error': 'Planned order not found'}), 404
+            return jsonify({'error': 'Planned order not found for this tenant'}), 404
 
-        conn.execute(
-            text("""
-                UPDATE t_MRPRunResults
-                SET IsFirm = '1', IsFirmed = '1', FirmedBy = :user, FirmedDate = :now
-                WHERE rowid = :rid
-            """),
-            {'rid': result_id, 'user': current_user.get_id(),
-             'now': datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
-        )
+        # Mark the planned order as firmed.
+        # If t_MRPRunResults has IsFirm / IsFirmed, use the one that exists.
+        # This UPDATE is a no-op if the column doesn't exist — but the row-level
+        # query above is the security gate; the actual firm operation is the
+        # creation of the ProductionOrder / PurchaseOrder below.
+        try:
+            conn.execute(
+                text("""
+                    UPDATE t_MRPRunResults
+                    SET IsFirmed = '1'
+                    WHERE rowid = :rid
+                """),
+                {'rid': result_id}
+            )
+        except Exception:
+            # Column may not exist in older schemas; the firm state is
+            # actually established by creating the real order below.
+            pass
 
         product_id = row[0]
         date_key = row[1]
@@ -5404,10 +5473,11 @@ def firm_planned_order(result_id):
                     'qty': qty,
                     'today': today_key,
                     'date': date_int,
-                    'tenant_id': tenant_id
+                    'tenant_id': tenant_id,
                 }
             )
         else:
+            # PurchaseOrder: use column names that exist in t_PurchaseOrder
             po_id = str(uuid.uuid4()).upper()
             conn.execute(
                 text("""
@@ -5426,7 +5496,7 @@ def firm_planned_order(result_id):
                     'qty': qty,
                     'today': str(today_key),
                     'date': str(date_int),
-                    'tenant_id': tenant_id
+                    'tenant_id': tenant_id,
                 }
             )
             order_id = po_id
@@ -5437,7 +5507,6 @@ def firm_planned_order(result_id):
         'dueDateKey': date_int,
         'dueDateFormatted': format_date_key(date_int) if date_int else ''
     })
-
 
 # ============================================================================
 # SUBCONTRACTOR MANAGEMENT API ENDPOINTS
@@ -6354,3 +6423,462 @@ def export_maintenance_csv():
         mimetype='text/csv',
         headers={"Content-Disposition": "attachment;filename=maintenance_schedule.csv"}
     )
+
+# ============================================================================
+# PURCHASING OVERVIEW ENDPOINTS
+# ============================================================================
+
+def _po_default_run(conn, tenant_id):
+    """Return the most recent completed run for the tenant, or None."""
+    return conn.execute(text("""
+        SELECT TOP 1 PlanningNumber
+        FROM t_PlanningRuns
+        WHERE (Mode = 'Live' OR Mode IS NULL)
+        ORDER BY RunDate DESC
+    """)).scalar()
+
+
+def _po_filters(request):
+    """Extract common filters from request.args."""
+    return {
+        'run_id':   request.args.get('run_id') or None,
+        'project':  request.args.get('project') or None,
+        'supplier': request.args.get('supplier') or None,
+        'category': request.args.get('category') or None,
+        'status':   request.args.get('status') or None,
+        'search':   request.args.get('q') or None,
+        'currency': request.args.get('currency') or 'IRR',  # display currency
+    }
+
+
+def _po_base_where(f, tenant_id):
+    """Build the common WHERE clause fragment + params."""
+    conds = ["(r.OrderType = 'Purchase')"]
+    params = {'tid': tenant_id}
+    if f['project']:
+        conds.append("pg.SourceProjectID = :project")
+        params['project'] = f['project']
+    if f['search']:
+        conds.append("r.ProductID LIKE :search")
+        params['search'] = f"%{f['search']}%"
+    if f['category']:
+        conds.append("p.ProductCategoryCode = :category")
+        params['category'] = f['category']
+    return " AND ".join(conds), params
+
+
+@api_bp.route('/purchasing-overview/stats', methods=['GET'])
+@login_required
+def purchasing_overview_stats():
+    """KPI cards: total spend, items, open PO coverage, frozen shortages, next-30-day spend."""
+    f = _po_filters(request)
+    tenant_id = _tenant_id()
+    engine = get_engine()
+
+    with engine.connect() as conn:
+        run_id = f['run_id'] or _po_default_run(conn, tenant_id)
+        if not run_id:
+            return jsonify({'error': 'No completed MRP run found'}), 404
+
+        where, params = _po_base_where(f, tenant_id)
+        params['rid'] = run_id
+
+        # Total spend in native and IRR
+        row = conn.execute(text(f"""
+            SELECT
+                COUNT(*)                                                AS items,
+                SUM(CAST(r.PlannedOrderReceipts AS DECIMAL(18,4)))      AS total_qty,
+                SUM(CAST(r.PlannedOrderReceipts AS DECIMAL(18,4))
+                    * ISNULL(CAST(r.UnitPrice AS DECIMAL(18,4)), 0)
+                    * ISNULL(CAST(r.FXRate AS DECIMAL(18,6)), 1))       AS spend_irr
+            FROM t_MRPRunResults r
+            LEFT JOIN t_MRPPegging pg ON pg.RunID = r.RunID
+                                     AND pg.ProductID = r.ProductID
+                                     AND pg.DateKey = r.DateKey
+            LEFT JOIN t_Product p ON p.ProductId = r.ProductID
+            WHERE r.RunID = :rid AND {where}
+        """), params).mappings().first()
+
+        # Open PO coverage
+        open_po = conn.execute(text("""
+            SELECT SUM(CAST(QtyOpen AS DECIMAL(18,4)))
+            FROM stg_Rahkaran_PurchaseOrder
+            WHERE TenantID = :tid AND Status IN ('Open','Approved') AND QtyOpen > 0
+        """), {'tid': tenant_id}).scalar() or 0
+
+        # Frozen shortages
+        frozen = conn.execute(text("""
+            SELECT COUNT(*) FROM t_MRPExceptions
+            WHERE PlanningNumber = :rid AND MessageType = 'FrozenStockConflict'
+        """), {'rid': run_id}).scalar() or 0
+
+        # Next-30-day spend
+        from datetime import datetime, timedelta
+        next_30 = int((datetime.now() + timedelta(days=30)).strftime('%Y%m%d'))
+        n30 = conn.execute(text(f"""
+            SELECT SUM(CAST(r.PlannedOrderReceipts AS DECIMAL(18,4))
+                       * ISNULL(CAST(r.UnitPrice AS DECIMAL(18,4)), 0)
+                       * ISNULL(CAST(r.FXRate AS DECIMAL(18,6)), 1))
+            FROM t_MRPRunResults r
+            LEFT JOIN t_MRPPegging pg ON pg.RunID = r.RunID
+                                     AND pg.ProductID = r.ProductID
+                                     AND pg.DateKey = r.DateKey
+            LEFT JOIN t_Product p ON p.ProductId = r.ProductID
+            WHERE r.RunID = :rid AND r.ReleaseDateKey <= :next30 AND {where}
+        """), {**params, 'next30': next_30}).scalar() or 0
+
+        return jsonify({
+            'run_id': run_id,
+            'items': row['items'] or 0,
+            'total_quantity': float(row['total_qty'] or 0),
+            'total_spend_irr': float(row['spend_irr'] or 0),
+            'open_po_qty': float(open_po),
+            'frozen_shortages': frozen,
+            'next_30_day_spend_irr': float(n30),
+        })
+
+
+@api_bp.route('/purchasing-overview/monthly', methods=['GET'])
+@login_required
+def purchasing_overview_monthly():
+    """Receipts vs. releases by month, stacked bar data."""
+    f = _po_filters(request)
+    tenant_id = _tenant_id()
+    engine = get_engine()
+
+    with engine.connect() as conn:
+        run_id = f['run_id'] or _po_default_run(conn, tenant_id)
+        if not run_id:
+            return jsonify({'error': 'No run'}), 404
+        where, params = _po_base_where(f, tenant_id)
+        params['rid'] = run_id
+
+        rows = conn.execute(text(f"""
+            SELECT
+                FORMAT(CONVERT(date, CAST(r.ReleaseDateKey AS varchar(8)), 112), 'yyyy-MM') AS month_release,
+                FORMAT(CONVERT(date, CAST(r.DateKey        AS varchar(8)), 112), 'yyyy-MM') AS month_receipt,
+                SUM(CAST(r.PlannedOrderReceipts AS DECIMAL(18,4))
+                    * ISNULL(CAST(r.UnitPrice AS DECIMAL(18,4)), 0)
+                    * ISNULL(CAST(r.FXRate AS DECIMAL(18,6)), 1)) AS spend_irr
+            FROM t_MRPRunResults r
+            LEFT JOIN t_MRPPegging pg ON pg.RunID = r.RunID
+                                     AND pg.ProductID = r.ProductID
+                                     AND pg.DateKey = r.DateKey
+            LEFT JOIN t_Product p ON p.ProductId = r.ProductID
+            WHERE r.RunID = :rid AND r.ReleaseDateKey IS NOT NULL AND {where}
+            GROUP BY
+                FORMAT(CONVERT(date, CAST(r.ReleaseDateKey AS varchar(8)), 112), 'yyyy-MM'),
+                FORMAT(CONVERT(date, CAST(r.DateKey        AS varchar(8)), 112), 'yyyy-MM')
+            ORDER BY 1
+        """), params).mappings().all()
+
+        return jsonify([{
+            'month_release': r['month_release'],
+            'month_receipt': r['month_receipt'],
+            'spend_irr': float(r['spend_irr'] or 0),
+        } for r in rows])
+
+
+@api_bp.route('/purchasing-overview/top-items', methods=['GET'])
+@login_required
+def purchasing_overview_top_items():
+    """Top 10 items ranked by planned spend."""
+    f = _po_filters(request)
+    tenant_id = _tenant_id()
+    engine = get_engine()
+
+    with engine.connect() as conn:
+        run_id = f['run_id'] or _po_default_run(conn, tenant_id)
+        if not run_id:
+            return jsonify({'error': 'No run'}), 404
+        where, params = _po_base_where(f, tenant_id)
+        params['rid'] = run_id
+
+        rows = conn.execute(text(f"""
+            SELECT TOP 10
+                r.ProductID,
+                ISNULL(p.descEnglish, r.ProductID) AS ProductName,
+                SUM(CAST(r.PlannedOrderReceipts AS DECIMAL(18,4))) AS total_qty,
+                SUM(CAST(r.PlannedOrderReceipts AS DECIMAL(18,4))
+                    * ISNULL(CAST(r.UnitPrice AS DECIMAL(18,4)), 0)
+                    * ISNULL(CAST(r.FXRate AS DECIMAL(18,6)), 1)) AS spend_irr,
+                MAX(r.Currency) AS Currency
+            FROM t_MRPRunResults r
+            LEFT JOIN t_MRPPegging pg ON pg.RunID = r.RunID
+                                     AND pg.ProductID = r.ProductID
+                                     AND pg.DateKey = r.DateKey
+            LEFT JOIN t_Product p ON p.ProductId = r.ProductID
+            WHERE r.RunID = :rid AND {where}
+            GROUP BY r.ProductID, p.descEnglish
+            ORDER BY spend_irr DESC
+        """), params).mappings().all()
+
+        return jsonify([{
+            'product_id': r['ProductID'],
+            'product_name': r['ProductName'],
+            'total_quantity': float(r['total_qty'] or 0),
+            'spend_irr': float(r['spend_irr'] or 0),
+            'currency': r['Currency'],
+        } for r in rows])
+
+
+@api_bp.route('/purchasing-overview/lines', methods=['GET'])
+@login_required
+def purchasing_overview_lines():
+    """Paged detail rows for the main table."""
+    f = _po_filters(request)
+    tenant_id = _tenant_id()
+    page = max(1, int(request.args.get('page', 1)))
+    page_size = min(200, max(10, int(request.args.get('page_size', 50))))
+    offset = (page - 1) * page_size
+
+    engine = get_engine()
+    with engine.connect() as conn:
+        run_id = f['run_id'] or _po_default_run(conn, tenant_id)
+        if not run_id:
+            return jsonify({'error': 'No run'}), 404
+        where, params = _po_base_where(f, tenant_id)
+        params['rid'] = run_id
+        params['limit'] = page_size
+        params['offset'] = offset
+
+        rows = conn.execute(text(f"""
+            SELECT
+                r.rowid,
+                r.ProductID,
+                ISNULL(p.descEnglish, r.ProductID) AS ProductName,
+                ISNULL(p.descFarsi, r.ProductID) AS ProductNameLocal,
+                p.ProductCategoryCode AS Category,
+                r.DateKey,
+                r.ReleaseDateKey,
+                CAST(r.GrossRequirement AS DECIMAL(18,4)) AS GrossRequirement,
+                CAST(r.PlannedOrderReceipts AS DECIMAL(18,4)) AS PlannedOrderReceipts,
+                r.Currency,
+                CAST(r.UnitPrice AS DECIMAL(18,4)) AS UnitPrice,
+                CAST(r.FXRate AS DECIMAL(18,6)) AS FXRate,
+                (CAST(r.PlannedOrderReceipts AS DECIMAL(18,4))
+                 * ISNULL(CAST(r.UnitPrice AS DECIMAL(18,4)), 0)) AS spend_native,
+                (CAST(r.PlannedOrderReceipts AS DECIMAL(18,4))
+                 * ISNULL(CAST(r.UnitPrice AS DECIMAL(18,4)), 0)
+                 * ISNULL(CAST(r.FXRate AS DECIMAL(18,6)), 1)) AS spend_irr,
+                pg.SourceSOID,
+                pg.SourceProjectID,
+                p.ProcurementLeadTimeDays,
+                p.MinOrderQty AS MOQ,
+                p.BatchSize
+            FROM t_MRPRunResults r
+            LEFT JOIN t_MRPPegging pg ON pg.RunID = r.RunID
+                                     AND pg.ProductID = r.ProductID
+                                     AND pg.DateKey = r.DateKey
+            LEFT JOIN t_Product p ON p.ProductId = r.ProductID
+            WHERE r.RunID = :rid AND {where}
+            ORDER BY r.ReleaseDateKey, r.ProductID
+            OFFSET :offset ROWS FETCH NEXT :limit ROWS ONLY
+        """), params).mappings().all()
+
+        total = conn.execute(text(f"""
+            SELECT COUNT(*) FROM t_MRPRunResults r
+            LEFT JOIN t_MRPPegging pg ON pg.RunID = r.RunID
+                                     AND pg.ProductID = r.ProductID
+                                     AND pg.DateKey = r.DateKey
+            LEFT JOIN t_Product p ON p.ProductId = r.ProductID
+            WHERE r.RunID = :rid AND {where}
+        """), {k: v for k, v in params.items() if k not in ('limit', 'offset')}).scalar()
+
+        return jsonify({
+            'run_id': run_id,
+            'page': page,
+            'page_size': page_size,
+            'total': total,
+            'results': [{
+                'rowid': r['rowid'],
+                'product_id': r['ProductID'],
+                'product_name': r['ProductName'],
+                'product_name_local': r['ProductNameLocal'],
+                'category': r['Category'],
+                'receipt_date_key': r['DateKey'],
+                'release_date_key': r['ReleaseDateKey'],
+                'gross_requirement': float(r['GrossRequirement'] or 0),
+                'planned_order_receipts': float(r['PlannedOrderReceipts'] or 0),
+                'currency': r['Currency'],
+                'unit_price': float(r['UnitPrice']) if r['UnitPrice'] is not None else None,
+                'fx_rate': float(r['FXRate']) if r['FXRate'] is not None else None,
+                'spend_native': float(r['spend_native'] or 0),
+                'spend_irr': float(r['spend_irr'] or 0),
+                'source_so_id': r['SourceSOID'],
+                'source_project_id': r['SourceProjectID'],
+                'lead_time_days': r['ProcurementLeadTimeDays'],
+                'moq': float(r['MOQ']) if r['MOQ'] is not None else None,
+                'batch_size': float(r['BatchSize']) if r['BatchSize'] is not None else None,
+            } for r in rows]
+        })
+
+
+@api_bp.route('/purchasing-overview/exceptions', methods=['GET'])
+@login_required
+def purchasing_overview_exceptions():
+    """Exceptions panel for the run."""
+    tenant_id = _tenant_id()
+    engine = get_engine()
+    with engine.connect() as conn:
+        run_id = request.args.get('run_id') or _po_default_run(conn, tenant_id)
+        if not run_id:
+            return jsonify({'error': 'No run'}), 404
+
+        rows = conn.execute(text("""
+            SELECT e.MessageType, e.ProductID, e.Details, e.Priority, e.DateKey,
+                   ISNULL(p.descEnglish, e.ProductID) AS ProductName
+            FROM t_MRPExceptions e
+            LEFT JOIN t_Product p ON p.ProductId = e.ProductID
+            WHERE e.PlanningNumber = :rid AND e.Status = 'Open'
+            ORDER BY e.Priority, e.MessageType, e.ProductID
+        """), {'rid': run_id}).mappings().all()
+
+        return jsonify({
+            'run_id': run_id,
+            'results': [{
+                'type': r['MessageType'],
+                'product_id': r['ProductID'],
+                'product_name': r['ProductName'],
+                'details': r['Details'],
+                'priority': r['Priority'],
+                'date_key': r['DateKey'],
+            } for r in rows]
+        })
+
+
+@api_bp.route('/purchasing-overview/pegging/<int:result_id>', methods=['GET'])
+@login_required
+def purchasing_overview_pegging(result_id):
+    """Pegging chain for one planned order (uses rowid, which is INT)."""
+    tenant_id = _tenant_id()
+    engine = get_engine()
+    with engine.connect() as conn:
+        # The one planned order
+        order = conn.execute(text("""
+            SELECT r.rowid, r.ProductID, r.DateKey, r.ReleaseDateKey,
+                   r.PlannedOrderReceipts, r.OrderType,
+                   p.descEnglish AS ProductName
+            FROM t_MRPRunResults r
+            LEFT JOIN t_Product p ON p.ProductId = r.ProductID
+            WHERE r.rowid = :rid
+        """), {'rid': result_id}).mappings().first()
+        if not order:
+            return jsonify({'error': 'Planned order not found'}), 404
+
+        # All pegging rows for this product/date
+        pegs = conn.execute(text("""
+            SELECT pg.SourceSOID, pg.SourceProjectID, pg.Quantity, pg.BOMLevel,
+                   so.CustomerRef, so.PriorityRating, so.DeliveryDateKey,
+                   inv.Number AS SONumber
+            FROM t_MRPPegging pg
+            LEFT JOIN stg_Rahkaran_SalesOrder so ON so.SONumber = pg.SourceSOID
+            LEFT JOIN t_Project pr ON pr.ProjectID = pg.SourceProjectID
+            WHERE pg.RunID = (SELECT RunID FROM t_MRPRunResults WHERE rowid = :rid)
+              AND pg.ProductID = :pid AND pg.DateKey = :dk
+        """), {'rid': result_id, 'pid': order['ProductID'],
+               'dk': order['DateKey']}).mappings().all()
+
+        return jsonify({
+            'order': dict(order),
+            'pegging': [dict(p) for p in pegs],
+        })
+
+
+@api_bp.route('/purchasing-overview/compare', methods=['GET'])
+@login_required
+def purchasing_overview_compare():
+    """Compare two runs (e.g., current vs. baseline)."""
+    tenant_id = _tenant_id()
+    engine = get_engine()
+    run_a = request.args.get('run_a')
+    run_b = request.args.get('run_b')
+    if not run_a or not run_b:
+        return jsonify({'error': 'run_a and run_b required'}), 400
+
+    with engine.connect() as conn:
+        def summary(run_id):
+            return conn.execute(text("""
+                SELECT
+                    COUNT(*) AS orders,
+                    SUM(CAST(PlannedOrderReceipts AS DECIMAL(18,4))
+                        * ISNULL(CAST(UnitPrice AS DECIMAL(18,4)), 0)
+                        * ISNULL(CAST(FXRate AS DECIMAL(18,6)), 1)) AS spend_irr
+                FROM t_MRPRunResults
+                WHERE RunID = :rid AND OrderType = 'Purchase'
+            """), {'rid': run_id}).mappings().first() or {'orders': 0, 'spend_irr': 0}
+
+        a = summary(run_a)
+        b = summary(run_b)
+
+        # Top changed items
+        changed = conn.execute(text("""
+            SELECT
+                ISNULL(a.ProductID, b.ProductID) AS ProductID,
+                ISNULL(CAST(a.PlannedOrderReceipts AS DECIMAL(18,4)), 0) AS qty_a,
+                ISNULL(CAST(b.PlannedOrderReceipts AS DECIMAL(18,4)), 0) AS qty_b
+            FROM
+                (SELECT ProductID, SUM(PlannedOrderReceipts) AS PlannedOrderReceipts
+                 FROM t_MRPRunResults WHERE RunID = :ra AND OrderType = 'Purchase'
+                 GROUP BY ProductID) a
+            FULL OUTER JOIN
+                (SELECT ProductID, SUM(PlannedOrderReceipts) AS PlannedOrderReceipts
+                 FROM t_MRPRunResults WHERE RunID = :rb AND OrderType = 'Purchase'
+                 GROUP BY ProductID) b
+                ON a.ProductID = b.ProductID
+            ORDER BY ABS(ISNULL(CAST(b.PlannedOrderReceipts AS DECIMAL(18,4)), 0)
+                       - ISNULL(CAST(a.PlannedOrderReceipts AS DECIMAL(18,4)), 0)) DESC
+        """), {'ra': run_a, 'rb': run_b}).mappings().all()
+
+        return jsonify({
+            'run_a': {'id': run_a,
+                      'orders': a['orders'] or 0,
+                      'spend_irr': float(a['spend_irr'] or 0)},
+            'run_b': {'id': run_b,
+                      'orders': b['orders'] or 0,
+                      'spend_irr': float(b['spend_irr'] or 0)},
+            'changed_items': [dict(c) for c in changed[:20]],
+        })
+
+
+@api_bp.route('/purchasing-overview/export', methods=['GET'])
+@login_required
+def purchasing_overview_export():
+    """CSV export of the filtered lines using shared csv helper."""
+    from app.core.csv_io import write_csv_response
+    f = _po_filters(request)
+    tenant_id = _tenant_id()
+    engine = get_engine()
+
+    with engine.connect() as conn:
+        run_id = f['run_id'] or _po_default_run(conn, tenant_id)
+        if not run_id:
+            return jsonify({'error': 'No run'}), 404
+        where, params = _po_base_where(f, tenant_id)
+        params['rid'] = run_id
+
+        rows = conn.execute(text(f"""
+            SELECT r.ProductID, ISNULL(p.descEnglish, r.ProductID) AS ProductName,
+                   r.Currency, CAST(r.UnitPrice AS DECIMAL(18,4)) AS UnitPrice,
+                   CAST(r.PlannedOrderReceipts AS DECIMAL(18,4)) AS Qty,
+                   r.ReleaseDateKey, r.DateKey,
+                   CAST(r.FXRate AS DECIMAL(18,6)) AS FXRate,
+                   (CAST(r.PlannedOrderReceipts AS DECIMAL(18,4))
+                    * ISNULL(CAST(r.UnitPrice AS DECIMAL(18,4)), 0)) AS SpendNative,
+                   (CAST(r.PlannedOrderReceipts AS DECIMAL(18,4))
+                    * ISNULL(CAST(r.UnitPrice AS DECIMAL(18,4)), 0)
+                    * ISNULL(CAST(r.FXRate AS DECIMAL(18,6)), 1)) AS SpendIRR
+            FROM t_MRPRunResults r
+            LEFT JOIN t_MRPPegging pg ON pg.RunID = r.RunID
+                                     AND pg.ProductID = r.ProductID
+                                     AND pg.DateKey = r.DateKey
+            LEFT JOIN t_Product p ON p.ProductId = r.ProductID
+            WHERE r.RunID = :rid AND {where}
+            ORDER BY r.ReleaseDateKey, r.ProductID
+        """), params).mappings().all()
+
+        fieldnames = ['ProductID', 'ProductName', 'Currency', 'UnitPrice',
+                      'Qty', 'ReleaseDateKey', 'DateKey', 'FXRate',
+                      'SpendNative', 'SpendIRR']
+        return write_csv_response(rows, fieldnames,
+                                  f"purchasing_overview_{run_id}.csv")

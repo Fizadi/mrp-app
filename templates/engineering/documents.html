@@ -214,6 +214,12 @@
                 <li class="nav-item" role="presentation">
                   <button class="nav-link" data-bs-toggle="pill" data-bs-target="#pvShares" type="button" role="tab">{{ get_translation('documents.preview.tab.shares', 'Share History') }}</button>
                 </li>
+                <li class="nav-item" role="presentation">
+                  <button class="nav-link" data-bs-toggle="pill" data-bs-target="#pill-circulations" type="button" role="tab">
+                    {{ get_translation('documents.preview.tab.circulations', 'Circulations') }}
+                    <span class="badge bg-secondary" id="circCount">0</span>
+                  </button>
+                </li>
               </ul>
               <div class="tab-content">
                 <div class="tab-pane fade show active" id="pvDetails" role="tabpanel">
@@ -241,6 +247,15 @@
                 <div class="tab-pane fade" id="pvShares" role="tabpanel">
                   <div id="previewShares"><span class="text-muted">{{ get_translation('global.loading', 'Loading...') }}</span></div>
                 </div>
+                <div class="tab-pane fade" id="pill-circulations" role="tabpanel">
+                  <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="mb-0">{{ get_translation('documents.circulations.title', 'Circulation Threads') }}</h6>
+                    <button class="btn btn-sm btn-primary" id="btnCirculateFromModal">
+                      <i class="fas fa-paper-plane me-1"></i>{{ get_translation('documents.circulations.action', 'Circulate…') }}
+                    </button>
+                  </div>
+                  <div id="circulationTimeline" class="text-muted small">{{ get_translation('documents.circulations.empty', 'No circulation yet.') }}</div>
+                </div>
               </div>
             </div>
             <div class="modal-footer">
@@ -261,8 +276,9 @@
             <div class="modal-body">
               <div class="mb-3">
                 <label class="form-label" for="shareRecipientName">{{ get_translation('documents.share.recipient', 'Recipient Name') }} <span class="text-danger">*</span></label>
-                <input type="text" id="shareRecipientName" class="form-control" required
+                <input type="text" id="shareRecipientName" class="form-control" required list="shareRecipientOptions" autocomplete="off"
                        placeholder="{{ get_translation('documents.share.recipient_placeholder', 'e.g. Acme QA Team') }}">
+                <datalist id="shareRecipientOptions"></datalist>
               </div>
               <div class="mb-3">
                 <label class="form-label" for="shareRecipientEmail">{{ get_translation('documents.share.recipient_email', 'Recipient Email') }} <span class="text-muted">({{ get_translation('global.optional', 'optional') }})</span></label>
@@ -316,6 +332,37 @@
               <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ get_translation('global.close', 'Close') }}</button>
               <button type="button" class="btn btn-primary" id="btnGenerateShare">
                 <i class="fas fa-link me-1"></i>{{ get_translation('documents.share.generate', 'Generate Link') }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ CIRCULATE MODAL ============ -->
+      <div class="modal fade" id="circulateModal" tabindex="-1">
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title">{{ get_translation('documents.circulate.title', 'Circulate Document') }}</h5>
+              <button class="btn-close" data-bs-dismiss="modal" type="button"></button>
+            </div>
+            <div class="modal-body">
+              <input type="hidden" id="circDocId">
+              <div class="mb-3">
+                <label class="form-label" for="circToUser">{{ get_translation('documents.circulate.to', 'To') }} <span class="text-danger">*</span></label>
+                <select class="form-select" id="circToUser"><option value="">{{ get_translation('global.loading', 'Loading...') }}</option></select>
+              </div>
+              <div class="mb-3">
+                <label class="form-label" for="circComment">{{ get_translation('documents.circulate.comment', 'Comment') }} <span class="text-danger">*</span></label>
+                <textarea class="form-control" id="circComment" rows="3"
+                          placeholder="{{ get_translation('documents.circulate.comment_placeholder', 'e.g. Please review the updated GA drawing.') }}"></textarea>
+              </div>
+              <div id="circError" class="text-danger small"></div>
+            </div>
+            <div class="modal-footer">
+              <button class="btn btn-secondary" data-bs-dismiss="modal" type="button">{{ get_translation('global.cancel', 'Cancel') }}</button>
+              <button class="btn btn-primary" id="btnSendCirculation">
+                <i class="fas fa-paper-plane me-1"></i>{{ get_translation('documents.circulate.send', 'Send') }}
               </button>
             </div>
           </div>
@@ -493,14 +540,12 @@ $(document).ready(function () {
     return value;
   }
   function escapeHtml(s) { return s ? $('<div>').text(s).html() : ''; }
-  // Pick the localized product name from an ECO payload.
   function productNameOf(obj) {
     if (!obj) return '';
     var fa = obj.affectedProductNameLocal;
     var en = obj.affectedProductName;
     return (LANG === 'fa' && fa) ? fa : (en || '');
   }
-  // Name on top, muted ID underneath; falls back to the raw ID.
   function productCell(obj) {
     var name = productNameOf(obj);
     var id = obj && obj.affectedProductId;
@@ -655,22 +700,22 @@ $(document).ready(function () {
               + d.linkedEcoCount + ' <i class="fas fa-exchange-alt"></i></a>'
             : '<span class="text-muted">0</span>';
 
-          // Doc number: real download link if file exists, plain text otherwise
           var docNumCell = hasFile
             ? '<a href="/api/bom/documents/' + encodeURIComponent(d.id) + '/download" title="' + escapeHtml(t('global.download', 'Download')) + '">' + escapeHtml(d.docNumber) + '</a>'
             : escapeHtml(d.docNumber);
 
           var downloadBtn = hasFile
-            ? '<a class="btn btn-sm btn-info me-1" href="/api/bom/documents/' + encodeURIComponent(d.id) + '/download" title="' + escapeHtml(t('global.download', 'Download')) + '"><i class="fas fa-download"></i></a>'
-            : '<button class="btn btn-sm btn-outline-secondary me-1" disabled title="' + escapeHtml(t('documents.no_file', 'No file attached')) + '"><i class="fas fa-download"></i></button>';
+            ? '<a class="btn btn-sm btn-info me-1" href="/api/bom/documents/' + encodeURIComponent(d.id) + '/download" title="' + escapeHtml(t('global.download', 'Download')) + '"><i class="fas fa-download me-1"></i>' + escapeHtml(t('global.download', 'Download')) + '</a>'
+            : '<button class="btn btn-sm btn-outline-secondary me-1" disabled title="' + escapeHtml(t('documents.no_file', 'No file attached')) + '"><i class="fas fa-download me-1"></i>' + escapeHtml(t('global.download', 'Download')) + '</button>';
 
           var actions =
-              '<button class="btn btn-sm btn-secondary me-1 preview-doc" data-id="' + escapeHtml(d.id) + '" title="' + escapeHtml(t('global.view', 'View')) + '"><i class="fas fa-eye"></i></button>'
+              '<button class="btn btn-sm btn-secondary me-1 preview-doc" data-id="' + escapeHtml(d.id) + '" title="' + escapeHtml(t('global.view', 'View')) + '"><i class="fas fa-eye me-1"></i>' + escapeHtml(t('global.view', 'View')) + '</button>'
               + downloadBtn
               + (d.checkedOutBy
-                  ? '<button class="btn btn-sm btn-success me-1 checkin-doc" data-id="' + escapeHtml(d.id) + '" title="' + escapeHtml(t('documents.checkin', 'Check In')) + '"><i class="fas fa-upload"></i></button>'
-                  : '<button class="btn btn-sm btn-primary me-1 checkout-doc" data-id="' + escapeHtml(d.id) + '" title="' + escapeHtml(t('documents.checkout', 'Check Out')) + '"><i class="fas fa-lock"></i></button>')
-              + '<button class="btn btn-sm btn-outline-primary share-doc" data-id="' + escapeHtml(d.id) + '" title="' + escapeHtml(t('documents.share.action', 'Share')) + '"><i class="fas fa-share-alt"></i></button>';
+                  ? '<button class="btn btn-sm btn-success me-1 checkin-doc" data-id="' + escapeHtml(d.id) + '" title="' + escapeHtml(t('documents.checkin', 'Check In')) + '"><i class="fas fa-upload me-1"></i>' + escapeHtml(t('documents.checkin', 'Check In')) + '</button>'
+                  : '<button class="btn btn-sm btn-primary me-1 checkout-doc" data-id="' + escapeHtml(d.id) + '" title="' + escapeHtml(t('documents.checkout', 'Check Out')) + '"><i class="fas fa-lock me-1"></i>' + escapeHtml(t('documents.checkout', 'Check Out')) + '</button>')
+              + '<button class="btn btn-sm btn-outline-primary me-1 share-doc" data-id="' + escapeHtml(d.id) + '" title="' + escapeHtml(t('documents.share.action', 'Share')) + '"><i class="fas fa-share-alt me-1"></i>' + escapeHtml(t('documents.share.action', 'Share')) + '</button>'
+              + '<button class="btn btn-sm btn-outline-secondary circulate-doc" data-id="' + escapeHtml(d.id) + '" title="' + escapeHtml(t('documents.circulate.action', 'Circulate')) + '"><i class="fas fa-paper-plane me-1"></i>' + escapeHtml(t('documents.circulate.action', 'Circulate')) + '</button>';
 
           $tb.append(
             '<tr>'
@@ -696,9 +741,12 @@ $(document).ready(function () {
 
   // -------- Preview modal --------
   var currentPreviewDocId = null;
+  window._previewDocId = null;
 
   function previewDocument(id) {
     currentPreviewDocId = id;
+    window._previewDocId = id;
+
     $.get('/api/bom/documents/' + encodeURIComponent(id)).done(function (doc) {
       $('#previewDocNumber').text(doc.docNumber || '');
       $('#previewTitle').text(doc.title || '');
@@ -736,6 +784,7 @@ $(document).ready(function () {
         var h = '<table class="table table-sm table-bordered mb-0"><thead class="table-light">'
               + '<tr><th>' + escapeHtml(t('documents.revisions.rev', 'Rev')) + '</th>'
               + '<th>' + escapeHtml(t('documents.revisions.change_reason', 'Change Reason')) + '</th>'
+              + '<th>' + escapeHtml(t('documents.revisions.created_by', 'Created By')) + '</th>'
               + '<th>' + escapeHtml(t('documents.revisions.file', 'File')) + '</th>'
               + '<th>' + escapeHtml(t('documents.revisions.created', 'Created')) + '</th></tr></thead><tbody>';
         rows.forEach(function (r) {
@@ -746,6 +795,7 @@ $(document).ready(function () {
           h += '<tr>'
             + '<td><strong>' + escapeHtml(r.revisionNumber || '') + '</strong></td>'
             + '<td>' + escapeHtml(r.changeReason || '') + '</td>'
+            + '<td>' + escapeHtml(r.createdBy || '') + '</td>'
             + '<td>' + fileCell + '</td>'
             + '<td>' + escapeHtml(created) + '</td>'
             + '</tr>';
@@ -760,6 +810,7 @@ $(document).ready(function () {
 
     loadComments(id);
     loadSharesInto($('#previewShares'), id, false);
+    _renderCirculations(id);
 
     // Reset tabs to "Details"
     $('#previewModal').find('.nav-link').removeClass('active');
@@ -841,6 +892,40 @@ $(document).ready(function () {
   // SHARE MODAL
   // ============================================================
   var currentShareDocId = null;
+  var _shareRecipientsLoaded = false;
+  var _shareRecipients = [];
+
+  function _attrEsc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function _loadShareRecipients() {
+    if (_shareRecipientsLoaded) return $.Deferred().resolve().promise();
+    return $.get('/api/bom/users').done(function (data) {
+      _shareRecipients = data.users || [];
+      _shareRecipientsLoaded = true;
+      var html = '';
+      _shareRecipients.forEach(function (u) {
+        var meta = [u.email, u.department,
+                    (u.userType && u.userType !== 'Internal') ? u.userType : '']
+          .filter(Boolean).join(' · ');
+        html += '<option value="' + _attrEsc(u.fullName) + '" label="' + _attrEsc(meta) + '"></option>';
+      });
+      $('#shareRecipientOptions').html(html);
+    });
+  }
+
+  $('#shareRecipientName').on('input change', function () {
+    var name = $(this).val().trim();
+    if (!name) return;
+    var match = null;
+    for (var i = 0; i < _shareRecipients.length; i++) {
+      if (_shareRecipients[i].fullName === name) { match = _shareRecipients[i]; break; }
+    }
+    if (match && match.email) $('#shareRecipientEmail').val(match.email);
+  });
 
   function openShareModal(docId) {
     currentShareDocId = docId;
@@ -851,7 +936,7 @@ $(document).ready(function () {
     $('#sharePassword').val('');
     $('#shareResult').addClass('d-none');
     $('#shareUrl').val('');
-    // Pre-load existing history
+    _loadShareRecipients();
     loadSharesInto($('#shareHistoryBody'), docId, true);
     $('#shareModal').modal('show');
   }
@@ -956,6 +1041,104 @@ $(document).ready(function () {
     });
   });
 
+  // ============================================================
+  // CIRCULATIONS
+  // ============================================================
+  var _circUsersLoaded = false;
+
+  function _loadCircUsers() {
+    if (_circUsersLoaded) return $.Deferred().resolve().promise();
+    return $.get('/api/bom/users').done(function (data) {
+      var $sel = $('#circToUser').empty();
+      $sel.append('<option value="">— ' + escapeHtml(t('documents.select_placeholder', 'Select...')) + ' —</option>');
+      (data.users || []).forEach(function (u) {
+        var label = (u.fullName || u.username) + (u.department ? ' (' + u.department + ')' : '');
+        $sel.append('<option value="' + escapeHtml(u.userId) + '">' + escapeHtml(label) + '</option>');
+      });
+      _circUsersLoaded = true;
+    }).fail(function (xhr) {
+      var msg = (xhr.responseJSON && xhr.responseJSON.hint) || t('global.error_loading', 'Error loading data');
+      $('#circToUser').html('<option value="">' + escapeHtml(msg) + '</option>');
+    });
+  }
+
+  function openCirculateModal(docId) {
+    $('#circDocId').val(docId || '');
+    $('#circComment').val('');
+    $('#circError').text('');
+    _loadCircUsers();
+    $('#circulateModal').modal('show');
+  }
+
+  function _renderCirculations(docId) {
+    var $el = $('#circulationTimeline');
+    var $badge = $('#circCount');
+    $el.html('<span class="text-muted">' + escapeHtml(t('global.loading', 'Loading...')) + '</span>');
+    $.get('/api/bom/documents/' + encodeURIComponent(docId) + '/circulations')
+      .done(function (threads) {
+        var total = (threads || []).reduce(function (n, th) { return n + (th.lines || []).length; }, 0);
+        $badge.text(total);
+        if (!threads || !threads.length) {
+          $el.html('<div class="text-muted small">' + escapeHtml(t('documents.circulations.empty', 'No circulation yet.')) + '</div>');
+          return;
+        }
+        var h = '';
+        threads.forEach(function (th) {
+          h += '<div class="border rounded p-2 mb-3">'
+            + '<div class="fw-semibold small mb-2">' + escapeHtml(th.subject || 'Thread')
+            + ' <span class="text-muted">· ' + escapeHtml(th.createdAtFormatted || '') + '</span></div>';
+          (th.lines || []).forEach(function (l) {
+            h += '<div class="d-flex mb-2">'
+              + '<div class="me-2">' + (l.read ? '✅' : '📩') + '</div>'
+              + '<div class="flex-grow-1">'
+              +   '<div class="small"><b>' + escapeHtml(l.fromName) + '</b> → <b>' + escapeHtml(l.toName) + '</b> '
+              +   '<span class="text-muted">· ' + escapeHtml(l.sentAtFormatted || '') + '</span> '
+              +   (l.read
+                    ? '<span class="badge bg-success ms-1">' + escapeHtml(t('documents.circulations.read', 'read')) + '</span>'
+                    : '<span class="badge bg-warning text-dark ms-1">' + escapeHtml(t('documents.circulations.unread', 'unread')) + '</span>')
+              +   '</div>'
+              +   '<div class="small">' + escapeHtml(l.comment || '') + '</div>'
+              + '</div>'
+              + '</div>';
+          });
+          h += '</div>';
+        });
+        $el.html(h);
+      })
+      .fail(function (xhr) {
+        $el.html('<div class="text-danger small">' + escapeHtml((xhr.responseJSON && xhr.responseJSON.error) || ('HTTP ' + xhr.status)) + '</div>');
+      });
+  }
+
+  $('#btnCirculateFromModal').click(function () {
+    if (window._previewDocId) openCirculateModal(window._previewDocId);
+  });
+
+  $('#btnSendCirculation').click(function () {
+    var docId = $('#circDocId').val();
+    var toUserId = $('#circToUser').val();
+    var comment = $('#circComment').val().trim();
+    var $err = $('#circError').text('');
+    if (!docId) { $err.text('Missing document'); return; }
+    if (!toUserId || !comment) { $err.text(t('documents.circulate.required', 'Recipient and comment are required.')); return; }
+
+    var $btn = $(this).prop('disabled', true);
+    $.ajax({
+      url: '/api/bom/documents/' + encodeURIComponent(docId) + '/circulate',
+      method: 'POST',
+      contentType: 'application/json',
+      data: JSON.stringify({ toUserId: toUserId, comment: comment })
+    }).done(function () {
+      $('#circulateModal').modal('hide');
+      if (window._previewDocId === docId) _renderCirculations(docId);
+      loadDocuments();
+    }).fail(function (xhr) {
+      $err.text((xhr.responseJSON && xhr.responseJSON.error) || ('HTTP ' + xhr.status));
+    }).always(function () {
+      $btn.prop('disabled', false);
+    });
+  });
+
   // ---------- Upload modal ----------
   $('#uploadBtn').click(function () {
     $('#uploadDocNumber').val('');
@@ -1012,7 +1195,6 @@ $(document).ready(function () {
   });
 
   // ---------- filters ----------
-  // Selects apply immediately; text inputs are debounced while typing.
   $('#filterDocType, #filterStatus, #filterCheckout').on('change', function () {
     loadDocuments(); loadDocStats();
   });
@@ -1034,6 +1216,7 @@ $(document).ready(function () {
   $(document).on('click', '.checkout-doc', function () { checkoutDocument($(this).data('id')); });
   $(document).on('click', '.checkin-doc',  function () { checkinDocument($(this).data('id')); });
   $(document).on('click', '.share-doc',    function () { openShareModal($(this).data('id')); });
+  $(document).on('click', '.circulate-doc', function () { openCirculateModal($(this).data('id')); });
 
   // ============================================================
   // ECO TAB
@@ -1084,23 +1267,23 @@ $(document).ready(function () {
 
   function ecoActions(e) {
     var id = escapeHtml(e.ecoId);
-    var b = '<button class="btn btn-sm btn-secondary view-eco me-1" data-id="' + id + '" title="' + escapeHtml(t('global.view', 'View')) + '"><i class="fas fa-eye"></i></button>';
+    var b = '<button class="btn btn-sm btn-secondary view-eco me-1" data-id="' + id + '" title="' + escapeHtml(t('global.view', 'View')) + '"><i class="fas fa-eye me-1"></i>' + escapeHtml(t('global.view', 'View')) + '</button>';
     if (e.status === 'Draft') {
-      b += '<button class="btn btn-sm btn-info edit-eco me-1" data-id="' + id + '" title="' + escapeHtml(t('global.edit', 'Edit')) + '"><i class="fas fa-edit"></i></button>';
-      b += '<button class="btn btn-sm btn-primary submit-eco me-1" data-id="' + id + '" title="' + escapeHtml(t('eco.action.submit', 'Submit for review')) + '"><i class="fas fa-paper-plane"></i></button>';
+      b += '<button class="btn btn-sm btn-info edit-eco me-1" data-id="' + id + '" title="' + escapeHtml(t('global.edit', 'Edit')) + '"><i class="fas fa-edit me-1"></i>' + escapeHtml(t('global.edit', 'Edit')) + '</button>';
+      b += '<button class="btn btn-sm btn-primary submit-eco me-1" data-id="' + id + '" title="' + escapeHtml(t('eco.action.submit', 'Submit for review')) + '"><i class="fas fa-paper-plane me-1"></i>' + escapeHtml(t('eco.action.submit', 'Submit for review')) + '</button>';
     }
     if (e.status === 'Review') {
-      b += '<button class="btn btn-sm btn-success approve-eco me-1" data-id="' + id + '" title="' + escapeHtml(t('eco.action.approve', 'Approve')) + '"><i class="fas fa-check"></i></button>';
-      b += '<button class="btn btn-sm btn-danger reject-eco me-1" data-id="' + id + '" title="' + escapeHtml(t('eco.action.reject', 'Reject')) + '"><i class="fas fa-times"></i></button>';
+      b += '<button class="btn btn-sm btn-success approve-eco me-1" data-id="' + id + '" title="' + escapeHtml(t('eco.action.approve', 'Approve')) + '"><i class="fas fa-check me-1"></i>' + escapeHtml(t('eco.action.approve', 'Approve')) + '</button>';
+      b += '<button class="btn btn-sm btn-danger reject-eco me-1" data-id="' + id + '" title="' + escapeHtml(t('eco.action.reject', 'Reject')) + '"><i class="fas fa-times me-1"></i>' + escapeHtml(t('eco.action.reject', 'Reject')) + '</button>';
     }
     if (e.status === 'Approved') {
-      b += '<button class="btn btn-sm btn-primary implement-eco me-1" data-id="' + id + '" title="' + escapeHtml(t('eco.action.implement', 'Implement')) + '"><i class="fas fa-play"></i></button>';
+      b += '<button class="btn btn-sm btn-primary implement-eco me-1" data-id="' + id + '" title="' + escapeHtml(t('eco.action.implement', 'Implement')) + '"><i class="fas fa-play me-1"></i>' + escapeHtml(t('eco.action.implement', 'Implement')) + '</button>';
     }
     if (['Draft', 'Review', 'Approved'].indexOf(e.status) >= 0) {
-      b += '<button class="btn btn-sm btn-secondary cancel-eco me-1" data-id="' + id + '" title="' + escapeHtml(t('eco.action.cancel', 'Cancel')) + '"><i class="fas fa-ban"></i></button>';
+      b += '<button class="btn btn-sm btn-secondary cancel-eco me-1" data-id="' + id + '" title="' + escapeHtml(t('eco.action.cancel', 'Cancel')) + '"><i class="fas fa-ban me-1"></i>' + escapeHtml(t('eco.action.cancel', 'Cancel')) + '</button>';
     }
     if (['Draft', 'Rejected', 'Cancelled'].indexOf(e.status) >= 0) {
-      b += '<button class="btn btn-sm btn-danger delete-eco" data-id="' + id + '" title="' + escapeHtml(t('global.delete', 'Delete')) + '"><i class="fas fa-trash"></i></button>';
+      b += '<button class="btn btn-sm btn-danger delete-eco" data-id="' + id + '" title="' + escapeHtml(t('global.delete', 'Delete')) + '"><i class="fas fa-trash me-1"></i>' + escapeHtml(t('global.delete', 'Delete')) + '</button>';
     }
     return b;
   }

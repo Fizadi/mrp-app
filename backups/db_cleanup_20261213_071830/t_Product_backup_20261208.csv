@@ -1,0 +1,32 @@
+﻿ProductId,LeadTime,MinOrderQty,SafetyStock,LotSizeIncrement,FixedOrderQty,ProcurementType,BatchSize,IsManufactured,UOM,descEnglish,descFarsi,TechnicalDrawing,created_at,updated_at,modified_by,descKorean,PlanningTimeFenceDays,DemandTimeFenceDays,StandardCost,ScrapFactor,PlanningPriority,ManufacturingType,DefaultWarehouseID,CostingMethod,Currency,CriticalQualityPoints,ThumbnailImage,CategoryColor,QuickNotes,PrimaryDrawingID,TechnicalDocumentID,AssemblyInstructionsID,DefaultQualityTemplateID,QualityRiskLevel,ProductNameLocal,WarrantyMonths,IsEngineeringItem,StandardLaborHours,StandardOverheadPercent,QualityCriticality,InspectionRequired,DefaultSupplierID,ProductCategoryCode,IsConfigurable,SubcontractorServiceTypeID,ProcurementLeadTimeDays,DemoIndustryCode,QuickNotesLocal,CriticalQualityPointsLocal,TenantID,RahkaranPartID
+SOL-PANEL-450,,,,,,,,0,,Solar Panel 450W Mono,پنل خورشیدی ۴۵۰ وات,,,,,,,,95.00,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,9,
+SOL-PANEL-550,,,,,,,,0,,پنل خورشیدی ۵۵۰ وات مونوکریستال,پنل خورشیدی ۵۵۰ وات,,,,,,,,120.00,,,,,,,,,,,,,,,,پنل خورشیدی ۵۵۰ وات مونوکریستال,,,,,,,,,,,,,,,9,873
+SOL-PANEL-600,,,,,,,,0,,Solar Panel 600W Mono,پنل خورشیدی ۶۰۰ وات,,,,,,,,135.00,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,9,
+SOL-PANEL-700,,,,,,,,0,,Solar Panel 700W Mono,پنل خورشیدی ۷۰۰ وات,,,,,,,,155.00,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,9,
+SOL-SYS-500KW,,,,,,Manufactured,,1,EA,500kW Solar System — Turnkey,سیستم خورشیدی ۵۰۰ کیلوواتی,,,,,,,,480000.00,,,,,,,,,,,,,,,,,,,,,,,,,,,,solar,,,9,
+SOL-ARRAY-550,,,,,,Manufactured,,1,EA,PV Array 550W — 100 panels,آرایه خورشیدی ۵۵۰ وات (۱۰۰ پنل),,,,,,,,12500.00,,,,,,,,,,,,,,,,,,,,,,,,,,,,solar,,,9,
+SOL-MOUNT-KIT,,,,,,Manufactured,,1,EA,Mounting Kit — 10kW rail set,کیت نصب — ریل ۱۰ کیلووات,,,,,,,,420.00,,,,,,,,,,,,,,,,,,,,,,,,,,,,solar,,,9,
+SOL-COMBINER-8,,,,,,Manufactured,,1,EA,Combiner Box 8-String,جعبه ترکیب‌کننده ۸ رشته,,,,,,,,680.00,,,,,,,,,,,,,,,,,,,,,,,,,,,,solar,,,9,
+SOL-CELL-550,,,,,,Purchased,,0,EA,Mono PERC Cell 550W,سلول مونو PERC ۵۵۰ وات,,,,,,,,55.00,,,,,,,,,,,,,,,,,,,,,,,,,,,,solar,,,9,
+SOL-FRAME-550,,,,,,Purchased,,0,EA,Aluminium Frame for 550W,فریم آلومینیومی پنل ۵۵۰ وات,,,,,,,,12.00,,,,,,,,,,,,,,,,,,,,,,,,,,,,solar,,,9,
+SOL-JBOX-550,,,,,,Purchased,,0,EA,Junction Box 550W Panel,جعبه اتصال پنل ۵۵۰ وات,,,,,,,,8.00,,,,,,,,,,,,,,,,,,,,,,,,,,,,solar,,,9,
+SOL-RAIL-ALU,,,,,,Purchased,,0,EA,Aluminium Rail 2.4m,ریل آلومینیومی ۲.۴ متر,,,,,,,,22.00,,,,,,,,,,,,,,,,,,,,,,,,,,,,solar,,,9,
+SOL-CLAMP-MID,,,,,,Purchased,,0,EA,Mid Clamp (set of 4),بست میانی (بسته ۴ عددی),,,,,,,,3.50,,,,,,,,,,,,,,,,,,,,,,,,,,,,solar,,,9,
+SOL-FUSE-15A,,,,,,Purchased,,0,EA,DC Fuse 15A 1000V,فیوز DC ۱۵ آمپر ۱۰۰۰ ولت,,,,,,,,6.00,,,,,,,,,,,,,,,,,,,,,,,,,,,,solar,,,9,
+SOL-ENCL-IP65,,,,,,Purchased,,0,EA,Enclosure IP65,تابلوی IP65,,,,,,,,45.00,,,,,,,,,,,,,,,,,,,,,,,,,,,,solar,,,9,
+SOL-INV-5K,,,,,,,,0,,اینورتر رشته‌ای ۵ کیلووات,اینورتر رشته‌ای ۵ کیلووات,,,,,,,,620.00,,,,,,,,,,,,,,,,اینورتر رشته‌ای ۵ کیلووات,,,,,,,,,,,,,,,9,875
+SOL-INV-10K,,,,,,,,0,,Hybrid Inverter 10kW,اینورتر هیبرید ۱۰ کیلووات,,,,,,,,1180.00,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,9,
+SOL-MOUNT-KW,,,,,,,,0,,Mounting Structure (per kW),سازه نصب (به ازای هر کیلووات),,,,,,,,45.00,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,9,
+SOL-SVC-INSTALL,,,,,,,,0,,نصب و راه‌اندازی (هر سایت),نصب و راه‌اندازی,,,,,,,,800.00,,,,,,,,,,,,,,,,نصب و راه‌اندازی (هر سایت),,,,,,,,,,,,,,,9,876
+RK-PART-900,,,,,,,,1,EA,پنل خورشیدی ۴۵۰ وات مونوکریستال,,,,,,,,,,,,,,,,,,,,,,,,,پنل خورشیدی ۴۵۰ وات مونوکریستال,,,,,,,,,,,,,,,9,900
+RK-PART-901,,,,,,,,1,EA,پنل خورشیدی ۶۰۰ وات مونوکریستال,,,,,,,,,,,,,,,,,,,,,,,,,پنل خورشیدی ۶۰۰ وات مونوکریستال,,,,,,,,,,,,,,,9,901
+RK-PART-902,,,,,,,,1,EA,پنل خورشیدی ۷۰۰ وات مونوکریستال,,,,,,,,,,,,,,,,,,,,,,,,,پنل خورشیدی ۷۰۰ وات مونوکریستال,,,,,,,,,,,,,,,9,902
+RK-PART-903,,,,,,,,1,EA,اینورتر هیبرید ۱۰ کیلووات,,,,,,,,,,,,,,,,,,,,,,,,,اینورتر هیبرید ۱۰ کیلووات,,,,,,,,,,,,,,,9,903
+RK-PART-904,,,,,,,,1,EA,سازه نصب (هر کیلووات),,,,,,,,,,,,,,,,,,,,,,,,,سازه نصب (هر کیلووات),,,,,,,,,,,,,,,9,904
+RK-PART-905,,,,,,,,1,EA,کابل DC خورشیدی ۶ میلی‌متر,,,,,,,,,,,,,,,,,,,,,,,,,کابل DC خورشیدی ۶ میلی‌متر,,,,,,,,,,,,,,,9,905
+RK-PART-906,,,,,,,,1,EA,جعبه ترکیب‌کننده (Combiner Box),,,,,,,,,,,,,,,,,,,,,,,,,جعبه ترکیب‌کننده (Combiner Box),,,,,,,,,,,,,,,9,906
+RK-PART-907,,,,,,,,1,EA,کانکتور MC4,,,,,,,,,,,,,,,,,,,,,,,,,کانکتور MC4,,,,,,,,,,,,,,,9,907
+RK-PART-908,,,,,,,,1,EA,کابل AC ۴ رشته ۱۰ میلی‌متر,,,,,,,,,,,,,,,,,,,,,,,,,کابل AC ۴ رشته ۱۰ میلی‌متر,,,,,,,,,,,,,,,9,908
+RK-PART-909,,,,,,,,1,EA,تابلو حفاظت DC,,,,,,,,,,,,,,,,,,,,,,,,,تابلو حفاظت DC,,,,,,,,,,,,,,,9,909
+RK-PART-910,,,,,,,,1,EA,سرویس بازدید دوره‌ای,,,,,,,,,,,,,,,,,,,,,,,,,سرویس بازدید دوره‌ای,,,,,,,,,,,,,,,9,910
+RK-PART-911,,,,,,,,1,EA,خدمات طراحی و مهندسی,,,,,,,,,,,,,,,,,,,,,,,,,خدمات طراحی و مهندسی,,,,,,,,,,,,,,,9,911

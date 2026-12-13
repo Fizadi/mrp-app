@@ -49,8 +49,26 @@ def _current_industry():
     return session.get('demo_industry', 'valve')
 
 
+def _assert_writable_po(conn, po_number):
+    """Return True if the PO is MRP-created (writable). False if external (Hamkaran).
+
+    Looks up the header by PONumber. If not found, returns True (let the
+    caller's own 404 / validation handle it).
+    """
+    row = conn.execute(text("""
+        SELECT TOP 1 h.IsExternal
+        FROM dbo.t_PurchaseOrderHeader h
+        WHERE h.PONumber = :pn
+    """), {'pn': po_number}).first()
+    return not (row and row[0])
+
+
 def get_po_status_counts():
-    """KPI counts for the Purchase Orders page."""
+    """Legacy KPI fallback (DemoIndustryCode-based).
+
+    Kept for backward compatibility in case v_PurchaseOrdersUnified is missing
+    TenantID or not yet deployed. New list_purchase_orders uses the view.
+    """
     engine = get_engine()
     today = today_key()
     demo_industry = _current_industry()
@@ -460,51 +478,52 @@ def get_rfq_suppliers(rfq_id):
 @api_bp.route('/supply-chain/purchase-orders/list')
 @login_required
 def list_purchase_orders():
+    """List purchase orders (Hamkaran + MRP merged) — tenant-scoped."""
     from app.core.date_helpers import format_date
 
-    demo_industry = _current_industry()
-    supplier = request.args.get('supplier', '')
-    status = request.args.get('status', '')
-    date_from = request.args.get('date_from', '')
-    date_to = request.args.get('date_to', '')
-    project = request.args.get('project', '')
+    tenant_id = session.get('tenant_id', 1)
+    supplier = request.args.get('supplier', '').strip()
+    status = request.args.get('status', '').strip()
+    date_from = request.args.get('date_from', '').strip()
+    date_to = request.args.get('date_to', '').strip()
+    project = request.args.get('project', '').strip()
+    source = request.args.get('source', '').strip()  # 'Hamkaran' | 'MRP' | ''
 
-    query = """
-        SELECT po.PurchaseOrderID, po.SupplierID, s.SupplierName, po.OrderDateKey,
-               po.Status, po.ProjectID, po.WorkflowStatus,
-               STRING_AGG(pod.ProductID, ',') as products,
-               STRING_AGG(ISNULL(p.descEnglish, pod.ProductID), ',') as product_names,
-               SUM(TRY_CAST(pod.Quantity AS DECIMAL(18,4)) *
-                   TRY_CAST(pod.UnitPrice AS DECIMAL(18,4))) as total_amount,
-               MIN(pod.ExpectedDeliveryDateKey) as earliest_delivery
-        FROM t_PurchaseOrder po
-        LEFT JOIN t_Suppliers s ON po.SupplierID = s.SupplierID
-        LEFT JOIN t_PurchaseOrderDetail pod ON po.PurchaseOrderID = pod.PurchaseOrderID
-        LEFT JOIN t_Product p ON pod.ProductID = p.ProductId
-        WHERE po.DemoIndustryCode = :industry
-    """
-    params = {'industry': demo_industry}
+    where = ["(v.TenantID = :tid OR :tid = 0)"]
+    params = {'tid': tenant_id}
 
     if supplier:
-        query += " AND po.SupplierID = :supplier"
-        params['supplier'] = supplier
+        where.append("(v.SupplierID LIKE :supplier OR s.SupplierName LIKE :supplier)")
+        params['supplier'] = f'%{supplier}%'
     if status:
-        query += " AND po.Status = :status"
+        where.append("v.Status = :status")
         params['status'] = status
     if date_from:
-        query += " AND TRY_CAST(po.OrderDateKey AS INT) >= :date_from"
-        params['date_from'] = int(date_from.replace('-', ''))
+        where.append("v.OrderDateKey >= :df")
+        params['df'] = int(date_from.replace('-', ''))
     if date_to:
-        query += " AND TRY_CAST(po.OrderDateKey AS INT) <= :date_to"
-        params['date_to'] = int(date_to.replace('-', ''))
+        where.append("v.OrderDateKey <= :dt")
+        params['dt'] = int(date_to.replace('-', ''))
     if project:
-        query += " AND po.ProjectID = :project"
+        where.append("v.ProjectID = :project")
         params['project'] = project
+    if source:
+        where.append("v.SourceSystem = :source")
+        params['source'] = source
 
-    query += """
-        GROUP BY po.PurchaseOrderID, po.SupplierID, s.SupplierName,
-                 po.OrderDateKey, po.Status, po.ProjectID, po.WorkflowStatus
-        ORDER BY TRY_CAST(po.OrderDateKey AS INT) DESC
+    where_sql = " AND ".join(where)
+
+    query = f"""
+        SELECT
+            v.UnifiedID, v.PONumber, v.SupplierID,
+            ISNULL(s.SupplierName, v.SupplierID) AS SupplierName,
+            v.OrderDateKey, v.Status, v.ProjectID, v.WorkflowStatus,
+            v.SourceSystem, v.IsExternal, v.ExternalRef,
+            v.Products, v.TotalAmount, v.EarliestDelivery, v.Currency
+        FROM dbo.v_PurchaseOrdersUnified v
+        LEFT JOIN t_Suppliers s ON s.SupplierID = v.SupplierID
+        WHERE {where_sql}
+        ORDER BY v.OrderDateKey DESC, v.PONumber DESC
     """
 
     engine = get_engine()
@@ -517,27 +536,173 @@ def list_purchase_orders():
     items = []
     for r in rows:
         m = r._mapping
-        order_date_key = int(m['OrderDateKey']) if m['OrderDateKey'] is not None else None
-        expected_delivery_key = int(m['earliest_delivery']) if m['earliest_delivery'] is not None else None
-
+        order_key = int(m['OrderDateKey']) if m['OrderDateKey'] is not None else None
+        delivery_key = int(m['EarliestDelivery']) if m['EarliestDelivery'] is not None else None
         items.append({
-            'id': m['PurchaseOrderID'],
+            'unifiedId': m['UnifiedID'],
+            'id': m['PONumber'],
+            'externalRef': m['ExternalRef'],
+            'sourceSystem': m['SourceSystem'],
+            'isExternal': bool(m['IsExternal']),
             'supplierId': m['SupplierID'],
-            'supplierName': m['SupplierName'] or m['SupplierID'],
-            'orderDateKey': order_date_key,
-            'orderDateFormatted': format_date(order_date_key) if order_date_key else '',
+            'supplierName': m['SupplierName'],
+            'orderDateKey': order_key,
+            'orderDateFormatted': format_date(order_key) if order_key else '',
             'status': m['Status'] or 'Draft',
             'projectId': m['ProjectID'],
             'workflowStatus': m['WorkflowStatus'],
-            'products': (m['products'] or '').split(',') if m['products'] else [],
-            'productNames': (m['product_names'] or '').split(',') if m['product_names'] else [],
-            'totalAmount': float(m['total_amount']) if m['total_amount'] else 0,
-            'expectedDeliveryDateKey': expected_delivery_key,
-            'expectedDeliveryFormatted': format_date(expected_delivery_key) if expected_delivery_key else ''
+            'products': (m['Products'] or ''),
+            'totalAmount': float(m['TotalAmount']) if m['TotalAmount'] else 0.0,
+            'expectedDeliveryDateKey': delivery_key,
+            'expectedDeliveryFormatted': format_date(delivery_key) if delivery_key else '',
+            'currency': m['Currency'],
         })
 
-    kpi = get_po_status_counts()
+    # KPI counts (tenant-scoped) — try the view first; fall back to legacy helper
+    try:
+        with engine.connect() as conn:
+            kpi_rows = conn.execute(text("""
+                SELECT
+                    SUM(CASE WHEN Status = 'Draft' THEN 1 ELSE 0 END)              AS Draft,
+                    SUM(CASE WHEN Status = 'Sent' THEN 1 ELSE 0 END)               AS Sent,
+                    SUM(CASE WHEN Status = 'Partially Received' THEN 1 ELSE 0 END) AS Partial,
+                    SUM(CASE WHEN Status = 'Closed' THEN 1 ELSE 0 END)             AS Closed,
+                    SUM(CASE WHEN Status = 'Overdue' THEN 1 ELSE 0 END)            AS Overdue
+                FROM dbo.v_PurchaseOrdersUnified v
+                WHERE (v.TenantID = :tid OR :tid = 0)
+            """), {'tid': tenant_id}).mappings().first()
+        kpi = {
+            'Draft': int(kpi_rows['Draft'] or 0),
+            'Sent': int(kpi_rows['Sent'] or 0),
+            'Partially Received': int(kpi_rows['Partial'] or 0),
+            'Closed': int(kpi_rows['Closed'] or 0),
+            'Overdue': int(kpi_rows['Overdue'] or 0),
+        }
+    except Exception:
+        kpi = get_po_status_counts()
+
     return jsonify({'kpi': kpi, 'items': items})
+
+
+@api_bp.route('/supply-chain/purchase-orders', methods=['POST'])
+@login_required
+def create_purchase_order():
+    """Create a new MRP-side PO (header + lines)."""
+    data = request.get_json() or {}
+    supplier_id = data.get('supplierId')
+    order_date = data.get('orderDateKey')
+    project_id = data.get('projectId')
+    lines = data.get('lines') or []
+
+    if not supplier_id or not order_date or not lines:
+        return jsonify({'error': 'supplierId, orderDateKey, and at least one line required'}), 400
+
+    tenant_id = session.get('tenant_id', 1)
+    if tenant_id == 0:
+        return jsonify({'error': 'Super Admin cannot create POs. Switch to a tenant first.'}), 400
+
+    header_id = str(uuid.uuid4()).upper()
+    po_number = f"PO-{datetime.now().strftime('%Y%m%d%H%M%S')}"
+    now = datetime.now()
+
+    engine = get_engine()
+    with engine.begin() as conn:
+        conn.execute(text("""
+            INSERT INTO dbo.t_PurchaseOrderHeader
+                (POHeaderID, PONumber, SupplierID, OrderDateKey, ProjectID,
+                 Status, CreatedBy, UpdatedDate, SourceSystem, IsExternal, TenantID)
+            VALUES (:hid, :num, :sup, :odate, :proj,
+                    'Draft', :user, :now, 'MRP', 0, :tid)
+        """), {
+            'hid': header_id, 'num': po_number,
+            'sup': supplier_id, 'odate': int(order_date),
+            'proj': project_id, 'user': current_user.get_id(),
+            'now': now, 'tid': tenant_id,
+        })
+
+        for idx, line in enumerate(lines, start=1):
+            line_id = str(uuid.uuid4()).upper()
+            conn.execute(text("""
+                INSERT INTO dbo.t_PurchaseOrderLine
+                    (POLineID, POHeaderID, LineNumber, ProductID,
+                     Quantity, UnitPrice, ReceivedQuantity,
+                     ExpectedDeliveryDateKey, SourceSystem, IsExternal, TenantID)
+                VALUES (:lid, :hid, :ln, :pid,
+                        :qty, :price, 0,
+                        :edate, 'MRP', 0, :tid)
+            """), {
+                'lid': line_id, 'hid': header_id, 'ln': idx,
+                'pid': line['productId'],
+                'qty': line['quantity'], 'price': line['unitPrice'],
+                'edate': line.get('expectedDeliveryDateKey'),
+                'tid': tenant_id,
+            })
+
+    return jsonify({
+        'message': 'Purchase order created',
+        'id': po_number,
+        'headerId': header_id,
+    }), 201
+
+
+@api_bp.route('/supply-chain/purchase-orders/<string:po_number>')
+@login_required
+def get_purchase_order_detail(po_number):
+    """Detail: header + lines. Works for both MRP and Hamkaran POs."""
+    tenant_id = session.get('tenant_id', 1)
+    engine = get_engine()
+
+    with engine.connect() as conn:
+        # Look up header (either source)
+        header = conn.execute(text("""
+            SELECT TOP 1
+                v.PONumber, v.SupplierID, v.OrderDateKey, v.Status,
+                v.ProjectID, v.SourceSystem, v.IsExternal, v.ExternalRef,
+                v.TenantID
+            FROM dbo.v_PurchaseOrdersUnified v
+            WHERE v.PONumber = :pn AND (v.TenantID = :tid OR :tid = 0)
+        """), {'pn': po_number, 'tid': tenant_id}).mappings().first()
+
+        if not header:
+            return jsonify({'error': 'PO not found'}), 404
+
+        # Lines — from correct source
+        if header['IsExternal']:
+            lines = conn.execute(text("""
+                SELECT POLineRef AS LineID, PartRef AS ProductID,
+                       QtyOpen AS Quantity, UnitPrice,
+                       0 AS ReceivedQuantity, ExpectedDateKey AS ExpectedDeliveryDateKey
+                FROM dbo.stg_Rahkaran_PurchaseOrder
+                WHERE PONumber = :pn AND TenantID = :tid
+            """), {'pn': po_number, 'tid': tenant_id}).mappings().all()
+        else:
+            lines = conn.execute(text("""
+                SELECT l.POLineID AS LineID, l.ProductID,
+                       l.Quantity, l.UnitPrice, l.ReceivedQuantity,
+                       l.ExpectedDeliveryDateKey
+                FROM dbo.t_PurchaseOrderLine l
+                JOIN dbo.t_PurchaseOrderHeader h ON h.POHeaderID = l.POHeaderID
+                WHERE h.PONumber = :pn AND h.TenantID = :tid
+            """), {'pn': po_number, 'tid': tenant_id}).mappings().all()
+
+    return jsonify({
+        'id': header['PONumber'],
+        'sourceSystem': header['SourceSystem'],
+        'isExternal': bool(header['IsExternal']),
+        'externalRef': header['ExternalRef'],
+        'supplierId': header['SupplierID'],
+        'orderDateKey': header['OrderDateKey'],
+        'status': header['Status'],
+        'projectId': header['ProjectID'],
+        'lines': [{
+            'lineId': l['LineID'],
+            'productId': l['ProductID'],
+            'quantity': float(l['Quantity']),
+            'unitPrice': float(l['UnitPrice']),
+            'receivedQuantity': float(l['ReceivedQuantity']),
+            'expectedDeliveryDateKey': l['ExpectedDeliveryDateKey'],
+        } for l in lines],
+    })
 
 
 # =============================================================================
@@ -927,6 +1092,14 @@ def receiving_receive():
         return jsonify({'error': 'poId and receipts required'}), 400
 
     engine = get_engine()
+
+    # Layer 4 guard: external (Hamkaran) POs are read-only
+    with engine.connect() as _check_conn:
+        if not _assert_writable_po(_check_conn, po_id):
+            return jsonify({
+                'error': 'This PO is managed in Hamkaran and is read-only here.'
+            }), 403
+
     today = today_key()
     batch_numbers = []
     new_status = None
@@ -1006,6 +1179,15 @@ def receiving_upload_attachment():
     if 'file' not in request.files:
         return jsonify({'error': 'No file provided'}), 400
 
+    engine = get_engine()
+
+    # Layer 4 guard: external (Hamkaran) POs are read-only
+    with engine.connect() as _check_conn:
+        if not _assert_writable_po(_check_conn, po_id):
+            return jsonify({
+                'error': 'This PO is managed in Hamkaran and is read-only here.'
+            }), 403
+
     file = request.files['file']
     if not file.filename:
         return jsonify({'error': 'Empty filename'}), 400
@@ -1022,7 +1204,6 @@ def receiving_upload_attachment():
     file_path = os.path.join(upload_dir, safe_name)
     file.save(file_path)
 
-    engine = get_engine()
     with engine.begin() as conn:
         # t_ReceivingAttachments.AttachmentID is INT IDENTITY — do not supply
         conn.execute(text("""

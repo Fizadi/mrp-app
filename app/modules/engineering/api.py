@@ -55,13 +55,7 @@ def _date_key_from_value(value):
 
 
 def _format_doc_date(value):
-    """Format a stored date/datetime using the active calendar.
-
-    Engineering document dates are stored as nvarchar ISO strings (for
-    example ``2026-05-30 15:53:25``) or as YYYYMMDD keys. The UI expects
-    the same calendar-aware output as the CRM pages, so Gregorian sessions
-    get YYYY-MM-DD and Persian sessions get the DimDate.PersianStr value.
-    """
+    """Format a stored date/datetime using the active calendar."""
     if value in (None, ''):
         return None
     key = _date_key_from_value(value)
@@ -1292,28 +1286,26 @@ def get_eco_list():
 
     engine = get_engine()
     query = """
-        SELECT e.ECOID, e.ECONumber, e.Title, e.Description, e.AffectedProductID,
-               e.Reason, e.Priority, e.Status, e.RequestedBy, e.RequestedDateKey,
-               e.ApprovedBy, e.ApprovedDateKey, e.ImplementedBy, e.ImplementedDateKey,
-               e.ImpactAnalysis, e.RiskAssessment, e.ProjectID,
-               p.descEnglish, p.descFarsi
-        FROM t_ECO e
-        LEFT JOIN t_Product p ON p.ProductId = e.AffectedProductID
-        WHERE (e.TenantID = :tenant_id OR :tenant_id = 0)
+        SELECT ECOID, ECONumber, Title, Description, AffectedProductID,
+               Reason, Priority, Status, RequestedBy, RequestedDateKey,
+               ApprovedBy, ApprovedDateKey, ImplementedBy, ImplementedDateKey,
+               ImpactAnalysis, RiskAssessment, ProjectID
+        FROM t_ECO
+        WHERE (TenantID = :tenant_id OR :tenant_id = 0)
     """
     params = {'tenant_id': tenant_id}
 
     if status:
-        query += " AND e.Status = :status"
+        query += " AND Status = :status"
         params['status'] = status
     if priority:
-        query += " AND e.Priority = :priority"
+        query += " AND Priority = :priority"
         params['priority'] = priority
     if product_id:
-        query += " AND e.AffectedProductID = :product"
+        query += " AND AffectedProductID = :product"
         params['product'] = product_id
 
-    query += " ORDER BY e.RequestedDateKey DESC, e.ECOID DESC"
+    query += " ORDER BY RequestedDateKey DESC, ECOID DESC"
 
     with engine.connect() as conn:
         rows = conn.execute(text(query), params).fetchall()
@@ -1328,16 +1320,13 @@ def get_eco_list():
             'status': r[7],
             'requestedBy': r[8],
             'requestedDateKey': r[9],
-            'requestedDateFormatted': _format_doc_date(r[9]),
             'approvedBy': r[10],
             'approvedDateKey': r[11],
             'implementedBy': r[12],
             'implementedDateKey': r[13],
             'impactAnalysis': r[14],
             'riskAssessment': r[15],
-            'projectId': r[16],
-            'affectedProductName': r[17],
-            'affectedProductNameLocal': r[18]
+            'projectId': r[16]
         } for r in rows]
     return jsonify(eco_list)
 
@@ -1348,15 +1337,13 @@ def get_eco_detail(eco_id):
     engine = get_engine()
     with engine.connect() as conn:
         row = conn.execute(text("""
-            SELECT e.ECOID, e.ECONumber, e.Title, e.TitleLocal, e.Description, e.DescriptionLocal,
-                   e.AffectedProductID, e.Reason, e.Priority, e.Status, e.RequestedBy, e.RequestedDateKey,
-                   e.ApprovedBy, e.ApprovedDateKey, e.ImplementedBy, e.ImplementedDateKey,
-                   e.ImpactAnalysis, e.RiskAssessment, e.ProjectID,
-                   p.descEnglish, p.descFarsi
-            FROM t_ECO e
-            LEFT JOIN t_Product p ON p.ProductId = e.AffectedProductID
-            WHERE e.ECOID = :id
-              AND (e.TenantID = :tenant_id OR :tenant_id = 0)
+            SELECT ECOID, ECONumber, Title, TitleLocal, Description, DescriptionLocal,
+                   AffectedProductID, Reason, Priority, Status, RequestedBy, RequestedDateKey,
+                   ApprovedBy, ApprovedDateKey, ImplementedBy, ImplementedDateKey,
+                   ImpactAnalysis, RiskAssessment, ProjectID
+            FROM t_ECO
+            WHERE ECOID = :id
+              AND (TenantID = :tenant_id OR :tenant_id = 0)
         """), {'id': eco_id, 'tenant_id': tenant_id}).fetchone()
         if not row:
             return jsonify({'error': 'ECO not found'}), 404
@@ -1373,16 +1360,13 @@ def get_eco_detail(eco_id):
             'status': row[9],
             'requestedBy': row[10],
             'requestedDateKey': row[11],
-            'requestedDateFormatted': _format_doc_date(row[11]),
             'approvedBy': row[12],
             'approvedDateKey': row[13],
             'implementedBy': row[14],
             'implementedDateKey': row[15],
             'impactAnalysis': row[16],
             'riskAssessment': row[17],
-            'projectId': row[18],
-            'affectedProductName': row[19],
-            'affectedProductNameLocal': row[20]
+            'projectId': row[18]
         })
 
 
@@ -2600,10 +2584,51 @@ def export_products_csv():
 
 # ==================== ENGINEERING DOCUMENTS ENDPOINTS ====================
 
+def get_project_root():
+    """Project root directory (the parent of the Flask app package)."""
+    return os.path.dirname(os.path.abspath(current_app.root_path))
+
+
 def get_upload_folder():
-    upload_path = os.path.join(current_app.root_path, 'static', 'uploads')
+    """Canonical upload folder served by Flask at /static/uploads."""
+    upload_path = os.path.join(get_project_root(), 'static', 'uploads')
     os.makedirs(upload_path, exist_ok=True)
     return upload_path
+
+
+def _relative_upload_path(unique_name):
+    """Path stored in the database for a newly saved upload."""
+    return 'static/uploads/' + unique_name
+
+
+def _doc_file_candidates(file_path):
+    """Build candidate absolute paths for a stored FilePath.
+
+    Historic rows use different roots (project root vs. app package) and mixed
+    separators, so try every sensible combination before giving up.
+    """
+    raw = str(file_path or '').replace('\\', '/').strip().lstrip('/')
+    if not raw:
+        return []
+    basename = os.path.basename(raw)
+    roots = [get_project_root(), os.path.abspath(current_app.root_path)]
+    candidates = []
+    for root in roots:
+        candidates.append(os.path.normpath(os.path.join(root, raw)))
+        candidates.append(os.path.normpath(os.path.join(root, 'static', 'uploads', basename)))
+    ordered = []
+    for c in candidates:
+        if c not in ordered:
+            ordered.append(c)
+    return ordered
+
+
+def _find_doc_file(file_path):
+    """Return the first existing absolute path for a stored FilePath (or None)."""
+    for candidate in _doc_file_candidates(file_path):
+        if os.path.isfile(candidate):
+            return candidate
+    return None
 
 
 def allowed_file(filename):
@@ -2617,7 +2642,6 @@ def document_stats():
     doc_type = request.args.get('doc_type')
     project = request.args.get('project')
     checkout = request.args.get('checkout_status')
-    search = (request.args.get('search') or '').strip()
     engine = get_engine()
 
     def count_by_status(stat, conn):
@@ -2629,30 +2653,10 @@ def document_stats():
         if project:
             q += " AND ProjectID = :proj"
             params['proj'] = project
-        if search:
-            q += " AND (DocumentNumber LIKE :search OR Title LIKE :search)"
-            params['search'] = f'%{search}%'
         if checkout == 'checked_out':
             q += " AND CheckedOutBy IS NOT NULL"
         elif checkout == 'available':
             q += " AND CheckedOutBy IS NULL"
-        if project_id and project_id != 'All' and project_id != '':
-            q += " AND ProjectID = :proj"
-            params['proj'] = project_id
-        return conn.execute(text(q), params).fetchone()[0]
-
-    def count_checked_out(conn):
-        q = "SELECT COUNT(*) FROM t_EngineeringDocument WHERE CheckedOutBy IS NOT NULL AND (DemoIndustryCode = :industry OR DemoIndustryCode IS NULL)"
-        params = {'industry': industry}
-        if doc_type:
-            q += " AND DocumentType = :type"
-            params['type'] = doc_type
-        if project:
-            q += " AND ProjectID = :proj"
-            params['proj'] = project
-        if search:
-            q += " AND (DocumentNumber LIKE :search OR Title LIKE :search)"
-            params['search'] = f'%{search}%'
         if project_id and project_id != 'All' and project_id != '':
             q += " AND ProjectID = :proj"
             params['proj'] = project_id
@@ -2663,7 +2667,11 @@ def document_stats():
         under_review = count_by_status('Under Review', conn)
         approved = count_by_status('Approved', conn)
         obsolete = count_by_status('Obsolete', conn)
-        checked_out = count_checked_out(conn)
+        checked_out = conn.execute(text('''
+            SELECT COUNT(*) FROM t_EngineeringDocument
+            WHERE CheckedOutBy IS NOT NULL
+              AND (DemoIndustryCode = :industry OR DemoIndustryCode IS NULL)
+        '''), {'industry': industry}).fetchone()[0]
 
     return jsonify({'draft': draft, 'underReview': under_review, 'approved': approved,
                     'obsolete': obsolete, 'checkedOut': checked_out})
@@ -2681,7 +2689,7 @@ def get_documents():
     query = '''
         SELECT DocumentID, DocumentNumber, Title, Revision, Status,
                CheckedOutBy, CheckedOutDate, LastModified, DocumentType, ProjectID,
-               FilePath, FileName, CreatedDateKey
+               FilePath, FileName
         FROM t_EngineeringDocument
         WHERE (DemoIndustryCode = :industry OR DemoIndustryCode IS NULL)
     '''
@@ -2724,8 +2732,6 @@ def get_documents():
             'projectId': r[9],
             'filePath': r[10],
             'fileName': r[11],
-            'createdDateKey': r[12],
-            'createdDateFormatted': _format_doc_date(r[12]),
         } for r in rows]
     return jsonify(docs)
 
@@ -2749,14 +2755,9 @@ def get_document(doc_id):
             'status': row[8],
             'checkedOutBy': row[17] if len(row) > 17 else None,
             'checkedOutDate': row[18] if len(row) > 18 else None,
-            'checkedOutDateFormatted': _format_doc_date(row[18]) if len(row) > 18 else None,
             'fileName': row[19] if len(row) > 19 else '',
             'filePath': row[7],
             'docType': row[4],
-            'createdDateKey': row[13] if len(row) > 13 else None,
-            'createdDateFormatted': _format_doc_date(row[13]) if len(row) > 13 else None,
-            'lastModified': row[20] if len(row) > 20 else None,
-            'lastModifiedFormatted': _format_doc_date(row[20]) if len(row) > 20 else None,
             'projectId': row[21] if len(row) > 21 else None,
             'notes': row[14]
         }
@@ -2772,34 +2773,37 @@ def create_document():
 
     filename = secure_filename(file.filename)
     unique_name = f"{datetime.now().strftime('%Y%m%d%H%M%S')}_{filename}"
-    _upload_folder = get_upload_folder()
-    file_path = os.path.join('static', 'uploads', unique_name)
-    full_path = os.path.join(current_app.root_path, file_path)
-    file.save(full_path)
+    upload_folder = get_upload_folder()
+    file.save(os.path.join(upload_folder, unique_name))
+    file_path = _relative_upload_path(unique_name)
 
     engine = get_engine()
     industry = session.get('demo_industry', 'valve')
+    tenant_id = session.get('tenant_id', 1)
+    doc_number = (data.get('docNumber') or '').strip() or f'DOC-{datetime.now().strftime("%Y%m%d%H%M%S")}'
+    title = (data.get('title') or '').strip() or filename
     with engine.connect() as conn:
         new_id = _new_id()
         conn.execute(text('''
             INSERT INTO t_EngineeringDocument (
                 DocumentID, DocumentNumber, Title, Revision, Status, DocumentType, ProjectID,
-                FileName, FilePath, LastModified, CreatedDateKey, DemoIndustryCode
+                FileName, FilePath, LastModified, CreatedDateKey, DemoIndustryCode, TenantID
             ) VALUES (
                 :did, :num, :title, '1', 'Draft', :type, :proj,
-                :fname, :fpath, :modified, :datekey, :industry
+                :fname, :fpath, :modified, :datekey, :industry, :tenant
             )
         '''), {
             'did': new_id,
-            'num': data['docNumber'],
-            'title': data['title'],
+            'num': doc_number,
+            'title': title,
             'type': data.get('docType', 'Drawing'),
             'proj': data.get('projectId'),
             'fname': filename,
             'fpath': file_path,
             'modified': datetime.now().isoformat(),
             'datekey': str(get_today_key()),
-            'industry': industry
+            'industry': industry,
+            'tenant': tenant_id
         })
         conn.commit()
     return jsonify({'success': True, 'message': 'Document created', 'documentId': new_id})
@@ -2840,12 +2844,11 @@ def checkin_document(doc_id):
         if file and allowed_file(file.filename):
             filename = secure_filename(file.filename)
             unique_name = f"{datetime.now().strftime('%Y%m%d%H%M%S')}_{filename}"
-            _upload_folder = get_upload_folder()
-            file_path = os.path.join('static', 'uploads', unique_name)
-            full_path = os.path.join(current_app.root_path, file_path)
-            file.save(full_path)
+            upload_folder = get_upload_folder()
+            file.save(os.path.join(upload_folder, unique_name))
+            file_path = _relative_upload_path(unique_name)
 
-            curr_rev = conn.execute(text('SELECT Revision FROM t_EngineeringDocument WHERE DocumentID = :id'), {'id': doc_id}).fetchone()[0]
+            curr_rev = conn.execute(text("SELECT Revision FROM t_EngineeringDocument WHERE DocumentID = :id"), {'id': doc_id}).fetchone()[0]
             try:
                 new_rev = str(int(curr_rev or 0) + 1)
             except (TypeError, ValueError):
@@ -2861,11 +2864,12 @@ def checkin_document(doc_id):
 
             conn.execute(text('''
                 INSERT INTO t_DocumentRevisions
-                (RevisionID, DocumentID, RevisionNumber, ChangeReason, FilePath, CreatedDate)
-                VALUES (:rid, :did, :rev, :notes, :path, :date)
+                (RevisionID, DocumentID, RevisionNumber, ChangeReason, FilePath, CreatedDate, CreatedBy)
+                VALUES (:rid, :did, :rev, :notes, :path, :date, :by)
             '''), {'rid': _new_id(), 'did': doc_id, 'rev': new_rev,
                    'notes': notes, 'path': file_path,
-                   'date': datetime.now().isoformat()})
+                   'date': datetime.now().isoformat(),
+                   'by': session.get('username') or session.get('user_id') or user})
         else:
             conn.execute(text('''
                 UPDATE t_EngineeringDocument SET CheckedOutBy = NULL, CheckedOutDate = NULL
@@ -2874,8 +2878,6 @@ def checkin_document(doc_id):
         conn.commit()
     return jsonify({'success': True, 'message': 'Checked in'})
 
-
-# ---------- Share (single implementation) ----------
 
 @api_bp.route('/documents/<string:doc_id>/share', methods=['POST'])
 def share_document(doc_id):
@@ -2928,6 +2930,12 @@ def share_document(doc_id):
 
         share_id = _new_id()
         user_id = session.get('username') or session.get('user_id') or 'user'
+        # A document has one active share token, so supersede earlier links.
+        conn.execute(text("""
+            UPDATE t_DocumentShareLog
+            SET RevokedAt = :now
+            WHERE DocumentID = :id AND TenantID = :t AND RevokedAt IS NULL
+        """), {'now': datetime.now().isoformat(), 'id': doc_id, 't': tenant_id})
         conn.execute(text("""
             INSERT INTO t_DocumentShareLog
                 (ShareLogID, DocumentID, TenantID, Token,
@@ -2991,7 +2999,6 @@ def get_document_shares(doc_id):
         'expiresAt': r[7],
         'expiresAtFormatted': _format_doc_date(r[7]),
         'revokedAt': r[8],
-        'revokedAtFormatted': _format_doc_date(r[8]),
         'revoked': bool(r[8]),
     } for r in rows])
 
@@ -3039,9 +3046,11 @@ def download_document(doc_id):
         file_path, file_name = row
         if not file_path:
             return jsonify({'error': 'No file attached to this document'}), 404
-        full_path = os.path.join(current_app.root_path, file_path.lstrip('/\\'))
-        if not os.path.exists(full_path):
-            return jsonify({'error': 'File missing on server', 'expected_path': full_path}), 404
+        full_path = _find_doc_file(file_path)
+        if not full_path:
+            candidates = _doc_file_candidates(file_path)
+            return jsonify({'error': 'File missing on server',
+                            'expected_path': candidates[0] if candidates else file_path}), 404
         return send_file(
             full_path,
             as_attachment=True,
@@ -3063,7 +3072,7 @@ def get_document_revisions(doc_id):
             return jsonify({'error': 'Document not found for this tenant'}), 404
 
         rows = conn.execute(text("""
-            SELECT RevisionID, RevisionNumber, ChangeReason, FilePath, CreatedDate, CheckedInDate
+            SELECT RevisionID, RevisionNumber, ChangeReason, FilePath, CreatedDate, CreatedBy
             FROM t_DocumentRevisions
             WHERE DocumentID = :id
             ORDER BY TRY_CAST(RevisionNumber AS INT) DESC
@@ -3076,8 +3085,7 @@ def get_document_revisions(doc_id):
         'filePath': r[3],
         'createdDate': r[4],
         'createdDateFormatted': _format_doc_date(r[4]),
-        'checkedInDate': r[5],
-        'checkedInDateFormatted': _format_doc_date(r[5]),
+        'createdBy': r[5],
     } for r in rows])
 
 
@@ -3119,8 +3127,8 @@ def external_download_by_token(token):
         if not file_path:
             return jsonify({'error': 'File not attached to this document'}), 404
 
-        full_path = os.path.join(current_app.root_path, file_path.lstrip('/\\'))
-        if not os.path.exists(full_path):
+        full_path = _find_doc_file(file_path)
+        if not full_path:
             return jsonify({'error': 'File missing on server'}), 404
 
         return send_file(
@@ -3296,6 +3304,177 @@ def export_documents_csv():
     response = Response(output.getvalue(), mimetype='text/csv')
     response.headers['Content-Disposition'] = 'attachment; filename=engineering_documents.csv'
     return response
+
+
+# ==================== DOCUMENT CIRCULATION (Phase 2) ====================
+
+@api_bp.route('/users')
+def get_tenant_users():
+    """Recipient dropdown for circulation. Tenant-scoped, super-admin gets []."""
+    tenant_id = session.get('tenant_id', 1)
+    if tenant_id == 0:
+        return jsonify({'users': [], 'hint': 'Switch to a specific tenant to list users.'})
+    engine = get_engine()
+    with engine.connect() as conn:
+        rows = conn.execute(text("""
+            SELECT UserID, Username, FullName, FullNameLocal, Department, Email, UserType
+            FROM t_Users
+            WHERE TenantID = :t AND IsActive = '1'
+            ORDER BY FullName, Username
+        """), {'t': tenant_id}).fetchall()
+    return jsonify({'users': [{
+        'userId': r[0], 'username': r[1],
+        'fullName': r[2] or r[1],
+        'fullNameLocal': r[3] or '',
+        'department': r[4] or '',
+        'email': r[5] or '',
+        'userType': r[6] or 'Internal',
+    } for r in rows]})
+
+
+@api_bp.route('/documents/<string:doc_id>/circulate', methods=['POST'])
+def circulate_document(doc_id):
+    tenant_id = session.get('tenant_id', 1)
+    if tenant_id == 0:
+        return jsonify({'error': 'Super Admin cannot circulate documents. Switch to a specific tenant.'}), 400
+
+    data = request.get_json(silent=True) or {}
+    to_user_id = (data.get('toUserId') or '').strip()
+    comment = (data.get('comment') or '').strip()
+    subject = (data.get('subject') or '').strip() or None
+    thread_id = (data.get('threadId') or '').strip() or None
+
+    if not to_user_id:
+        return jsonify({'error': 'toUserId is required'}), 400
+    if not comment:
+        return jsonify({'error': 'comment is required'}), 400
+
+    engine = get_engine()
+    now_iso = datetime.now().isoformat()
+    from_user = session.get('username') or session.get('user_id') or 'user'
+
+    with engine.connect() as conn:
+        doc = conn.execute(text("""
+            SELECT DocumentNumber FROM t_EngineeringDocument
+            WHERE DocumentID = :id AND TenantID = :t
+        """), {'id': doc_id, 't': tenant_id}).fetchone()
+        if not doc:
+            return jsonify({'error': 'Document not found for this tenant'}), 404
+
+        recipient = conn.execute(text("""
+            SELECT UserID FROM t_Users
+            WHERE UserID = :u AND TenantID = :t AND IsActive = '1'
+        """), {'u': to_user_id, 't': tenant_id}).fetchone()
+        if not recipient:
+            return jsonify({'error': 'Recipient not found in your tenant'}), 400
+
+        if thread_id:
+            t_row = conn.execute(text("""
+                SELECT ThreadID FROM t_DocumentCirculationThread
+                WHERE ThreadID = :tid AND DocumentID = :did AND TenantID = :t
+            """), {'tid': thread_id, 'did': doc_id, 't': tenant_id}).fetchone()
+            if not t_row:
+                return jsonify({'error': 'Thread not found for this document'}), 404
+        else:
+            thread_id = _new_id()
+            conn.execute(text("""
+                INSERT INTO t_DocumentCirculationThread
+                    (ThreadID, DocumentID, TenantID, Subject, CreatedBy, CreatedAt, IsActive)
+                VALUES (:tid, :did, :t, :subj, :by, :now, '1')
+            """), {'tid': thread_id, 'did': doc_id, 't': tenant_id,
+                   'subj': subject or f"Circulation — {doc[0]}",
+                   'by': from_user, 'now': now_iso})
+
+        line_id = _new_id()
+        conn.execute(text("""
+            INSERT INTO t_DocumentCirculationLine
+                (LineID, ThreadID, FromUserID, ToUserID, Comment, SentAt, ReadAt, ActionTaken)
+            VALUES (:lid, :tid, :from, :to, :comment, :now, NULL, NULL)
+        """), {'lid': line_id, 'tid': thread_id, 'from': from_user,
+               'to': to_user_id, 'comment': comment, 'now': now_iso})
+        conn.commit()
+
+    return jsonify({'success': True, 'threadId': thread_id, 'lineId': line_id})
+
+
+@api_bp.route('/documents/<string:doc_id>/circulations', methods=['GET'])
+def get_document_circulations(doc_id):
+    tenant_id = session.get('tenant_id', 1)
+    engine = get_engine()
+    with engine.connect() as conn:
+        doc = conn.execute(text("""
+            SELECT DocumentID FROM t_EngineeringDocument
+            WHERE DocumentID = :id AND (TenantID = :t OR :t = 0)
+        """), {'id': doc_id, 't': tenant_id}).fetchone()
+        if not doc:
+            return jsonify({'error': 'Document not found for this tenant'}), 404
+
+        rows = conn.execute(text("""
+            SELECT th.ThreadID, th.Subject, th.CreatedAt,
+                   l.LineID, l.FromUserID, l.ToUserID, l.Comment,
+                   l.SentAt, l.ReadAt, l.ActionTaken,
+                   fu.FullName AS FromName, tu.FullName AS ToName
+            FROM t_DocumentCirculationThread th
+            JOIN t_DocumentCirculationLine l ON l.ThreadID = th.ThreadID
+            LEFT JOIN t_Users fu ON fu.UserID = l.FromUserID
+            LEFT JOIN t_Users tu ON tu.UserID = l.ToUserID
+            WHERE th.DocumentID = :did AND (th.TenantID = :t OR :t = 0)
+            ORDER BY th.CreatedAt DESC, l.SentAt ASC
+        """), {'did': doc_id, 't': tenant_id}).fetchall()
+
+    threads = {}
+    for r in rows:
+        tid = r[0]
+        if tid not in threads:
+            threads[tid] = {
+                'threadId': tid, 'subject': r[1],
+                'createdAt': r[2], 'createdAtFormatted': _format_doc_date(r[2]),
+                'lines': [],
+            }
+        threads[tid]['lines'].append({
+            'lineId': r[3], 'fromUserId': r[4], 'toUserId': r[5],
+            'fromName': r[10] or r[4], 'toName': r[11] or r[5],
+            'comment': r[6],
+            'sentAt': r[7], 'sentAtFormatted': _format_doc_date(r[7]),
+            'readAt': r[8], 'readAtFormatted': _format_doc_date(r[8]),
+            'actionTaken': r[9],
+            'read': bool(r[8]),
+        })
+    return jsonify(list(threads.values()))
+
+
+@api_bp.route('/circulations/<string:line_id>/read', methods=['POST'])
+def mark_circulation_read(line_id):
+    """Recipient marks a line as read. Only the ToUser (same tenant) may do this."""
+    tenant_id = session.get('tenant_id', 1)
+    if tenant_id == 0:
+        return jsonify({'error': 'Super Admin cannot modify circulation. Switch to a tenant.'}), 400
+    current_user = session.get('username') or session.get('user_id')
+    if not current_user:
+        return jsonify({'error': 'Not authenticated'}), 401
+
+    engine = get_engine()
+    with engine.connect() as conn:
+        row = conn.execute(text("""
+            SELECT l.LineID, l.ToUserID, th.TenantID
+            FROM t_DocumentCirculationLine l
+            JOIN t_DocumentCirculationThread th ON th.ThreadID = l.ThreadID
+            WHERE l.LineID = :lid
+        """), {'lid': line_id}).fetchone()
+        if not row:
+            return jsonify({'error': 'Line not found'}), 404
+        if row[2] != tenant_id:
+            return jsonify({'error': 'Line not found for this tenant'}), 404
+        if row[1] != current_user:
+            return jsonify({'error': 'Only the recipient can mark this read'}), 403
+
+        conn.execute(text("""
+            UPDATE t_DocumentCirculationLine
+            SET ReadAt = :now
+            WHERE LineID = :lid AND ReadAt IS NULL
+        """), {'now': datetime.now().isoformat(), 'lid': line_id})
+        conn.commit()
+    return jsonify({'success': True})
 
 
 # ==================== PROJECTS LIST (dropdown) ====================

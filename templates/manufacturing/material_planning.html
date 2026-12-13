@@ -79,11 +79,10 @@
                 <thead class="table-light">
                     <tr>
                         <th>{{ get_translation('manufacturing.material_planning.table.product', 'Product') }}</th>
-                        <th>{{ get_translation('manufacturing.material_planning.table.date', 'Date') }}</th>
-                        <th>{{ get_translation('manufacturing.material_planning.table.gross', 'Gross') }}</th>
-                        <th>{{ get_translation('manufacturing.material_planning.table.receipts', 'Receipts') }}</th>
-                        <th>{{ get_translation('manufacturing.material_planning.table.on_hand', 'On Hand') }}</th>
-                        <th>{{ get_translation('manufacturing.material_planning.table.net', 'Net') }}</th>
+                        <th>{{ get_translation('manufacturing.material_planning.table.date', 'Receipt Date') }}</th>
+                        <th>{{ get_translation('manufacturing.material_planning.table.gross', 'Gross Req') }}</th>
+                        <th>{{ get_translation('manufacturing.material_planning.table.release', 'Release Date') }}</th>
+                        <th>{{ get_translation('manufacturing.material_planning.table.net', 'Net / Shortage') }}</th>
                         <th>{{ get_translation('manufacturing.material_planning.table.planned', 'Planned') }}</th>
                         <th>{{ get_translation('manufacturing.material_planning.table.type', 'Type') }}</th>
                         <th>{{ get_translation('manufacturing.material_planning.table.status', 'Status') }}</th>
@@ -91,7 +90,7 @@
                     </tr>
                 </thead>
                 <tbody id="resultsBody">
-                    <tr><td colspan="10" class="text-center">{{ get_translation('global.loading', 'Loading...') }}</td></tr>
+                    <tr><td colspan="9" class="text-center">{{ get_translation('global.loading', 'Loading...') }}</td></tr>
                 </tbody>
             </table>
         </div>
@@ -253,7 +252,7 @@ document.addEventListener('DOMContentLoaded', function() {
         var tbody = getEl('resultsBody');
         if (!tbody) return;
         
-        tbody.innerHTML = '<tr><td colspan="10" class="text-center">' + t('global.loading', 'Loading...') + '</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" class="text-center">' + t('global.loading', 'Loading...') + '</td></tr>';
         
         var params = new URLSearchParams();
         var run = getEl('filterRun');
@@ -265,7 +264,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (product && product.value) params.set('product', product.value);
         
         if (!run || !run.value) {
-            tbody.innerHTML = '<tr><td colspan="10" class="text-center">' + t('manufacturing.material_planning.select_run', 'Please select an MRP run') + '</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="9" class="text-center">' + t('manufacturing.material_planning.select_run', 'Please select an MRP run') + '</td></tr>';
             return;
         }
         
@@ -273,7 +272,7 @@ document.addEventListener('DOMContentLoaded', function() {
             .then(function(r) { return r.json(); })
             .then(function(data) {
                 if (data.error) {
-                    tbody.innerHTML = '<tr><td colspan="10" class="text-center text-danger">' + data.error + '</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="9" class="text-center text-danger">' + data.error + '</td></tr>';
                     return;
                 }
                 renderResults(data);
@@ -281,7 +280,7 @@ document.addEventListener('DOMContentLoaded', function() {
             })
             .catch(function(err) {
                 console.error('Error:', err);
-                tbody.innerHTML = '<tr><td colspan="10" class="text-center text-danger">' + t('global.error', 'Error loading results') + '</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="9" class="text-center text-danger">' + t('global.error', 'Error loading results') + '</td></tr>';
             });
     }
 
@@ -292,7 +291,7 @@ document.addEventListener('DOMContentLoaded', function() {
         
         var results = data.results || [];
         if (results.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="10" class="text-center">' + t('global.no_results', 'No results found') + '</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="9" class="text-center">' + t('global.no_results', 'No results found') + '</td></tr>';
             return;
         }
         
@@ -308,12 +307,11 @@ document.addEventListener('DOMContentLoaded', function() {
             
             html += '<tr>' +
                 '<td>' + window.productIdentity((window.i18n && window.i18n.currentLang === 'fa' && r.productNameLocal) ? r.productNameLocal : r.productName, r.productId) + '</td>' +
-                '<td>' + keyToDate(r.dateKey) + '</td>' +
-                '<td>' + r.grossRequirements + '</td>' +
-                '<td>' + r.scheduledReceipts + '</td>' +
-                '<td>' + r.projectedOnHand + '</td>' +
-                '<td class="' + (r.netRequirements > 0 ? 'text-danger fw-bold' : '') + '">' + r.netRequirements + '</td>' +
-                '<td>' + r.plannedOrderReceipts + '</td>' +
+                '<td>' + (r.dateFormatted || keyToDate(r.dateKey)) + '</td>' +
+                '<td>' + (r.grossRequirement || 0) + '</td>' +
+                '<td>' + (r.releaseDateFormatted || keyToDate(r.releaseDateKey)) + '</td>' +
+                '<td class="' + ((r.grossRequirement || 0) > 0 ? 'text-danger fw-bold' : '') + '">' + (r.grossRequirement || 0) + '</td>' +
+                '<td>' + (r.plannedOrderReceipts || 0) + '</td>' +
                 '<td>' + typeDisplay + '</td>' +
                 '<td>' + statusBadge + ' ' + firmBadge + '</td>' +
                 '<td>' +
@@ -489,6 +487,7 @@ var trans = {
     'manufacturing.material_planning.table.gross': {{ get_translation('manufacturing.material_planning.table.gross', 'Gross')|tojson }},
     'manufacturing.material_planning.table.receipts': {{ get_translation('manufacturing.material_planning.table.receipts', 'Receipts')|tojson }},
     'manufacturing.material_planning.table.on_hand': {{ get_translation('manufacturing.material_planning.table.on_hand', 'On Hand')|tojson }},
+    'manufacturing.material_planning.table.release': {{ get_translation('manufacturing.material_planning.table.release', 'Release Date')|tojson }},
     'manufacturing.material_planning.table.net': {{ get_translation('manufacturing.material_planning.table.net', 'Net')|tojson }},
     'manufacturing.material_planning.table.planned': {{ get_translation('manufacturing.material_planning.table.planned', 'Planned')|tojson }},
     'manufacturing.material_planning.table.type': {{ get_translation('manufacturing.material_planning.table.type', 'Type')|tojson }},

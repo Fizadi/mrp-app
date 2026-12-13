@@ -1,0 +1,1 @@
+﻿PaymentID,LoanID,PaymentNumber,PaymentDateKey,PersianPaymentMonth,PersianPaymentYear,PrincipalPayment,InterestPayment,TotalPayment,RemainingBalance,IsPaid,PaidDateKey,IsOverdue,CreatedDateKey,ModifiedDateKey

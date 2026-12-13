@@ -1,0 +1,1 @@
+﻿SupplierQualityPlanID,SupplierID,ProductID,PlanName,Description,Status,Version,QualityRequirements,InspectionFrequency,SamplingPlan,AcceptanceCriteria,CertificateRequired,TestReportRequired,ThirdPartyInspectionRequired,ApprovedBy,ApprovedDateKey,EffectiveDateKey,ExpiryDateKey,CreatedDateKey,ModifiedDateKey,TenantID

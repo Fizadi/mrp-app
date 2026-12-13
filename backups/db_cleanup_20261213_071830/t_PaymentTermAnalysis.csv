@@ -1,0 +1,1 @@
+﻿AnalysisID,SalesOrderID,SalesOrderLineID,PurchaseOrderID,PurchaseOrderLineID,InvoiceID,SalesForecastID,PurchaseForecastID,ProductCategoryID,InvoiceDateKey,PaymentDateKey,DueDateKey,ForecastedPaymentTerm,ActualPaymentDays,ActualPaymentTerm,PaymentTermVarianceDays,InvoiceAmount,PaidAmount,IsMatched,IsOnTime,IsLate,LateDays,AnalysisDateKey,Notes,NotesLocal

@@ -1,0 +1,1 @@
+﻿LoanID,ProjectionID,LoanCode,LoanName,LoanType,PrincipalAmount,AnnualInterestRate,TotalMonths,GracePeriodMonths,StartDateKey,FirstPaymentDateKey,MonthlyPayment,TotalInterest,TotalRepayment,Status,CreatedBy,CreatedDateKey,ModifiedBy,ModifiedDateKey
