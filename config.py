@@ -33,13 +33,17 @@ class Config:
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ECHO = False
 
-    # Connection-pool settings — pool_pre_ping is the key fix for stale connections
+    # Connection-pool settings — reuse warm SQL Server sessions instead of
+    # paying a fresh login on every request (logins stall under memory pressure).
     SQLALCHEMY_ENGINE_OPTIONS = {
-        'pool_size': 5,
-        'max_overflow': 5,
-        'pool_timeout': 5,
+        'pool_size': 10,
+        'max_overflow': 10,
+        'pool_timeout': 30,
         'pool_recycle': 1800,
         'pool_pre_ping': True,
+        'connect_args': {
+            'timeout': 15,
+        },
     }
 
     AI_PROVIDER = os.environ.get('AI_PROVIDER', 'avalai')

@@ -11,55 +11,125 @@
 <h2 class="page-title mb-0"><i class="fas fa-shopping-cart me-2"></i>{{ get_translation('supply_chain.purchase_orders.title', 'Purchase Orders') }}</h2>
 
 <!-- Filters -->
-<div class="row mb-3">
-<div class="col-md-2">
-<label>{{ get_translation('supply_chain.purchase_orders.col.supplier', 'Supplier') }}</label>
-<input class="form-control" id="filterSupplier" placeholder="{{ get_translation('supply_chain.purchase_orders.col.supplier', 'Supplier') }}" type="text"/>
+<div class="card mb-3"><div class="card-body">
+<div class="row g-2 align-items-end">
+    <div class="col-md-2">
+        <label class="form-label small">{{ get_translation('supply_chain.purchase_orders.col.supplier', 'Supplier') }}</label>
+        <select class="form-select form-select-sm" id="filterSupplier"><option value="">{{ get_translation('global.all', 'All') }}</option></select>
+    </div>
+    <div class="col-md-2">
+        <label class="form-label small">{{ get_translation('supply_chain.purchase_orders.col.status', 'Status') }}</label>
+        <select class="form-select form-select-sm" id="filterStatus">
+            <option value="">{{ get_translation('global.all', 'All') }}</option>
+            <option value="Draft">Draft</option>
+            <option value="Sent">Sent</option>
+            <option value="Approved">Approved</option>
+            <option value="Open">Open</option>
+            <option value="Partially Received">Partially Received</option>
+            <option value="Closed">Closed</option>
+            <option value="Canceled">Cancelled</option>
+            <option value="Overdue">Overdue</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label class="form-label small">{{ get_translation('supply_chain.purchase_orders.filter.order_date_from', 'From') }}</label>
+        <input class="form-control form-control-sm" id="filterDateFrom" type="date"/>
+    </div>
+    <div class="col-md-2">
+        <label class="form-label small">{{ get_translation('supply_chain.purchase_orders.filter.order_date_to', 'To') }}</label>
+        <input class="form-control form-control-sm" id="filterDateTo" type="date"/>
+    </div>
+    <div class="col-md-2">
+        <label class="form-label small">{{ get_translation('supply_chain.purchase_orders.filter.project_id', 'Project') }}</label>
+        <select class="form-select form-select-sm" id="filterProject"><option value="">{{ get_translation('global.all', 'All') }}</option></select>
+    </div>
+    <div class="col-md-1">
+        <label class="form-label small">{{ get_translation('supply_chain.purchase_orders.filter.source', 'Source') }}</label>
+        <select class="form-select form-select-sm" id="filterSource">
+            <option value="">{{ get_translation('global.all', 'All') }}</option>
+            <option value="Hamkaran">Hamkaran</option>
+            <option value="MRP">MRP</option>
+        </select>
+    </div>
+    <div class="col-md-1">
+        <button class="btn btn-sm btn-primary w-100" id="refreshBtn" title="Apply"><i class="fas fa-search"></i></button>
+    </div>
 </div>
-<div class="col-md-2">
-<label>{{ get_translation('supply_chain.purchase_orders.col.status', 'Status') }}</label>
-<select class="form-select" id="filterStatus">
-<option value="">{{ get_translation('supply_chain.purchase_orders.filter.all_status', 'All Status') }}</option>
-<option value="Draft">{{ get_translation('global.status.draft', 'Draft') }}</option>
-<option value="Sent">{{ get_translation('global.status.sent', 'Sent') }}</option>
-<option value="Partially Received">{{ get_translation('global.status.partially_received', 'Partially Received') }}</option>
-<option value="Closed">{{ get_translation('global.status.closed', 'Closed') }}</option>
-<option value="Overdue">{{ get_translation('global.status.overdue', 'Overdue') }}</option>
-</select>
+<div class="row mt-2">
+    <div class="col-md-12 text-end">
+        <button class="btn btn-sm btn-outline-secondary" id="clearFiltersBtn"><i class="fas fa-undo me-1"></i>{{ get_translation('supply_chain.purchase_orders.filter.clear', 'Clear Filters') }}</button>
+    </div>
 </div>
-<div class="col-md-2">
-<label>{{ get_translation('supply_chain.purchase_orders.filter.order_date_from', 'Order Date From') }}</label>
-<input class="form-control" id="filterDateFrom" type="date"/>
-</div>
-<div class="col-md-2">
-<label>{{ get_translation('supply_chain.purchase_orders.filter.order_date_to', 'Order Date To') }}</label>
-<input class="form-control" id="filterDateTo" type="date"/>
-</div>
-<div class="col-md-2">
-<label>{{ get_translation('supply_chain.purchase_orders.filter.project_id', 'Project ID') }}</label>
-<input class="form-control" id="filterProject" placeholder="{{ get_translation('supply_chain.purchase_orders.filter.project_id', 'Project ID') }}" type="text"/>
-</div>
-<div class="col-md-2">
-<label>{{ get_translation('supply_chain.purchase_orders.filter.source', 'Source') }}</label>
-<select class="form-select" id="filterSource">
-<option value="">{{ get_translation('global.all', 'All') }}</option>
-<option value="Hamkaran">Hamkaran</option>
-<option value="MRP">MRP</option>
-</select>
-</div>
-<div class="col-md-1 d-flex align-items-end">
-<button class="btn btn-primary w-100" id="refreshBtn">{{ get_translation('global.refresh', 'Refresh') }}</button>
-</div>
+</div></div>
+
+<!-- Financial KPI: Committed + Current Exposure -->
+<div class="row mb-3 g-3">
+    <div class="col-md-6">
+        <div class="card border-primary h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <h6 class="text-primary mb-1">
+                            <i class="fas fa-file-invoice-dollar me-1"></i>
+                            {{ get_translation('supply_chain.purchase_orders.kpi.committed', 'Committed Value') }}
+                            <i class="fas fa-circle-info text-muted ms-1"
+                               style="font-size:0.75em; cursor:help;"
+                               data-bs-toggle="tooltip"
+                               data-bs-placement="top"
+                               title="{{ get_translation('supply_chain.purchase_orders.kpi.committed_help', 'Book value of all POs, each converted using the exchange rate on the day it was placed. This is your contractual commitment.') }}"></i>
+                        </h6>
+                        <h3 class="mb-0" id="kpiCommitted">—</h3>
+                        <small class="text-muted">{{ get_translation('supply_chain.purchase_orders.kpi.committed_sub', 'at FX rate when each PO was placed') }}</small>
+                    </div>
+                    <div class="text-end">
+                        <span class="badge bg-primary fs-6" id="kpiTotalCount">0</span>
+                        <div class="small text-muted mt-1">{{ get_translation('supply_chain.purchase_orders.kpi.orders', 'orders') }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card border-warning h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <h6 class="text-warning mb-1">
+                            <i class="fas fa-chart-line me-1"></i>
+                            {{ get_translation('supply_chain.purchase_orders.kpi.current', 'Current Exposure') }}
+                            <i class="fas fa-circle-info text-muted ms-1"
+                               style="font-size:0.75em; cursor:help;"
+                               data-bs-toggle="tooltip"
+                               data-bs-placement="top"
+                               title="{{ get_translation('supply_chain.purchase_orders.kpi.current_help', 'Only open POs (not yet closed or cancelled), valued at today\'s exchange rate. This is what the unfilled orders would cost if bought now.') }}"></i>
+                        </h6>
+                        <h3 class="mb-0" id="kpiCurrent">—</h3>
+                        <small class="text-muted">{{ get_translation('supply_chain.purchase_orders.kpi.current_sub', "open POs valued at today's FX rate") }}</small>
+                    </div>
+                    <div class="text-end">
+                        <span class="badge bg-warning text-dark fs-6" id="kpiOpenCount">0</span>
+                        <div class="small text-muted mt-1">{{ get_translation('supply_chain.purchase_orders.kpi.open', 'open') }}</div>
+                    </div>
+                </div>
+                <div class="mt-2 d-none" id="kpiFxVariance">
+                    <small>
+                        <i class="fas fa-arrow-trend-up me-1"></i>
+                        {{ get_translation('supply_chain.purchase_orders.kpi.fx_variance', 'FX variance') }}:
+                        <strong id="kpiFxDelta">0 IRR</strong>
+                        <i class="fas fa-circle-info text-muted ms-1"
+                           style="font-size:0.75em; cursor:help;"
+                           data-bs-toggle="tooltip"
+                           data-bs-placement="top"
+                           title="{{ get_translation('supply_chain.purchase_orders.kpi.fx_variance_help', 'Difference between Current Exposure and Committed Value on open orders. Positive means today\'s rate is higher than the rate when you placed the POs — an FX loss risk to hedge or accelerate payment.') }}"></i>
+                    </small>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
-<!-- KPI Cards -->
-<div class="row mb-4">
-<div class="col-md-2"><div class="card text-white bg-secondary"><div class="card-body"><h6>{{ get_translation('supply_chain.purchase_orders.kpi.draft', 'Draft') }}</h6><h3 id="kpiDraft">0</h3></div></div></div>
-<div class="col-md-2"><div class="card text-white bg-info"><div class="card-body"><h6>{{ get_translation('supply_chain.purchase_orders.kpi.sent', 'Sent') }}</h6><h3 id="kpiSent">0</h3></div></div></div>
-<div class="col-md-2"><div class="card text-white bg-warning"><div class="card-body"><h6>{{ get_translation('supply_chain.purchase_orders.kpi.partially_received', 'Partially Received') }}</h6><h3 id="kpiPartial">0</h3></div></div></div>
-<div class="col-md-2"><div class="card text-white bg-success"><div class="card-body"><h6>{{ get_translation('supply_chain.purchase_orders.kpi.closed', 'Closed') }}</h6><h3 id="kpiClosed">0</h3></div></div></div>
-<div class="col-md-2"><div class="card text-white bg-danger"><div class="card-body"><h6>{{ get_translation('supply_chain.purchase_orders.kpi.overdue', 'Overdue') }}</h6><h3 id="kpiOverdue">0</h3></div></div></div>
-</div>
+<!-- Dynamic Status KPI Cards -->
+<div class="row mb-3 g-2" id="kpiRow"></div>
 
 <!-- Main Card -->
 <div class="card">
@@ -159,6 +229,7 @@ var trans = {
     create:      {{ get_translation('global.create', 'Create')|tojson }},
     save:        {{ get_translation('global.save', 'Save')|tojson }},
     cancel:      {{ get_translation('global.cancel', 'Cancel')|tojson }},
+    all:         {{ get_translation('global.all', 'All')|tojson }},
     select_supplier: {{ get_translation('global.select_supplier', 'Select Supplier')|tojson }},
     select_product:  {{ get_translation('global.select_product', 'Select Product')|tojson }},
 
@@ -166,6 +237,12 @@ var trans = {
     no_data:     {{ get_translation('supply_chain.purchase_orders.msg.no_data', 'No purchase orders found')|tojson }},
     loading:     {{ get_translation('supply_chain.purchase_orders.msg.loading', 'Loading purchase orders...')|tojson }},
     readonly_hk: {{ get_translation('supply_chain.purchase_orders.msg.readonly_hk', 'Read-only — managed in Hamkaran')|tojson }},
+
+    // Badges
+    badge_ro:    {{ get_translation('supply_chain.purchase_orders.badge.readonly', 'Read-only — managed in Hamkaran')|tojson }},
+    badge_hk:    {{ get_translation('supply_chain.purchase_orders.badge.hamkaran', 'Hamkaran')|tojson }},
+    badge_mrp:   {{ get_translation('supply_chain.purchase_orders.badge.mrp', 'MRP')|tojson }},
+    items:       {{ get_translation('supply_chain.purchase_orders.col.items', 'items')|tojson }},
 
     // Statuses
     status_draft:               {{ get_translation('global.status.draft', 'Draft')|tojson }},
@@ -230,8 +307,118 @@ function dateToKey(dateStr) {
     return dateStr ? parseInt(dateStr.replace(/-/g, '')) : null;
 }
 
+function formatIrr(v) {
+    var n = Number(v || 0);
+    if (!isFinite(n)) return '0 IRR';
+    if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B IRR';
+    if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M IRR';
+    if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K IRR';
+    return n.toLocaleString('en-US') + ' IRR';
+}
+
+// Extracted from the old inline if/else chain in loadPurchaseOrders —
+// needed by the new render code and by renderStatusKpis().
+function badgeColor(status) {
+    if (status === 'Sent') return 'info';
+    if (status === 'Partially Received') return 'warning';
+    if (status === 'Closed') return 'success';
+    if (status === 'Delivered') return 'success';
+    if (status === 'Ordered') return 'info';
+    if (status === 'Overdue') return 'danger';
+    if (status === 'Approved' || status === 'Open') return 'primary';
+    if (status === 'Cancelled' || status === 'Canceled') return 'danger';
+    return 'secondary';
+}
+
 // ============================================================
-// 5. Data loaders — TOP LEVEL
+// 5. Dropdown loader — TOP LEVEL
+// ============================================================
+function loadDropdowns() {
+    fetch('/api/supply-chain/purchase-orders/suppliers-dropdown')
+        .then(r => r.json())
+        .then(data => {
+            var html = '<option value="">' + escapeHtml(trans.all || 'All') + '</option>';
+            (data || []).forEach(x => { html += '<option value="' + escapeHtml(x.id) + '">' + escapeHtml(x.name) + '</option>'; });
+            document.getElementById('filterSupplier').innerHTML = html;
+        })
+        .catch(err => console.error('Suppliers dropdown failed:', err));
+
+    fetch('/api/supply-chain/purchase-orders/projects-dropdown')
+        .then(r => r.json())
+        .then(data => {
+            var html = '<option value="">' + escapeHtml(trans.all || 'All') + '</option>';
+            (data || []).forEach(x => { html += '<option value="' + escapeHtml(x.id) + '">' + escapeHtml(x.name) + '</option>'; });
+            document.getElementById('filterProject').innerHTML = html;
+        })
+        .catch(err => console.error('Projects dropdown failed:', err));
+}
+
+// ============================================================
+// 6. KPI loaders — TOP LEVEL
+// ============================================================
+function loadKpiValues() {
+    var params = new URLSearchParams();
+    ['filterSupplier','filterStatus','filterDateFrom','filterDateTo','filterProject','filterSource'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el && el.value) {
+            params.append(id.replace('filter', '').toLowerCase(), el.value);
+        }
+    });
+    var qs = params.toString();
+    var url = '/api/supply-chain/purchase-orders/kpi-values' + (qs ? ('?' + qs) : '');
+
+    fetch(url)
+        .then(r => r.json())
+        .then(d => {
+            var committedEl = document.getElementById('kpiCommitted');
+            var currentEl   = document.getElementById('kpiCurrent');
+            var totalCntEl  = document.getElementById('kpiTotalCount');
+            var openCntEl   = document.getElementById('kpiOpenCount');
+            var fxWrap      = document.getElementById('kpiFxVariance');
+            var fxDeltaEl   = document.getElementById('kpiFxDelta');
+
+            if (committedEl) {
+                committedEl.textContent = formatIrr(d.committed_irr);
+                committedEl.title = Number(d.committed_irr || 0).toLocaleString('en-US') + ' IRR';
+            }
+            if (currentEl) {
+                currentEl.textContent = formatIrr(d.current_exposure_irr);
+                currentEl.title = Number(d.current_exposure_irr || 0).toLocaleString('en-US') + ' IRR';
+            }
+            if (totalCntEl) totalCntEl.textContent = d.total_po_count || 0;
+            if (openCntEl)  openCntEl.textContent  = d.open_po_count  || 0;
+
+            var delta = Number(d.fx_variance_irr || 0);
+            if (fxWrap && fxDeltaEl) {
+                if (Math.abs(delta) > 0.01) {
+                    fxWrap.classList.remove('d-none');
+                    fxDeltaEl.textContent = (delta >= 0 ? '+' : '') + formatIrr(Math.abs(delta));
+                    fxDeltaEl.className = delta >= 0 ? 'text-danger' : 'text-success';
+                } else {
+                    fxWrap.classList.add('d-none');
+                }
+            }
+        })
+        .catch(err => {
+            console.error('KPI values error:', err);
+            var c = document.getElementById('kpiCommitted'); if (c) c.textContent = '—';
+            var u = document.getElementById('kpiCurrent');   if (u) u.textContent = '—';
+        });
+}
+
+function renderStatusKpis(kpi) {
+    var kpiRow = document.getElementById('kpiRow');
+    if (!kpiRow) return;
+    var html = '';
+    Object.keys(kpi || {}).forEach(function(status) {
+        var cnt = kpi[status] || 0;
+        html += '<div class="col-md-2"><div class="card text-white bg-' + badgeColor(status) + '"><div class="card-body py-2"><small>' + escapeHtml(statusLabel(status)) + '</small><h4 class="mb-0">' + cnt + '</h4></div></div></div>';
+    });
+    kpiRow.innerHTML = html || '<div class="col-12 text-muted text-center">No POs</div>';
+}
+
+// ============================================================
+// 7. Data loaders — TOP LEVEL
 // ============================================================
 function loadSuppliers(selectEl) {
     fetch('/api/supply-chain/suppliers/list')
@@ -275,95 +462,110 @@ function addLineItem(container) {
 
 function loadPurchaseOrders() {
     var params = new URLSearchParams();
-    var supplier = document.getElementById('filterSupplier').value;
-    var status = document.getElementById('filterStatus').value;
-    var dateFrom = document.getElementById('filterDateFrom').value;
-    var dateTo = document.getElementById('filterDateTo').value;
-    var project = document.getElementById('filterProject').value;
-    var source = document.getElementById('filterSource').value;
-    if (supplier) params.append('supplier', supplier);
-    if (status) params.append('status', status);
-    if (dateFrom) params.append('date_from', dateFrom);
-    if (dateTo) params.append('date_to', dateTo);
-    if (project) params.append('project', project);
-    if (source) params.append('source', source);
+    ['filterSupplier','filterStatus','filterDateFrom','filterDateTo','filterProject','filterSource'].forEach(function(id) {
+        var v = document.getElementById(id).value;
+        if (v) params.append(id.replace('filter','').toLowerCase(), v);
+    });
 
     fetch('/api/supply-chain/purchase-orders/list?' + params.toString())
         .then(r => r.json())
         .then(resp => {
-            var kpi = resp.kpi || {};
-            document.getElementById('kpiDraft').textContent   = kpi.Draft || 0;
-            document.getElementById('kpiSent').textContent    = kpi.Sent || 0;
-            document.getElementById('kpiPartial').textContent = kpi['Partially Received'] || 0;
-            document.getElementById('kpiClosed').textContent  = kpi.Closed || 0;
-            document.getElementById('kpiOverdue').textContent = kpi.Overdue || 0;
+            var kpiRow = document.getElementById('kpiRow');
+            var kpiHtml = '';
+            Object.keys(resp.kpi || {}).forEach(function(status) {
+                var cnt = resp.kpi[status] || 0;
+                kpiHtml += '<div class="col-md-2"><div class="card text-white bg-' + badgeColor(status) + '"><div class="card-body py-2"><small>' + escapeHtml(statusLabel(status)) + '</small><h4 class="mb-0">' + cnt + '</h4></div></div></div>';
+            });
+            kpiRow.innerHTML = kpiHtml || '<div class="col-12 text-muted text-center">No POs</div>';
 
             var tbody = document.getElementById('ordersBody');
-            if (!resp.items || resp.items.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="8" class="text-center">' + escapeHtml(t('no_data', 'No purchase orders found')) + '</td></tr>';
+            if (!resp.items || !resp.items.length) {
+                tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">' + escapeHtml(trans.no_data) + '</td></tr>';
                 return;
             }
+
             var rows = '';
             resp.items.forEach(function(po) {
-                var badgeColor = 'secondary';
-                if (po.status === 'Sent') badgeColor = 'info';
-                else if (po.status === 'Partially Received') badgeColor = 'warning';
-                else if (po.status === 'Closed') badgeColor = 'success';
-                else if (po.status === 'Overdue') badgeColor = 'danger';
-                else if (po.status === 'Delivered') badgeColor = 'success';
-                else if (po.status === 'Ordered') badgeColor = 'info';
-
                 var sourceBadge = po.isExternal
-                    ? '<span class="badge bg-info ms-1" title="' + escapeHtml(t('readonly_hk', 'Read-only — managed in Hamkaran')) + '"><i class="fas fa-lock me-1"></i>Hamkaran</span>'
-                    : '<span class="badge bg-secondary ms-1" title="Created in MRP">MRP</span>';
+                    ? '<span class="badge bg-info" title="' + escapeHtml(trans.badge_ro) + '"><i class="fas fa-lock me-1"></i>' + escapeHtml(trans.badge_hk) + '</span>'
+                    : '<span class="badge bg-secondary">' + escapeHtml(trans.badge_mrp) + '</span>';
 
-                // External rows: read-only — only "View" (no receive, no attach)
                 var actions = po.isExternal
-                    ? '<button class="btn btn-sm btn-outline-primary po-link" data-id="' + escapeHtml(po.id) + '">' + escapeHtml(t('view', 'View')) + '</button>'
-                    : '<button class="btn btn-sm btn-primary receive-btn" data-id="' + escapeHtml(po.id) + '">' + escapeHtml(t('receive', 'Receive')) + '</button> ' +
-                      '<button class="btn btn-sm btn-secondary attach-btn" data-id="' + escapeHtml(po.id) + '">' + escapeHtml(t('files', 'Files')) + '</button>';
+                    ? '<a href="/supply-chain/purchase-orders/' + encodeURIComponent(po.id) + '" class="btn btn-sm btn-outline-primary"><i class="fas fa-eye me-1"></i>' + escapeHtml(trans.view) + '</a>'
+                    : '<a href="/supply-chain/purchase-orders/' + encodeURIComponent(po.id) + '" class="btn btn-sm btn-outline-primary me-1"><i class="fas fa-eye me-1"></i>' + escapeHtml(trans.view) + '</a>' +
+                      '<button class="btn btn-sm btn-primary receive-btn" data-id="' + escapeHtml(po.id) + '">' + escapeHtml(trans.receive) + '</button> ' +
+                      '<button class="btn btn-sm btn-secondary attach-btn" data-id="' + escapeHtml(po.id) + '">' + escapeHtml(trans.files) + '</button>';
 
-                var productList = po.products
-                    ? po.products.split(',').map(function(pid) {
-                        return escapeHtml(window.productLabel(pid, ''));
-                      }).join(', ')
-                    : '-';
+                var itemsCell = (po.lineCount > 0)
+                    ? '<span class="badge bg-light text-dark" title="' + escapeHtml(po.products || '') + '"><i class="fas fa-list me-1"></i>' + po.lineCount + ' ' + escapeHtml(trans.items) + '</span>'
+                    : '—';
+
+                var displaySupplier = (currentLanguage === 'fa' && po.supplierNameLocal)
+                    ? po.supplierNameLocal
+                    : (po.supplierName || po.supplierId || '');
+
+                var amountText = po.totalAmount
+                    ? Math.round(Number(po.totalAmount)).toLocaleString('en-US') + ' ' + (po.currency || '')
+                    : '0';
 
                 rows += '<tr>' +
-                    '<td><a href="#" class="po-link" data-id="' + escapeHtml(po.id) + '">' + escapeHtml(po.id) + '</a>' + sourceBadge + '</td>' +
-                    '<td>' + escapeHtml(po.supplierName || po.supplierId || '') + '</td>' +
-                    '<td>' + (po.orderDateFormatted || '') + '</td>' +
-                    '<td>' + (po.expectedDeliveryFormatted || '') + '</td>' +
-                    '<td><span class="badge bg-' + badgeColor + '">' + escapeHtml(statusLabel(po.status)) + '</span></td>' +
-                    '<td>' + productList + '</td>' +
-                    '<td>' + (po.totalAmount ? po.totalAmount.toFixed(2) : '0.00') + '</td>' +
+                    '<td class="text-nowrap">' +
+                        '<a href="/supply-chain/purchase-orders/' + encodeURIComponent(po.id) + '">' + escapeHtml(po.id) + '</a>' +
+                        ' <span class="ms-2">' + sourceBadge + '</span>' +
+                    '</td>' +
+                    '<td>' + escapeHtml(displaySupplier) + '</td>' +
+                    '<td>' + (po.orderDateFormatted || '—') + '</td>' +
+                    '<td>' + (po.expectedDeliveryFormatted || '—') + '</td>' +
+                    '<td><span class="badge bg-' + badgeColor(po.status) + '">' + escapeHtml(statusLabel(po.status)) + '</span></td>' +
+                    '<td>' + itemsCell + '</td>' +
+                    '<td class="text-end">' + amountText + '</td>' +
                     '<td>' + actions + '</td>' +
                 '</tr>';
             });
             tbody.innerHTML = rows;
         })
         .catch(err => {
-            console.error('API Error:', err);
-            document.getElementById('ordersBody').innerHTML = '<tr><td colspan="8" class="text-center text-danger">' + escapeHtml(t('no_data', 'Error loading purchase orders')) + '</td></tr>';
+            console.error('API error:', err);
+            document.getElementById('ordersBody').innerHTML = '<tr><td colspan="8" class="text-center text-danger">Error loading</td></tr>';
         });
 }
 
 // ============================================================
-// 6. Init — ONLY init calls and listeners
+// 8. Init — ONLY init calls and listeners
 // ============================================================
 document.addEventListener('DOMContentLoaded', function() {
+    loadDropdowns();
+
+    function refreshAll() {
+        loadPurchaseOrders();
+        loadKpiValues();
+    }
+
     // Delegated handlers
     document.getElementById('ordersBody').addEventListener('click', function(e) {
         var btn = e.target.closest('.receive-btn');
         if (btn) { showReceiveModal(btn.dataset.id); return; }
         var att = e.target.closest('.attach-btn');
         if (att) { showAttachmentsModal(att.dataset.id); return; }
-        var link = e.target.closest('.po-link');
-        if (link) { e.preventDefault(); alert('Detail view for ' + link.dataset.id + ' - to be implemented'); }
     });
 
-    document.getElementById('refreshBtn').addEventListener('click', loadPurchaseOrders);
-    document.getElementById('filterSource').addEventListener('change', loadPurchaseOrders);
+    document.getElementById('refreshBtn').addEventListener('click', refreshAll);
+
+    ['filterSupplier','filterStatus','filterDateFrom','filterDateTo','filterProject','filterSource'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener('change', refreshAll);
+    });
+
+    var clearBtn = document.getElementById('clearFiltersBtn');
+    if (clearBtn) {
+        clearBtn.addEventListener('click', function() {
+            ['filterSupplier','filterStatus','filterDateFrom','filterDateTo','filterProject','filterSource'].forEach(function(id) {
+                var el = document.getElementById(id);
+                if (el) el.value = '';
+            });
+            refreshAll();
+        });
+    }
 
     document.getElementById('createPoBtn').addEventListener('click', function() {
         var container = document.getElementById('poLinesContainer');
@@ -412,7 +614,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }).then(r => {
             if (!r.ok) throw new Error('Create failed');
             bootstrap.Modal.getInstance(document.getElementById('createPoModal')).hide();
-            loadPurchaseOrders();
+            refreshAll();
         }).catch(err => alert('Error creating PO: ' + err.message));
     });
 
@@ -429,20 +631,25 @@ document.addEventListener('DOMContentLoaded', function() {
         window.location.href = '/api/supply-chain/purchase-orders/export?' + params.toString();
     });
 
-    // Modal date picker re-init
     document.getElementById('createPoModal').addEventListener('shown.bs.modal', function() {
         if (typeof window.reinitDatePickers === 'function') window.reinitDatePickers();
     });
 
-    // Initial load
-    loadPurchaseOrders();
+    refreshAll();
+
+    document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function(el) {
+        new bootstrap.Tooltip(el, {
+            container: 'body',
+            trigger: 'hover focus',
+            html: false,
+        });
+    });
 });
 
 // ============================================================
-// 7. Modal helpers (kept as top-level functions for reuse)
+// 9. Modal helpers (kept as top-level functions for reuse)
 // ============================================================
 function showReceiveModal(poId) {
-    // The new detail endpoint reads from t_PurchaseOrderLine (header+line schema)
     fetch('/api/supply-chain/purchase-orders/' + poId)
         .then(r => r.json())
         .then(po => {

@@ -62,6 +62,13 @@ def material_planning():
     return render_template('manufacturing/material_planning.html')
 
 
+@manufacturing_bp.route('/scenario-analysis')
+@login_required
+def scenario_analysis():
+    """Scenario Analysis page — compare MRP simulation scenarios vs baseline."""
+    return render_template('manufacturing/scenario_analysis.html')
+
+
 @manufacturing_bp.route('/subcontractors')
 @login_required
 def subcontractors():

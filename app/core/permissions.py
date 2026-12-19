@@ -3,10 +3,13 @@ Permission checking utilities - SQL Server compatible (tenant-scoped).
 """
 
 from functools import wraps
-from flask import abort, g, session
+from flask import abort, g, session, current_app
 from flask_login import current_user
+from sqlalchemy.sql import text
 import json
-from app.core.database import get_db_connection
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 # ============================================================================
@@ -29,34 +32,15 @@ def _get_tenant_modules():
         g._tenant_modules_cache = {'*'}
         return g._tenant_modules_cache
 
-    conn = get_db_connection(use_teardown=True)
-    if not conn:
-        g._tenant_modules_cache = set()
-        return g._tenant_modules_cache
-
+    # Reuse the shared tenant-module TTL cache (pooled engine connection)
     try:
-        cursor = conn.cursor()
-        cursor.execute(
-            "SELECT ModuleCode FROM t_TenantModules "
-            "WHERE TenantID = ? AND IsEnabled = 1",
-            (tenant_id,)
-        )
-        rows = cursor.fetchall()
-        # Normalize to lowercase; also accept 'supplychain' as 'supply_chain'
-        modules = set()
-        for row in rows:
-            code = (row[0] or '').strip().lower()
-            if code == 'supplychain':
-                code = 'supply_chain'
-            if code:
-                modules.add(code)
-        g._tenant_modules_cache = modules
-        return modules
+        from app.core.context_processors import _load_tenant_modules
+        modules = set(_load_tenant_modules(tenant_id))
     except Exception as e:
-        print(f"Error loading tenant modules: {e}")
-        g._tenant_modules_cache = set()
-        return g._tenant_modules_cache
-    # NOTE: do NOT call conn.close() — teardown_appcontext handles it.
+        logger.warning("Error loading tenant modules: %s", e)
+        modules = set()
+    g._tenant_modules_cache = modules
+    return modules
 
 
 # ============================================================================
@@ -68,17 +52,22 @@ def has_permission(permission_code):
     if not current_user or not current_user.is_authenticated:
         return False
 
-    # 1) Admin has all permissions
+    # Load the user's roles once from the User object (already fetched by
+    # Flask-Login's user_loader for this request).
+    roles = []
     if hasattr(current_user, 'UserRoles') and current_user.UserRoles:
         try:
-            if isinstance(current_user.UserRoles, str):
-                roles = json.loads(current_user.UserRoles)
-            else:
-                roles = current_user.UserRoles
-            if isinstance(roles, list) and 'ADMIN' in roles:
-                return True
+            parsed_roles = (json.loads(current_user.UserRoles)
+                            if isinstance(current_user.UserRoles, str)
+                            else current_user.UserRoles)
+            if isinstance(parsed_roles, list):
+                roles = parsed_roles
         except (json.JSONDecodeError, TypeError):
-            pass
+            roles = []
+
+    # 1) Admin has all permissions
+    if 'ADMIN' in roles:
+        return True
 
     # 2) User-level permissions JSON in t_Users.Permissions
     if hasattr(current_user, 'Permissions') and current_user.Permissions:
@@ -94,56 +83,45 @@ def has_permission(permission_code):
 
     # 3) Role-level permissions via database (tenant-scoped)
     user_id = current_user.get_id()
-    if not user_id:
+    if not user_id or not roles:
         return False
 
     tenant_id = session.get('tenant_id', 1)
-    conn = get_db_connection(use_teardown=True)
-    if not conn:
-        return False
+
+    # Per-request cache so repeated decorator checks don't re-query the DB.
+    cache_key = ('perm', str(user_id), permission_code, tenant_id)
+    if hasattr(g, '_permission_cache') and cache_key in g._permission_cache:
+        return g._permission_cache[cache_key]
+
+    def _cache_result(value):
+        if not hasattr(g, '_permission_cache'):
+            g._permission_cache = {}
+        g._permission_cache[cache_key] = value
+        return value
 
     try:
-        cursor = conn.cursor()
-        cursor.execute(
-            "SELECT UserRoles FROM t_Users WHERE UserID = ?",
-            (user_id,)
-        )
-        row = cursor.fetchone()
-        if not row or not row[0]:
-            return False
-
-        try:
-            roles = json.loads(row[0]) if isinstance(row[0], str) else row[0]
-        except (json.JSONDecodeError, TypeError):
-            return False
-
-        if not isinstance(roles, list) or not roles:
-            return False
-
-        # Build positional params: roles... + permission_code + tenant_id (x2)
-        # The `OR ? = 0` clause makes Super Admin (tenant 0) bypass the
-        # t_RolePermissions TenantID filter entirely — tenant 0 never has
-        # rows in that table, so a strict `rp.TenantID = ?` would 403 every
-        # Super Admin action that hits a permission-checked route.
-        placeholders = ','.join(['?'] * len(roles))
-        query = f"""
-            SELECT TOP 1 1
-            FROM t_RolePermissions rp
-            JOIN t_Permissions p ON rp.PermissionID = p.PermissionID
-            JOIN t_Roles r ON rp.RoleID = r.RoleID
-            WHERE r.RoleCode IN ({placeholders})
-              AND p.PermissionCode = ?
-              AND (rp.TenantID = ? OR ? = 0)
-        """
-        params = list(roles) + [permission_code, tenant_id, tenant_id]
-        cursor.execute(query, params)
-        return cursor.fetchone() is not None
+        engine = current_app.extensions['sqlalchemy'].engine
+        with engine.connect() as conn:
+            # Named params: roles... + permission_code + tenant_id (x2)
+            # The `OR :tenant = 0` clause makes Super Admin (tenant 0) bypass
+            # the t_RolePermissions TenantID filter entirely.
+            role_params = {f'r{i}': role for i, role in enumerate(roles)}
+            placeholders = ', '.join(f':r{i}' for i in range(len(roles)))
+            query = f"""
+                SELECT TOP 1 1
+                FROM t_RolePermissions rp
+                JOIN t_Permissions p ON rp.PermissionID = p.PermissionID
+                JOIN t_Roles r ON rp.RoleID = r.RoleID
+                WHERE r.RoleCode IN ({placeholders})
+                  AND p.PermissionCode = :perm
+                  AND (rp.TenantID = :tenant OR :tenant = 0)
+            """
+            params = dict(role_params, perm=permission_code, tenant=tenant_id)
+            found = conn.execute(text(query), params).fetchone() is not None
+            return _cache_result(found)
     except Exception as e:
-        print(f"Error checking permission: {e}")
+        logger.warning("Error checking permission: %s", e)
         return False
-    # NOTE: do NOT call conn.close() — the connection is managed by
-    # Flask's teardown_appcontext (registered in app/core/database.py).
-    # Closing it here breaks _get_tenant_modules() which reuses the same g.db.
 
 
 # ============================================================================

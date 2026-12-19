@@ -31,29 +31,22 @@ def verify_password(stored_password, provided_password):
 
 def has_permission(user_id, permission_code):
     """Check if a user has a specific permission (tenant-scoped)."""
-    print(f">>> has_permission called: user_id={user_id}, permission={permission_code}")
-
     # UserID is nvarchar. Existing users are numeric ("1","18"); new tenants
     # provision GUIDs. Tolerate both.
     if user_id is None:
         return False
     # no int() coercion — the SQL below binds the value as-is
 
-    conn = get_db_connection()
+    conn = get_db_connection(use_teardown=False)
     if not conn:
-        print(f">>> DB connection FAILED in has_permission")
         return False
-    
-    print(f">>> DB connection OK")
 
     try:
         user_row = conn.execute(
-            "SELECT UserRoles FROM t_Users WHERE UserID = ?", 
+            "SELECT UserRoles FROM t_Users WHERE UserID = ?",
             (str(user_id),)
         ).fetchone()
-        
-        print(f">>> user_row: {user_row}")
-        
+
         role_codes = []
         if user_row and user_row[0]:
             try:
@@ -62,13 +55,10 @@ def has_permission(user_id, permission_code):
                     role_codes = [str(r) for r in parsed if r]
             except (json.JSONDecodeError, TypeError, AttributeError):
                 role_codes = []
-        
-        print(f">>> role_codes: {role_codes}")
-        
+
         if 'ADMIN' in role_codes:
-            print(f">>> ADMIN found - granting permission")
             return True
-        
+
         if role_codes:
             # Tenant-scoped permission check
             tenant_id = session.get('tenant_id', 1)
@@ -84,16 +74,12 @@ def has_permission(user_id, permission_code):
             """
             params = role_codes + [permission_code, tenant_id]
             result = conn.execute(query, params).fetchone()
-            print(f">>> permission check result: {result}")
             if result:
                 return True
 
-        print(f">>> permission DENIED")
         return False
     except Exception as e:
-        print(f">>> ERROR in has_permission: {e}")
-        import traceback
-        traceback.print_exc()
+        logging.error("Error in has_permission: %s", e)
         return False
     finally:
         conn.close()
@@ -103,7 +89,10 @@ def log_audit(user_id, action_type, module, table_name=None,
               record_id=None, old_values=None, new_values=None,
               description=None):
     """Insert an audit trail entry."""
-    conn = get_db_connection()
+    conn = get_db_connection(use_teardown=False)
+    if not conn:
+        logging.error("Audit log skipped: no database connection")
+        return
     try:
         now = datetime.now()
         # session['tenant_id'] is 0 for the Super Admin; that is the same

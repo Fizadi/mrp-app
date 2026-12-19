@@ -1,0 +1,1352 @@
+{% extends "base.html" %}
+{% block title %}{{ get_translation('manufacturing.scenario_analysis.title', 'Scenario Analysis') }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ url_for('manufacturing.production_orders') }}">{{ get_translation('nav.manufacturing', 'Manufacturing') }}</a></li>
+            <li class="breadcrumb-item"><a href="{{ url_for('manufacturing.material_planning') }}">{{ get_translation('manufacturing.material_planning.title', 'Material Planning') }}</a></li>
+            <li class="breadcrumb-item active">{{ get_translation('manufacturing.scenario_analysis.title', 'Scenario Analysis') }}</li>
+        </ol>
+    </nav>
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="page-title mb-0">
+            <i class="fas fa-flask me-2"></i>{{ get_translation('manufacturing.scenario_analysis.title', 'Scenario Analysis') }}
+        </h2>
+        <button class="btn btn-outline-primary btn-sm" id="refreshBtn">
+            <i class="fas fa-sync-alt me-1"></i>{{ get_translation('global.refresh', 'Refresh') }}
+        </button>
+    </div>
+
+    <!-- Scenario Builder -->
+    <div class="card mb-3 border-primary">
+        <div class="card-header bg-primary text-white">
+            <i class="fas fa-plus-circle me-1"></i>{{ get_translation('manufacturing.scenario_analysis.builder.title', 'Create New Scenario') }}
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label small">{{ get_translation('manufacturing.scenario_analysis.builder.base', 'Baseline Run') }}</label>
+                    <select class="form-select form-select-sm" id="baseRunSelector"></select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small">{{ get_translation('manufacturing.scenario_analysis.builder.forecast', 'Forecast Scenario (optional)') }}</label>
+                    <select class="form-select form-select-sm" id="forecastScenarioSelector">
+                        <option value="">{{ get_translation('manufacturing.scenario_analysis.builder.none', '— None —') }}</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small">{{ get_translation('manufacturing.scenario_analysis.builder.name', 'Scenario Name') }}</label>
+                    <input class="form-control form-control-sm" id="scenarioName" placeholder="e.g. Accept Yazd 500kW">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small">{{ get_translation('manufacturing.scenario_analysis.builder.horizon', 'Horizon (days)') }}</label>
+                    <select class="form-select form-select-sm" id="horizonSelector">
+                        <option value="90">90</option>
+                        <option value="180" selected>180</option>
+                        <option value="365">365</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Hypothetical demand editor -->
+            <hr class="my-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <strong class="small">{{ get_translation('manufacturing.scenario_analysis.builder.hypothetical', 'Hypothetical Demand (what-if)') }}</strong>
+                <button class="btn btn-sm btn-outline-secondary" id="addHypLineBtn">
+                    <i class="fas fa-plus"></i> {{ get_translation('manufacturing.scenario_analysis.builder.add_line', 'Add Demand Line') }}
+                </button>
+            </div>
+            <div id="hypLinesContainer"></div>
+            <div class="text-muted small" id="hypEmptyHint">
+                {{ get_translation('manufacturing.scenario_analysis.builder.hyp_empty', 'No manual demand yet. Add lines to simulate "if we accept this new project".') }}
+            </div>
+
+            <hr class="my-3">
+            <div class="d-flex justify-content-end gap-2">
+                <button class="btn btn-success" id="runScenarioBtn">
+                    <i class="fas fa-play me-1"></i>{{ get_translation('manufacturing.scenario_analysis.builder.run', 'Run Scenario') }}
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scenario Runs List -->
+    <div class="card mb-3">
+        <div class="card-header">
+            <strong>{{ get_translation('manufacturing.scenario_analysis.scenarios.title', 'Simulations') }}</strong>
+            <span class="badge bg-secondary ms-2" id="scenarioCount">0</span>
+        </div>
+        <div class="card-body p-0 table-responsive">
+            <table class="table table-sm table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>{{ get_translation('manufacturing.scenario_analysis.scenarios.name', 'Scenario') }}</th>
+                        <th>{{ get_translation('manufacturing.scenario_analysis.scenarios.created', 'Created') }}</th>
+                        <th>{{ get_translation('manufacturing.scenario_analysis.scenarios.baseline', 'Baseline') }}</th>
+                        <th class="text-end">{{ get_translation('manufacturing.scenario_analysis.scenarios.orders', 'Orders') }}</th>
+                        <th class="text-end">{{ get_translation('manufacturing.scenario_analysis.scenarios.spend', 'Spend (IRR)') }}</th>
+                        <th>{{ get_translation('manufacturing.scenario_analysis.scenarios.status', 'Status') }}</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="scenariosBody">
+                    <tr><td colspan="7" class="text-center text-muted py-3">{{ get_translation('global.loading', 'Loading...') }}</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Comparison Panel -->
+    <div class="card mb-3 d-none" id="comparisonPanel">
+        <div class="card-header bg-info text-white">
+            <i class="fas fa-exchange-alt me-1"></i>
+            <span id="comparisonTitle">{{ get_translation('manufacturing.scenario_analysis.compare.title', 'Comparison') }}</span>
+        </div>
+        <div class="card-body">
+            <!-- KPI cards -->
+            <div class="row g-3 mb-3">
+                <div class="col-md-3">
+                    <div class="card border-primary h-100">
+                        <div class="card-body">
+                            <small class="text-muted">{{ get_translation('manufacturing.scenario_analysis.compare.planned_orders', 'Planned Orders') }}</small>
+                            <h3 class="mb-1" id="kpiPlannedOrders">—</h3>
+                            <div class="small">
+                                <span class="text-muted" id="kpiPlannedOrdersBase">base: —</span>
+                            </div>
+                            <span class="badge" id="kpiPlannedOrdersDelta">—</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card border-warning h-100">
+                        <div class="card-body">
+                            <small class="text-muted">{{ get_translation('manufacturing.scenario_analysis.compare.total_qty', 'Total Qty') }}</small>
+                            <h3 class="mb-1" id="kpiTotalQty">—</h3>
+                            <div class="small">
+                                <span class="text-muted" id="kpiTotalQtyBase">base: —</span>
+                            </div>
+                            <span class="badge" id="kpiTotalQtyDelta">—</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card border-danger h-100">
+                        <div class="card-body">
+                            <small class="text-muted">{{ get_translation('manufacturing.scenario_analysis.compare.total_spend', 'Total Spend (IRR)') }}</small>
+                            <h3 class="mb-1" id="kpiSpend">—</h3>
+                            <div class="small">
+                                <span class="text-muted" id="kpiSpendBase">base: —</span>
+                            </div>
+                            <span class="badge" id="kpiSpendDelta">—</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card border-success h-100">
+                        <div class="card-body">
+                            <small class="text-muted">{{ get_translation('manufacturing.scenario_analysis.compare.new_items', 'New / Changed Items') }}</small>
+                            <h3 class="mb-1" id="kpiItemCount">—</h3>
+                            <div class="small">
+                                <span class="text-muted">{{ get_translation('manufacturing.scenario_analysis.compare.vs_base', 'vs. baseline') }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Monthly cash flow chart (bars) -->
+            <div class="row g-3 mb-3">
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-header"><strong>{{ get_translation('manufacturing.scenario_analysis.compare.monthly', 'Monthly Cash Impact (IRR)') }}</strong></div>
+                        <div class="card-body" id="monthlyChart">
+                            <div class="text-center text-muted py-3">{{ get_translation('global.loading', 'Loading...') }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Shortage timeline (Gantt) -->
+            <div class="card mb-3">
+                <div class="card-header"><strong>{{ get_translation('manufacturing.scenario_analysis.compare.shortage_timeline', 'Shortage Timeline') }}</strong></div>
+                <div class="card-body" id="shortageGantt" style="overflow-x:auto;">
+                    <div class="text-muted text-center py-3">{{ get_translation('global.loading', 'Loading...') }}</div>
+                </div>
+            </div>
+
+            <!-- Item deltas table -->
+            <div class="card mb-3">
+                <div class="card-header"><strong>{{ get_translation('manufacturing.scenario_analysis.compare.items', 'Item-level Deltas') }}</strong></div>
+                <div class="card-body p-0 table-responsive">
+                    <table class="table table-sm table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>{{ get_translation('manufacturing.scenario_analysis.compare.col.product', 'Product') }}</th>
+                                <th class="text-end">{{ get_translation('manufacturing.scenario_analysis.compare.col.base_qty', 'Base Qty') }}</th>
+                                <th class="text-end">{{ get_translation('manufacturing.scenario_analysis.compare.col.sim_qty', 'Sim Qty') }}</th>
+                                <th class="text-end">{{ get_translation('manufacturing.scenario_analysis.compare.col.delta_qty', 'Δ Qty') }}</th>
+                                <th class="text-end">{{ get_translation('manufacturing.scenario_analysis.compare.col.delta_spend', 'Δ Spend (IRR)') }}</th>
+                                <th class="text-end">{{ get_translation('global.actions', 'Actions') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody id="itemDeltasBody">
+                            <tr><td colspan="6" class="text-center text-muted py-3">{{ get_translation('global.loading', 'Loading...') }}</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Exception deltas -->
+            <div class="card">
+                <div class="card-header"><strong>{{ get_translation('manufacturing.scenario_analysis.compare.exceptions', 'Exception Deltas') }}</strong></div>
+                <div class="card-body p-0 table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>{{ get_translation('manufacturing.scenario_analysis.compare.col.type', 'Exception Type') }}</th>
+                                <th class="text-end">{{ get_translation('manufacturing.scenario_analysis.compare.col.base', 'Baseline') }}</th>
+                                <th class="text-end">{{ get_translation('manufacturing.scenario_analysis.compare.col.sim', 'Simulation') }}</th>
+                                <th class="text-end">{{ get_translation('manufacturing.scenario_analysis.compare.col.delta', 'Δ') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody id="exceptionDeltasBody">
+                            <tr><td colspan="4" class="text-center text-muted py-3">{{ get_translation('global.loading', 'Loading...') }}</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Item "What Changed" Drill-Down Modal -->
+<div class="modal fade" id="itemDetailModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-search me-2"></i>
+                    <span id="itemDetailTitle">{{ get_translation('manufacturing.scenario_analysis.detail.title', 'What Changed') }}</span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="itemDetailBody">
+                <div class="text-center text-muted py-4">
+                    <div class="spinner-border mb-2"></div>
+                    <div>{{ get_translation('global.loading', 'Loading...') }}</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    {{ get_translation('global.close', 'Close') }}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ============================================================================
+// TOP LEVEL
+// ============================================================================
+var scenarioList = [];
+var currentComparison = null;
+var _currentLang = '{{ session.get("lang", "en") }}';
+
+function t(key, fb) {
+    if (window.i18n && typeof window.i18n.t === 'function') {
+        var v = window.i18n.t(key, null);
+        if (v && v !== key) return v;
+    }
+    return fb || key;
+}
+
+// Expose window.t() for modal helpers (mirrors material_planning.html)
+if (typeof window.t !== 'function') {
+    window.t = function(key, fallback) {
+        if (window.i18n && typeof window.i18n.t === 'function') {
+            var v = window.i18n.t(key, null);
+            if (v && v !== key) return v;
+        }
+        return fallback || key;
+    };
+}
+function esc(s) {
+    if (s == null) return '';
+    return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+function fmtIrr(v) {
+    var n = Number(v || 0);
+    if (!isFinite(n)) return '0 IRR';
+    var abs = Math.abs(n);
+    if (abs >= 1e9) return (n/1e9).toFixed(2) + ' B IRR';
+    if (abs >= 1e6) return (n/1e6).toFixed(2) + ' M IRR';
+    if (abs >= 1e3) return (n/1e3).toFixed(1) + ' K IRR';
+    return n.toLocaleString('en-US') + ' IRR';
+}
+function fmtQty(v) {
+    var n = Number(v || 0);
+    if (!isFinite(n)) return '0';
+    return n.toLocaleString('en-US', {minimumFractionDigits: 0, maximumFractionDigits: 2});
+}
+function deltaBadge(v, formatter) {
+    if (Math.abs(v) < 0.01) return '<span class="badge bg-secondary">—</span>';
+    var positive = v > 0;
+    var cls = positive ? 'bg-danger' : 'bg-success';
+    var sign = positive ? '+' : '';
+    return '<span class="badge ' + cls + '">' + sign + formatter(v) + '</span>';
+}
+
+// ============================================================================
+// ITEM "WHAT CHANGED" DRILL-DOWN MODAL
+// ============================================================================
+function fmtDateKeyScenario(dk) {
+    if (!dk) return '—';
+    var s = String(dk);
+    return s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8);
+}
+
+function itemSourceKey(src) {
+    src = src || {};
+    return (src.source_so_id || '') + '\u0001' + (src.source_project_id || '');
+}
+
+function demandSourceLabel(src) {
+    src = src || {};
+    if (src.source_project_id) return src.source_project_id;
+    if (src.source_so_id) return src.source_so_id;
+    return '—';
+}
+
+function demandSourceDetailHtml(src) {
+    src = src || {};
+    if (src.so) {
+        var d = esc(src.so.SONumber || src.source_so_id || '');
+        if (src.so.CustomerRef) d += ' · ' + esc(src.so.CustomerRef);
+        if (src.so.PriorityRating) d += ' · P' + esc(src.so.PriorityRating);
+        return d;
+    }
+    if (src.opportunity) {
+        var od = esc(src.opportunity.OpportunityName || src.source_project_id || '');
+        if (src.opportunity.Stage) od += ' · ' + esc(src.opportunity.Stage);
+        if (src.opportunity.Probability != null) od += ' · ' + esc(src.opportunity.Probability) + '%';
+        return od;
+    }
+    return esc(src.source_so_id || src.source_project_id || '—');
+}
+
+function demandSourceType(src) {
+    var isSalesOrder = !!src.source_so_id;
+    var isOpportunity = !isSalesOrder && !!src.source_project_id;
+    if (isSalesOrder) {
+        return {
+            label: window.t('manufacturing.material_planning.why.src_sales_order', 'Sales Order'),
+            cls: 'bg-primary'
+        };
+    }
+    if (isOpportunity) {
+        return {
+            label: window.t('manufacturing.material_planning.why.src_opportunity', 'Opportunity (Forecast)'),
+            cls: 'bg-info'
+        };
+    }
+    return {
+        label: window.t('manufacturing.material_planning.why.src_other', 'Other'),
+        cls: 'bg-secondary'
+    };
+}
+
+function renderDemandSourcesTable(sources, highlights) {
+    if (!sources || !sources.length) {
+        return '<div class="alert alert-secondary small m-2">' +
+            esc(window.t('manufacturing.material_planning.why.no_demand', 'No demand sources recorded (BOM-derived or manual).')) +
+            '</div>';
+    }
+    var html = '<table class="table table-sm table-bordered mb-0">' +
+        '<thead class="table-light"><tr>' +
+            '<th>' + esc(window.t('manufacturing.material_planning.why.col.source', 'Source')) + '</th>' +
+            '<th>' + esc(window.t('manufacturing.material_planning.why.col.detail', 'Detail')) + '</th>' +
+            '<th class="text-end">' + esc(window.t('manufacturing.material_planning.why.col.qty', 'Qty')) + '</th>' +
+        '</tr></thead><tbody>';
+    sources.forEach(function(src) {
+        var type = demandSourceType(src);
+        var key = itemSourceKey(src);
+        var rowCls = (highlights && highlights[key]) ? ' class="' + highlights[key] + '"' : '';
+        html += '<tr' + rowCls + '>' +
+            '<td><span class="badge ' + type.cls + '">' + esc(type.label) + '</span></td>' +
+            '<td>' + demandSourceDetailHtml(src) + '</td>' +
+            '<td class="text-end">' + fmtQty(src.quantity) + '</td>' +
+        '</tr>';
+    });
+    html += '</tbody></table>';
+    return html;
+}
+
+function scenarioSupplyStatusLabel(status) {
+    if (!status) return '';
+    var slug = String(status)
+        .replace(/([A-Z])/g, '_$1')
+        .toLowerCase()
+        .replace(/^_+/, '')
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/_+$/, '');
+    var key = 'global.status.' + slug;
+    var v = window.t(key, null);
+    if (v && v !== key) return v;
+    var fallbackKey = 'global.' + slug;
+    var fv = window.t(fallbackKey, null);
+    if (fv && fv !== fallbackKey) return fv;
+    return status;
+}
+
+function renderItemSupplySection(supply) {
+    supply = supply || {};
+    var onHand = supply.on_hand || [];
+    var openPos = supply.open_pos || [];
+    var mos = supply.production_orders || [];
+    if (!onHand.length && !openPos.length && !mos.length) {
+        return '<div class="alert alert-secondary small">' +
+            esc(window.t('manufacturing.material_planning.why.no_supply', 'No supply on record — all demand becomes net requirement.')) +
+            '</div>';
+    }
+    var html = '<table class="table table-sm table-bordered mb-3">' +
+        '<thead class="table-light"><tr>' +
+            '<th>' + esc(window.t('manufacturing.material_planning.why.col.type', 'Type')) + '</th>' +
+            '<th>' + esc(window.t('manufacturing.material_planning.why.col.detail', 'Detail')) + '</th>' +
+            '<th class="text-end">' + esc(window.t('manufacturing.material_planning.why.col.qty', 'Qty')) + '</th>' +
+            '<th>' + esc(window.t('manufacturing.material_planning.why.col.date', 'Date')) + '</th>' +
+        '</tr></thead><tbody>';
+    onHand.forEach(function(h) {
+        var parts = [];
+        if (h.warehouse_id) parts.push(esc(h.warehouse_id));
+        if (h.warehouse_name) parts.push(esc(h.warehouse_name));
+        html += '<tr>' +
+            '<td><span class="badge bg-success">' + esc(window.t('manufacturing.material_planning.why.badge_on_hand', 'On Hand')) + '</span></td>' +
+            '<td>' + (parts.length ? parts.join(' · ') : '—') + '</td>' +
+            '<td class="text-end">' + fmtQty(h.qty) + '</td>' +
+            '<td>—</td>' +
+        '</tr>';
+    });
+    openPos.forEach(function(p) {
+        var detail = esc(p.po_number || '') + ' — ' + esc(p.supplier_name || p.supplier_id || '');
+        if (p.status) detail += ' · ' + esc(scenarioSupplyStatusLabel(p.status));
+        if (p.order_date_key) {
+            detail += ' · ' + esc(window.t('global.status.ordered', 'Ordered')) + ' ' + fmtDateKeyScenario(p.order_date_key);
+        }
+        html += '<tr>' +
+            '<td><span class="badge bg-primary">' + esc(window.t('manufacturing.material_planning.why.badge_open_po', 'Open PO')) + '</span></td>' +
+            '<td>' + detail + '</td>' +
+            '<td class="text-end">' + fmtQty(p.qty) + '</td>' +
+            '<td>' + fmtDateKeyScenario(p.expected_date_key) + '</td>' +
+        '</tr>';
+    });
+    mos.forEach(function(m) {
+        var detail = esc(m.production_order_id || '');
+        if (m.status) detail += ' — ' + esc(scenarioSupplyStatusLabel(m.status));
+        if (m.start_date_key) {
+            detail += ' · ' + esc(window.t('global.start', 'Start')) + ' ' + fmtDateKeyScenario(m.start_date_key);
+        }
+        html += '<tr>' +
+            '<td><span class="badge bg-warning text-dark">' + esc(window.t('manufacturing.material_planning.why.badge_production', 'Production')) + '</span></td>' +
+            '<td>' + detail + '</td>' +
+            '<td class="text-end">' + fmtQty(m.qty) + '</td>' +
+            '<td>' + fmtDateKeyScenario(m.end_date_key) + '</td>' +
+        '</tr>';
+    });
+    html += '</tbody></table>';
+    return html;
+}
+
+function renderItemDetailModal(d) {
+    var lang = (window.i18n && window.i18n.currentLang) || _currentLang || 'en';
+    var productName = (lang === 'fa' && d.product_name_local) ? d.product_name_local : (d.product_name || d.product_id);
+
+    document.getElementById('itemDetailTitle').textContent =
+        window.t('manufacturing.scenario_analysis.detail.title', 'What Changed') + ' — ' + productName;
+
+    var added = d.added_demand || [];
+    var removed = d.removed_demand || [];
+    var qtyWord = window.t('global.qty', 'qty');
+    var simWord = window.t('manufacturing.scenario_analysis.compare.col.sim', 'Simulation');
+
+    var html = '';
+
+    // ---- Added / Removed diff summary ----
+    html += '<h6 class="mb-2"><i class="fas fa-exchange-alt me-1 text-primary"></i>' +
+        esc(window.t('manufacturing.scenario_analysis.detail.diff', 'Added / Removed')) +
+        '</h6>';
+    if (!added.length && !removed.length) {
+        html += '<div class="alert alert-secondary small">' +
+            esc(window.t('global.no_results', 'No Results')) +
+            '</div>';
+    } else {
+        html += '<div class="list-group mb-3">';
+        added.forEach(function(src) {
+            html += '<div class="list-group-item list-group-item-success d-flex justify-content-between align-items-center">' +
+                '<span><strong>' + esc(demandSourceLabel(src)) + '</strong>: +' + fmtQty(src.quantity) + ' ' +
+                    esc(qtyWord) + ' — <span class="badge bg-success">' +
+                    esc(window.t('global.new', 'New')) + '</span> ' +
+                    '<small class="text-muted">' + esc(simWord) + '</small></span>' +
+                '<span class="small">' + demandSourceDetailHtml(src) + '</span>' +
+            '</div>';
+        });
+        removed.forEach(function(src) {
+            html += '<div class="list-group-item list-group-item-danger d-flex justify-content-between align-items-center">' +
+                '<span><strong>' + esc(demandSourceLabel(src)) + '</strong>: -' + fmtQty(src.quantity) + ' ' +
+                    esc(qtyWord) + ' — <span class="badge bg-danger">' +
+                    esc(window.t('global.remove', 'Remove')) + '</span> ' +
+                    '<small class="text-muted">' + esc(simWord) + '</small></span>' +
+                '<span class="small">' + demandSourceDetailHtml(src) + '</span>' +
+            '</div>';
+        });
+        html += '</div>';
+    }
+
+    // ---- Base vs Sim demand side by side ----
+    var removedHighlight = {};
+    var addedHighlight = {};
+    removed.forEach(function(s) { removedHighlight[itemSourceKey(s)] = 'table-danger'; });
+    added.forEach(function(s) { addedHighlight[itemSourceKey(s)] = 'table-success'; });
+
+    html += '<div class="row g-3 mb-3">' +
+        '<div class="col-md-6">' +
+            '<div class="card h-100">' +
+                '<div class="card-header py-2"><strong>' +
+                    esc(window.t('manufacturing.scenario_analysis.detail.base_demand', 'Baseline Demand')) +
+                '</strong> <small class="text-muted">' + esc(d.base_run_id || '') + '</small></div>' +
+                '<div class="card-body p-0">' +
+                    renderDemandSourcesTable(d.base_demand_sources || [], removedHighlight) +
+                '</div>' +
+            '</div>' +
+        '</div>' +
+        '<div class="col-md-6">' +
+            '<div class="card h-100">' +
+                '<div class="card-header py-2"><strong>' +
+                    esc(window.t('manufacturing.scenario_analysis.detail.sim_demand', 'Simulation Demand')) +
+                '</strong> <small class="text-muted">' + esc(d.sim_run_id || '') + '</small></div>' +
+                '<div class="card-body p-0">' +
+                    renderDemandSourcesTable(d.sim_demand_sources || [], addedHighlight) +
+                '</div>' +
+            '</div>' +
+        '</div>' +
+    '</div>';
+
+    // ---- Supply context ----
+    var supply = d.base_supply || d.sim_supply || {};
+    html += '<h6 class="mt-3"><i class="fas fa-arrow-up me-1 text-success"></i>' +
+        esc(window.t('manufacturing.material_planning.why.supply_title', 'Supply (what nets it away)')) +
+        '</h6>' +
+        renderItemSupplySection(supply);
+
+    document.getElementById('itemDetailBody').innerHTML = html;
+}
+
+function openItemDetailModal(productId) {
+    if (!productId || !currentComparison || !currentComparison.base_run || !currentComparison.sim_run) return;
+    var baseId = currentComparison.base_run.run_id;
+    var simId = currentComparison.sim_run.run_id;
+
+    var body = document.getElementById('itemDetailBody');
+    body.innerHTML = '<div class="text-center text-muted py-4"><div class="spinner-border mb-2"></div>' +
+        esc(window.t('global.loading', 'Loading...')) + '</div>';
+    document.getElementById('itemDetailTitle').textContent =
+        window.t('manufacturing.scenario_analysis.detail.title', 'What Changed');
+
+    var modal = new bootstrap.Modal(document.getElementById('itemDetailModal'));
+    modal.show();
+
+    var url = '/api/manufacturing/scenario-analysis/item-detail?base_run_id=' + encodeURIComponent(baseId) +
+        '&sim_run_id=' + encodeURIComponent(simId) +
+        '&product_id=' + encodeURIComponent(productId);
+    fetch(url, {credentials: 'same-origin'})
+        .then(function(r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+        })
+        .then(function(d) {
+            if (d.error) throw new Error(d.error);
+            renderItemDetailModal(d);
+        })
+        .catch(function(err) {
+            body.innerHTML = '<div class="alert alert-danger">' + esc(err.message) + '</div>';
+        });
+}
+
+// ---- Dropdowns ----
+function loadRuns() {
+    fetch('/api/manufacturing/material-planning/runs', {credentials: 'same-origin'})
+        .then(r => r.json())
+        .then(data => {
+            // Defense-in-depth tenant filter (server should also filter)
+            var sessionTenant = parseInt('{{ session.get("tenant_id", 1) }}', 10);
+            if (isNaN(sessionTenant)) sessionTenant = 1;
+            if (sessionTenant > 0) {
+                data = (Array.isArray(data) ? data : []).filter(r =>
+                    r.tenantId === undefined || r.tenantId === null || r.tenantId === sessionTenant
+                );
+            }
+            scenarioList = Array.isArray(data) ? data : [];
+
+            // Baseline runs: Completed only, not Simulation
+            var base = scenarioList.filter(r => (r.status === 'Completed' || !r.isSimulation) && !r.isSimulation);
+            var baseSelect = document.getElementById('baseRunSelector');
+            baseSelect.innerHTML = '';
+            if (!base.length) {
+                baseSelect.innerHTML = '<option value="">No completed runs — run MRP first</option>';
+            } else {
+                base.forEach((r, i) => {
+                    var opt = document.createElement('option');
+                    opt.value = r.id;
+                    opt.textContent = r.id + ' — ' + (r.status || '');
+                    if (i === 0) opt.selected = true;
+                    baseSelect.appendChild(opt);
+                });
+            }
+
+            // Render simulations table
+            renderSimulations(scenarioList.filter(r => r.isSimulation || r.status === 'Simulation'));
+        })
+        .catch(err => console.error('load runs failed:', err));
+}
+
+function loadForecastScenarios() {
+    fetch('/api/finance/forecast-scenarios', {credentials: 'same-origin'})
+        .then(r => r.json())
+        .then(d => {
+            var sel = document.getElementById('forecastScenarioSelector');
+            var html = '<option value="">{{ get_translation("manufacturing.scenario_analysis.builder.none", "— None —") }}</option>';
+            (d.scenarios || []).forEach(s => {
+                var nm = (_currentLang === 'fa' && s.ScenarioNameLocal) ? s.ScenarioNameLocal : s.ScenarioName;
+                html += '<option value="' + esc(s.ScenarioID) + '">' + esc(nm) + '</option>';
+            });
+            sel.innerHTML = html;
+        })
+        .catch(err => console.error('load forecast scenarios failed:', err));
+}
+
+// ---- Simulations table ----
+function renderSimulations(sims) {
+    document.getElementById('scenarioCount').textContent = sims.length;
+    var tbody = document.getElementById('scenariosBody');
+    if (!sims.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">{{ get_translation("manufacturing.scenario_analysis.scenarios.empty", "No simulations yet — create one above") }}</td></tr>';
+        return;
+    }
+    var html = '';
+    sims.forEach(s => {
+        var statusBadge = 'secondary';
+        if (s.status === 'Completed') statusBadge = 'success';
+        else if (s.status === 'Running') statusBadge = 'warning';
+        else if (s.status === 'Failed') statusBadge = 'danger';
+        html += '<tr>' +
+            '<td><strong>' + esc(s.id) + '</strong></td>' +
+            '<td><small class="text-muted">' + esc(s.date || '') + '</small></td>' +
+            '<td><small>' + esc(s.baselineRunId || '—') + '</small></td>' +
+            '<td class="text-end"><span id="sim-orders-' + esc(s.id) + '">—</span></td>' +
+            '<td class="text-end"><span id="sim-spend-' + esc(s.id) + '">—</span></td>' +
+            '<td><span class="badge bg-' + statusBadge + '">' + esc(s.status) + '</span></td>' +
+            '<td class="text-end text-nowrap">' +
+                '<button class="btn btn-sm btn-outline-primary compare-btn me-1" data-sim="' + esc(s.id) + '" data-base="' + esc(s.baselineRunId || '') + '">' +
+                    '<i class="fas fa-exchange-alt me-1"></i>' + '{{ get_translation("manufacturing.scenario_analysis.actions.compare", "Compare") }}' +
+                '</button>' +
+                (s.isSimulation
+                    ? '<button class="btn btn-sm btn-outline-danger delete-sim-btn" data-id="' + esc(s.id) + '" title="' + esc(t('manufacturing.scenario_analysis.actions.delete', 'Delete simulation')) + '">' +
+                        '<i class="fas fa-trash"></i>' +
+                      '</button>'
+                    : '') +
+            '</td>' +
+        '</tr>';
+    });
+    tbody.innerHTML = html;
+
+    // Fetch results for each sim to show orders/spend
+    sims.forEach(s => {
+        fetch('/api/manufacturing/scenario-analysis/compare-runs?base_run_id=' + encodeURIComponent(s.baselineRunId || s.id) + '&sim_run_id=' + encodeURIComponent(s.id), {credentials: 'same-origin'})
+            .then(r => r.json())
+            .then(d => {
+                if (d.sim_run) {
+                    document.getElementById('sim-orders-' + s.id).textContent = d.sim_run.planned_orders;
+                    document.getElementById('sim-spend-' + s.id).textContent = fmtIrr(d.sim_run.total_spend_irr);
+                }
+            })
+            .catch(() => {});
+    });
+}
+
+// ---- Hypothetical demand editor ----
+// Product dropdown cache: loaded once on page load, then reused by every new row.
+window._productsDropdownCache = null;
+var _productsDropdownPromise = null;
+var _hypLineCounter = 0;
+
+function loadProductsDropdown() {
+    if (window._productsDropdownCache !== null) {
+        return Promise.resolve(window._productsDropdownCache);
+    }
+    if (_productsDropdownPromise) return _productsDropdownPromise;
+
+    var lang = (window.i18n && window.i18n.currentLang) || window.currentLanguage || _currentLang || 'en';
+    _productsDropdownPromise = fetch('/api/bom/products', {
+        credentials: 'same-origin',
+        headers: { 'Accept': 'application/json' }
+    })
+    .then(function(r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+    })
+    .then(function(rows) {
+        if (!Array.isArray(rows)) rows = [];
+        var list = [];
+        rows.forEach(function(p) {
+            if (!p) return;
+            var id = (p.id != null && p.id !== '') ? p.id : p.ProductId;
+            if (id == null || id === '') return;
+            var desc = '';
+            if (p.desc != null && p.desc !== '') {
+                desc = p.desc;
+            } else if (lang === 'fa') {
+                desc = p.ProductNameFarsi || p.ProductName || p.descFarsi || p.descEnglish || id;
+            } else {
+                desc = p.ProductName || p.descEnglish || p.ProductNameFarsi || p.descFarsi || id;
+            }
+            list.push({ id: String(id), desc: String(desc) });
+        });
+        window._productsDropdownCache = list;
+        return list;
+    })
+    .catch(function(err) {
+        console.warn('Scenario Analysis: products dropdown failed to load; using text input fallback.', err);
+        window._productsDropdownCache = [];
+        return [];
+    });
+    return _productsDropdownPromise;
+}
+
+// Build plain-text option label from window.productIdentity(name, id).
+// <option> cannot render HTML, so extract "Name — ID" from the identity markup.
+function hypProductOptionText(desc, id) {
+    if (typeof window.productIdentity === 'function') {
+        var tmp = document.createElement('div');
+        tmp.innerHTML = window.productIdentity(desc, id);
+        var nameEl = tmp.querySelector('.product-identity-name');
+        var idEl = tmp.querySelector('.product-identity-id');
+        var name = nameEl ? nameEl.textContent.trim() : '';
+        var pid = idEl ? idEl.textContent.trim() : '';
+        if (name || pid) {
+            return (name && pid) ? (name + ' — ' + pid) : (name || pid);
+        }
+        var plain = (tmp.textContent || '').trim();
+        if (plain) return plain;
+    }
+    if (typeof window.productLabel === 'function') return window.productLabel(id, desc);
+    return desc ? (desc + ' — ' + id) : String(id);
+}
+
+function appendHypLine(uid, products) {
+    var dynamicId = 'hyp_prod_' + uid;
+    var hasProducts = Array.isArray(products) && products.length > 0;
+    var div = document.createElement('div');
+    div.className = 'row g-2 mb-2 hyp-line';
+    div.dataset.uid = uid;
+    div.innerHTML = `
+        <div class="col-md-4 hyp-product-wrap"></div>
+        <div class="col-md-2">
+            <input type="number" class="form-control form-control-sm hyp-qty" placeholder="Qty" step="any">
+        </div>
+        <div class="col-md-3">
+            <input type="date" class="form-control form-control-sm hyp-date">
+        </div>
+        <div class="col-md-2">
+            <select class="form-select form-select-sm hyp-priority">
+                <option value="1">Priority 1 (high)</option>
+                <option value="2" selected>Priority 2</option>
+                <option value="3">Priority 3</option>
+            </select>
+        </div>
+        <div class="col-md-1">
+            <button type="button" class="btn btn-sm btn-outline-danger remove-hyp"><i class="fas fa-trash"></i></button>
+        </div>
+    `;
+
+    var col = div.querySelector('.hyp-product-wrap');
+    if (hasProducts) {
+        var select = document.createElement('select');
+        select.id = dynamicId;
+        select.className = 'form-select form-select-sm hyp-product';
+        var placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = '— Select product —';
+        select.appendChild(placeholder);
+        products.forEach(function(p) {
+            var opt = document.createElement('option');
+            opt.value = p.id;
+            opt.textContent = hypProductOptionText(p.desc, p.id);
+            select.appendChild(opt);
+        });
+        col.appendChild(select);
+
+        var idSmall = document.createElement('small');
+        idSmall.className = 'text-muted d-block hyp-product-id';
+        idSmall.setAttribute('data-for', dynamicId);
+        col.appendChild(idSmall);
+
+        select.addEventListener('change', function() {
+            idSmall.textContent = select.value || '';
+        });
+    } else {
+        var input = document.createElement('input');
+        input.type = 'text';
+        input.id = dynamicId;
+        input.className = 'form-control form-control-sm hyp-product';
+        input.placeholder = 'Product ID (e.g. SOL-PANEL-700)';
+        col.appendChild(input);
+    }
+
+    document.getElementById('hypLinesContainer').appendChild(div);
+
+    if (hasProducts && typeof window.makeSelectSearchable === 'function') {
+        window.makeSelectSearchable(dynamicId, { placeholder: 'Search products…' });
+    }
+
+    div.querySelector('.remove-hyp').addEventListener('click', () => {
+        div.remove();
+        if (!document.querySelectorAll('#hypLinesContainer .hyp-line').length) {
+            document.getElementById('hypEmptyHint').style.display = 'block';
+        }
+    });
+}
+
+function addHypLine() {
+    document.getElementById('hypEmptyHint').style.display = 'none';
+    var uid = ++_hypLineCounter;
+    if (window._productsDropdownCache !== null) {
+        appendHypLine(uid, window._productsDropdownCache);
+        return;
+    }
+    loadProductsDropdown().then(function(products) {
+        appendHypLine(uid, products);
+    });
+}
+
+function collectHypLines() {
+    var lines = [];
+    document.querySelectorAll('#hypLinesContainer .hyp-line').forEach(row => {
+        var pid = row.querySelector('.hyp-product').value.trim();
+        var qty = parseFloat(row.querySelector('.hyp-qty').value);
+        var dateStr = row.querySelector('.hyp-date').value;
+        var priority = parseInt(row.querySelector('.hyp-priority').value) || 2;
+        if (pid && qty && dateStr) {
+            lines.push({
+                product_id: pid,
+                qty: qty,
+                delivery_date_key: parseInt(dateStr.replace(/-/g, '')),
+                priority: priority,
+            });
+        }
+    });
+    return lines;
+}
+
+// ---- Run scenario ----
+function runScenario() {
+    var baseRunId = document.getElementById('baseRunSelector').value;
+    var forecastScenario = document.getElementById('forecastScenarioSelector').value;
+    var scenarioName = document.getElementById('scenarioName').value.trim();
+    var horizon = parseInt(document.getElementById('horizonSelector').value) || 180;
+    var hypLines = collectHypLines();
+
+    if (!baseRunId) {
+        alert('Select a baseline run first');
+        return;
+    }
+    if (!forecastScenario && hypLines.length === 0) {
+        alert('Specify a forecast scenario OR at least one hypothetical demand line');
+        return;
+    }
+
+    var btn = document.getElementById('runScenarioBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Running...';
+
+    fetch('/api/manufacturing/scenario/run', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        credentials: 'same-origin',
+        body: JSON.stringify({
+            baseline_run_id: baseRunId,
+            description: scenarioName || ('Scenario based on ' + baseRunId),
+            forecast_scenario_id: forecastScenario || null,
+            hypothetical_demand: hypLines,
+            planningHorizonDays: horizon,
+        })
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success) {
+            alert('Simulation started: ' + d.run_id);
+            setTimeout(() => {
+                loadRuns();
+                // Auto-compare after a short wait
+                setTimeout(() => {
+                    runComparison(d.baseline_run_id, d.run_id);
+                }, 3000);
+            }, 500);
+        } else {
+            alert('Error: ' + (d.error || 'unknown'));
+        }
+    })
+    .catch(err => alert('Error: ' + err.message))
+    .finally(() => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-play me-1"></i>Run Scenario';
+    });
+}
+
+// ---- Comparison ----
+function runComparison(baseRunId, simRunId) {
+    if (!baseRunId || !simRunId) {
+        alert('Missing base or sim run ID');
+        return;
+    }
+    fetch('/api/manufacturing/scenario-analysis/compare-runs?base_run_id=' + encodeURIComponent(baseRunId) + '&sim_run_id=' + encodeURIComponent(simRunId) + '&_t=' + Date.now(), {credentials: 'same-origin', cache: 'no-store'})
+        .then(r => r.json())
+        .then(d => {
+            if (d.error) { alert(d.error); return; }
+            currentComparison = d;
+            renderComparison(d);
+        })
+        .catch(err => alert('Compare error: ' + err.message));
+}
+
+function renderComparison(d) {
+    document.getElementById('comparisonPanel').classList.remove('d-none');
+    document.getElementById('comparisonTitle').textContent = 'Comparison: ' + d.base_run.run_id + ' → ' + d.sim_run.run_id;
+
+    // KPI cards
+    var dl = d.delta;
+
+    // Planned Orders heading — avoid "+0" display
+    document.getElementById('kpiPlannedOrders').textContent =
+        dl.planned_orders > 0 ? '+' + dl.planned_orders :
+        (dl.planned_orders < 0 ? dl.planned_orders : '0');
+    document.getElementById('kpiPlannedOrdersBase').textContent = 'base: ' + d.base_run.planned_orders + ' → sim: ' + d.sim_run.planned_orders;
+    var _elPO = document.getElementById('kpiPlannedOrdersDelta');
+    if (_elPO) _elPO.innerHTML = deltaBadge(dl.planned_orders, v => Math.abs(v).toString());
+
+    // Total Qty heading — avoid "+0" display
+    document.getElementById('kpiTotalQty').textContent =
+        dl.total_qty > 0 ? '+' + fmtQty(dl.total_qty) :
+        (dl.total_qty < 0 ? fmtQty(dl.total_qty) : '0');
+    document.getElementById('kpiTotalQtyBase').textContent = 'base: ' + fmtQty(d.base_run.total_qty) + ' → sim: ' + fmtQty(d.sim_run.total_qty);
+    var _elTQ = document.getElementById('kpiTotalQtyDelta');
+    if (_elTQ) _elTQ.innerHTML = deltaBadge(dl.total_qty, v => fmtQty(Math.abs(v)));
+
+    // Total Spend heading — avoid "+0" display
+    document.getElementById('kpiSpend').textContent =
+        dl.total_spend_irr > 0 ? '+' + fmtIrr(dl.total_spend_irr) :
+        (dl.total_spend_irr < 0 ? fmtIrr(dl.total_spend_irr) : '0');
+    document.getElementById('kpiSpendBase').textContent = 'base: ' + fmtIrr(d.base_run.total_spend_irr) + ' → sim: ' + fmtIrr(d.sim_run.total_spend_irr);
+    var _elSP = document.getElementById('kpiSpendDelta');
+    if (_elSP) _elSP.innerHTML = deltaBadge(dl.total_spend_irr, v => fmtIrr(Math.abs(v)));
+
+    document.getElementById('kpiItemCount').textContent = (d.item_deltas || []).length;
+
+    // Monthly chart
+    renderMonthlyChart(d.monthly_delta || []);
+
+    // Shortage timeline (Gantt)
+    var ganttNode = document.getElementById('shortageGantt');
+    if (ganttNode) {
+        ganttNode.innerHTML = '<div class="text-muted text-center py-3">' +
+            esc(window.t('global.loading', 'Loading...')) + '</div>';
+    }
+    fetch('/api/manufacturing/scenario-analysis/shortage-gantt?base_run_id=' +
+            encodeURIComponent(d.base_run.run_id) + '&sim_run_id=' +
+            encodeURIComponent(d.sim_run.run_id) + '&_t=' + Date.now(),
+          {credentials: 'same-origin', cache: 'no-store'})
+        .then(r => r.json())
+        .then(g => {
+            if (g && g.error) {
+                if (ganttNode) {
+                    ganttNode.innerHTML = '<div class="text-danger text-center py-3">' + esc(g.error) + '</div>';
+                }
+                return;
+            }
+            renderShortageGantt(g);
+        })
+        .catch(err => {
+            if (ganttNode) {
+                ganttNode.innerHTML = '<div class="text-danger text-center py-3">' +
+                    esc((window.t('global.error', 'Error') || 'Error') + ': ' + (err && err.message ? err.message : err)) +
+                    '</div>';
+            }
+        });
+
+    // Item deltas table
+    var itemsBody = document.getElementById('itemDeltasBody');
+    if (!d.item_deltas || !d.item_deltas.length) {
+        itemsBody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">' +
+            esc(window.t('global.no_results', 'No Results')) +
+            '</td></tr>';
+    } else {
+        var html = '';
+        var detailsLabel = window.t('global.details', 'Details');
+        d.item_deltas.forEach(it => {
+            var name = (_currentLang === 'fa' && it.product_name_local) ? it.product_name_local : it.product_name;
+            var deltaCls = it.delta_qty > 0 ? 'text-danger fw-bold' : (it.delta_qty < 0 ? 'text-success fw-bold' : '');
+            html += '<tr>' +
+                '<td>' + esc(name) + ' <small class="text-muted">(' + esc(it.product_id) + ')</small></td>' +
+                '<td class="text-end">' + fmtQty(it.base_qty) + '</td>' +
+                '<td class="text-end">' + fmtQty(it.sim_qty) + '</td>' +
+                '<td class="text-end ' + deltaCls + '">' + (it.delta_qty >= 0 ? '+' : '') + fmtQty(it.delta_qty) + '</td>' +
+                '<td class="text-end ' + deltaCls + '">' + (it.delta_spend_irr >= 0 ? '+' : '') + fmtIrr(it.delta_spend_irr) + '</td>' +
+                '<td class="text-end">' +
+                    '<button type="button" class="btn btn-sm btn-outline-primary item-detail-btn" data-product-id="' + esc(it.product_id) + '" title="' + esc(detailsLabel) + '" aria-label="' + esc(detailsLabel) + '">' +
+                        '<i class="fas fa-search"></i>' +
+                    '</button>' +
+                '</td>' +
+            '</tr>';
+        });
+        itemsBody.innerHTML = html;
+    }
+
+    // Exception deltas
+    var excBody = document.getElementById('exceptionDeltasBody');
+    if (!d.exception_delta || !d.exception_delta.length) {
+        excBody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-3">No exception changes</td></tr>';
+    } else {
+        var ehtml = '';
+        d.exception_delta.forEach(e => {
+            var cls = e.delta_count > 0 ? 'text-danger fw-bold' : (e.delta_count < 0 ? 'text-success fw-bold' : 'text-muted');
+            ehtml += '<tr>' +
+                '<td><code>' + esc(e.type) + '</code></td>' +
+                '<td class="text-end">' + e.base_count + '</td>' +
+                '<td class="text-end">' + e.sim_count + '</td>' +
+                '<td class="text-end ' + cls + '">' + (e.delta_count >= 0 ? '+' : '') + e.delta_count + '</td>' +
+            '</tr>';
+        });
+        excBody.innerHTML = ehtml;
+    }
+}
+
+function renderMonthlyChart(monthly) {
+    var node = document.getElementById('monthlyChart');
+    if (!monthly.length) {
+        node.innerHTML = '<div class="text-center text-muted py-3">No monthly changes</div>';
+        return;
+    }
+
+    var lang = (window.i18n && window.i18n.currentLang) || _currentLang || 'en';
+    var baseLabel = window.t('manufacturing.scenario_analysis.scenarios.baseline', 'Baseline');
+    var simLabel = window.t('manufacturing.scenario_analysis.compare.col.sim', 'Simulation');
+    var cumulativeLabel = window.t('manufacturing.scenario_analysis.compare.cumulative', (lang === 'fa') ? 'انباشته' : 'Cumulative');
+
+    // Read the theme colors from CSS variables (respect tenant theme)
+    var cs = getComputedStyle(document.documentElement);
+    var simColor = (cs.getPropertyValue('--bs-primary') || '').trim() || '#0d6efd';
+    var baseColor = (cs.getPropertyValue('--bs-secondary') || '').trim() || '#6c757d';
+
+    // Build chart data with cumulative fallback (backend supplies these;
+    // fallback keeps old/cached payloads working).
+    var runningBase = 0, runningSim = 0;
+    var chartData = monthly.map(function(m) {
+        var baseVal = Number(m.base_spend_irr || 0);
+        var simVal = Number(m.sim_spend_irr || 0);
+        runningBase += baseVal;
+        runningSim += simVal;
+        var cumBase = (m.cumulative_base_irr != null && isFinite(Number(m.cumulative_base_irr))) ? Number(m.cumulative_base_irr) : runningBase;
+        var cumSim = (m.cumulative_sim_irr != null && isFinite(Number(m.cumulative_sim_irr))) ? Number(m.cumulative_sim_irr) : runningSim;
+        var label = (lang === 'fa' ? m.month_label_fa : m.month_label_en) || m.month || '';
+        return {
+            base: baseVal,
+            sim: simVal,
+            cumBase: cumBase,
+            cumSim: cumSim,
+            label: label
+        };
+    });
+
+    var W = node.clientWidth || 900;
+    var H = 200;
+    var padL = 70, padR = 60, padB = 30, padT = 10;
+    var chartW = W - padL - padR;
+    var chartH = H - padT - padB;
+
+    var maxV = 0;
+    var maxCum = 0;
+    chartData.forEach(function(m) {
+        if (Math.abs(m.base) > maxV) maxV = Math.abs(m.base);
+        if (Math.abs(m.sim) > maxV) maxV = Math.abs(m.sim);
+        if (Math.abs(m.cumBase) > maxCum) maxCum = Math.abs(m.cumBase);
+        if (Math.abs(m.cumSim) > maxCum) maxCum = Math.abs(m.cumSim);
+    });
+    maxV = maxV || 1;
+    maxCum = maxCum || 1;
+
+    function fmtAxis(v) {
+        return v >= 1e9 ? (v/1e9).toFixed(1) + 'B' : (v/1e6).toFixed(0) + 'M';
+    }
+
+    var gap = chartW / chartData.length;
+    var barW = gap * 0.35;
+
+    var svg = '<svg width="' + W + '" height="' + H + '">';
+    // grid lines + both Y-axis ticks (left: monthly, right: cumulative)
+    for (var g = 0; g <= 4; g++) {
+        var y = padT + chartH * (1 - g/4);
+        var v = maxV * g / 4;
+        var cv = maxCum * g / 4;
+        svg += '<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + y + '" y2="' + y + '" stroke="#e9ecef"/>';
+        svg += '<text x="' + (padL - 5) + '" y="' + (y + 3) + '" text-anchor="end" font-size="10" fill="#6c757d">' +
+               fmtAxis(v) + '</text>';
+        svg += '<text x="' + (W - padR + 5) + '" y="' + (y + 3) + '" text-anchor="start" font-size="10" fill="' + baseColor + '">' +
+               fmtAxis(cv) + '</text>';
+    }
+
+    var basePoints = [];
+    var simPoints = [];
+    chartData.forEach(function(m, i) {
+        var x = padL + i * gap + (gap - barW*2) / 2;
+        var bH = chartH * Math.abs(m.base) / maxV;
+        var sH = chartH * Math.abs(m.sim) / maxV;
+        var yB = padT + chartH - bH;
+        var yS = padT + chartH - sH;
+        svg += '<rect x="' + x + '" y="' + yB + '" width="' + barW + '" height="' + bH + '" fill="' + baseColor + '"><title>Base: ' + fmtIrr(m.base) + '</title></rect>';
+        svg += '<rect x="' + (x + barW + 2) + '" y="' + yS + '" width="' + barW + '" height="' + sH + '" fill="' + simColor + '"><title>Sim: ' + fmtIrr(m.sim) + '</title></rect>';
+        svg += '<text x="' + (x + barW) + '" y="' + (H - padB + 15) + '" text-anchor="middle" font-size="10" fill="#495057" direction="ltr">' +
+               esc(m.label) + '</text>';
+
+        var cx = x + barW + 1;
+        var cumBaseY = padT + chartH * (1 - m.cumBase / maxCum);
+        var cumSimY = padT + chartH * (1 - m.cumSim / maxCum);
+        basePoints.push(cx + ',' + cumBaseY);
+        simPoints.push(cx + ',' + cumSimY);
+    });
+
+    // cumulative lines + point markers
+    svg += '<polyline points="' + basePoints.join(' ') + '" fill="none" stroke="' + baseColor + '" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round"/>';
+    svg += '<polyline points="' + simPoints.join(' ') + '" fill="none" stroke="' + simColor + '" stroke-width="2" stroke-linejoin="round"/>';
+    chartData.forEach(function(m, i) {
+        var x = padL + i * gap + (gap - barW*2) / 2;
+        var cx = x + barW + 1;
+        var cumBaseY = padT + chartH * (1 - m.cumBase / maxCum);
+        var cumSimY = padT + chartH * (1 - m.cumSim / maxCum);
+        svg += '<circle cx="' + cx + '" cy="' + cumBaseY + '" r="3" fill="' + baseColor + '" stroke="#fff" stroke-width="1">' +
+               '<title>' + esc(baseLabel + ' ' + cumulativeLabel) + ': ' + fmtIrr(m.cumBase) + '</title></circle>';
+        svg += '<circle cx="' + cx + '" cy="' + cumSimY + '" r="3" fill="' + simColor + '" stroke="#fff" stroke-width="1">' +
+               '<title>' + esc(simLabel + ' ' + cumulativeLabel) + ': ' + fmtIrr(m.cumSim) + '</title></circle>';
+    });
+    svg += '</svg>';
+
+    var legend = '<div class="d-flex flex-wrap align-items-center gap-3 small text-muted mt-2">' +
+        '<span><span class="badge me-1" style="background-color:' + baseColor + ';">■</span>' + esc(baseLabel) + '</span>' +
+        '<span><span class="badge me-1" style="background-color:' + simColor + ';">■</span>' + esc(simLabel) + '</span>' +
+        '<span class="d-inline-flex align-items-center"><svg width="28" height="10" aria-hidden="true" style="overflow:visible;">' +
+            '<line x1="0" y1="5" x2="28" y2="5" stroke="' + baseColor + '" stroke-width="2" stroke-dasharray="5 4"/>' +
+        '</svg><span class="ms-1">' + esc(baseLabel + ' ' + cumulativeLabel) + '</span></span>' +
+        '<span class="d-inline-flex align-items-center"><svg width="28" height="10" aria-hidden="true" style="overflow:visible;">' +
+            '<line x1="0" y1="5" x2="28" y2="5" stroke="' + simColor + '" stroke-width="2"/>' +
+        '</svg><span class="ms-1">' + esc(simLabel + ' ' + cumulativeLabel) + '</span></span>' +
+        '</div>';
+
+    node.innerHTML = svg + legend;
+}
+
+function renderShortageGantt(data) {
+    var node = document.getElementById('shortageGantt');
+    if (!node) return;
+
+    var lang = (window.currentCalendar === 'persian') ? 'fa'
+        : ((window.currentCalendar === 'gregorian') ? 'en' : (_currentLang || 'en'));
+
+    var months = (data && data.months) || [];
+    var products = (data && data.products) || [];
+
+    if (!months.length || !products.length) {
+        node.innerHTML = '<div class="text-muted text-center py-3">' +
+            esc(window.t('manufacturing.scenario_analysis.compare.no_shortages', 'No shortage timeline data')) +
+            '</div>';
+        return;
+    }
+
+    function daysInMonth(y, m) {
+        return new Date(y, m, 0).getDate();
+    }
+
+    var monthCols = months.map(function(m) {
+        var raw = String(m.month || m.month_label_en || '');
+        var key = parseInt(raw.replace(/[^0-9]/g, ''), 10);
+        return {
+            key: key,
+            y: Math.floor(key / 100),
+            m: key % 100,
+            label: (lang === 'fa' ? m.month_label_fa : m.month_label_en) || m.month || raw
+        };
+    });
+
+    var productColLabel = window.t('manufacturing.scenario_analysis.compare.col.product', 'Product');
+    var missingWord = window.t('manufacturing.scenario_analysis.compare.missing', (lang === 'fa') ? 'کمبود' : 'missing');
+    var shortageWord = window.t('manufacturing.scenario_analysis.compare.shortage', (lang === 'fa') ? 'کمبود' : 'Shortage');
+    var orderByWord = window.t('manufacturing.scenario_analysis.compare.order_by', (lang === 'fa') ? 'سفارش تا' : 'Order by');
+    var newShortageLabel = window.t('manufacturing.scenario_analysis.compare.shortage_new', (lang === 'fa') ? 'کمبود جدید (فقط شبیه‌سازی)' : 'New shortage (sim only)');
+    var existingShortageLabel = window.t('manufacturing.scenario_analysis.compare.shortage_existing', (lang === 'fa') ? 'کمبود موجود (پایه و شبیه‌سازی)' : 'Existing shortage (both base and sim)');
+    var releaseLegendLabel = window.t('manufacturing.scenario_analysis.compare.release_date', (lang === 'fa') ? 'تاریخ سفارش (زمان سفارش)' : 'Release date (when to order)');
+    var markerHtml = '<span style="display:inline-block; width:0; height:0; border-left:4px solid transparent; border-right:4px solid transparent; border-bottom:7px solid #34495e; margin-right:4px;"></span>';
+
+    var html = '<table class="table table-bordered" data-no-rownum="1" style="min-width:900px; font-size:13px;">';
+    html += '<thead><tr>' +
+        '<th style="width:150px; background:#f8f9fa; position:sticky; left:0; z-index:5;">' + esc(productColLabel) + '</th>';
+    monthCols.forEach(function(mc) {
+        html += '<th style="background:#f8f9fa; text-align:center;">' + esc(mc.label) + '</th>';
+    });
+    html += '</tr></thead><tbody>';
+
+    products.forEach(function(p) {
+        var startKey = Number(p.shortage_start_key);
+        var endKey = Number(p.shortage_end_key);
+        var releaseKey = Number(p.release_date_key);
+        var startMonth = Math.floor(startKey / 100);
+        var endMonth = Math.floor(endKey / 100);
+        var releaseMonth = (releaseKey && isFinite(releaseKey)) ? Math.floor(releaseKey / 100) : 0;
+        var releaseInColumns = monthCols.some(function(mc) { return mc.key === releaseMonth; });
+
+        var name = (lang === 'fa' && p.product_name_local) ? p.product_name_local : (p.product_name || p.product_id);
+        var barColor = p.is_new_shortage ? '#e74c3c' : '#f39c12';
+        var qtyMissing = Number(p.quantity_missing || 0);
+        var weeksShort = Number(p.weeks_short || 1);
+
+        var startFmt = (lang === 'fa' ? p.shortage_start_formatted_fa : p.shortage_start_formatted_en) || (startKey ? String(startKey) : '');
+        var endFmt = (lang === 'fa' ? p.shortage_end_formatted_fa : p.shortage_end_formatted_en) || (endKey ? String(endKey) : '');
+        var relFmt = (lang === 'fa' ? p.release_date_formatted_fa : p.release_date_formatted_en) || (releaseKey ? String(releaseKey) : '');
+
+        var barText = fmtQty(qtyMissing) + ' ' + missingWord;
+        var weeksText = fmtQty(weeksShort) + (lang === 'fa' ? ' هفته' : 'w');
+        var tooltip = shortageWord + ': ' + startFmt + ' – ' + endFmt +
+            ' · ' + fmtQty(qtyMissing) + ' ' + missingWord +
+            (relFmt ? ' · ' + orderByWord + ' ' + relFmt : '');
+
+        html += '<tr>' +
+            '<td style="position:sticky; left:0; background:white; z-index:2; font-weight:bold;">' + esc(name) + '</td>';
+
+        monthCols.forEach(function(mc) {
+            html += '<td style="position:relative; height:65px; background:#f8f9fa; border-left:1px solid #dee2e6; border-right:1px solid #dee2e6;">';
+
+            // Shortage bar segment for this month
+            if (startKey && endKey && mc.key >= startMonth && mc.key <= endMonth) {
+                var dim = daysInMonth(mc.y, mc.m);
+                var monthStart = mc.y * 10000 + mc.m * 100 + 1;
+                var monthEnd = mc.y * 10000 + mc.m * 100 + dim;
+                var ovStart = Math.max(startKey, monthStart);
+                var ovEnd = Math.min(endKey, monthEnd);
+                if (ovStart <= ovEnd) {
+                    var startDay = ovStart % 100;
+                    var endDay = ovEnd % 100;
+                    var leftPct = ((startDay - 1) / dim) * 100;
+                    var widthPct = ((endDay - startDay + 1) / dim) * 100;
+                    var segLabel = (widthPct >= 50) ? barText : weeksText;
+                    html += '<div title="' + esc(tooltip) + '" style="position:absolute; left:' + leftPct + '%; top:4px; height:36px; width:' + widthPct + '%; background:' + barColor + '; border-radius:4px; display:flex; align-items:center; justify-content:center; color:white; font-size:13px; font-weight:bold; min-width:35px; box-shadow:0 2px 4px rgba(0,0,0,0.15); overflow:hidden; white-space:nowrap; padding:0 4px; box-sizing:border-box;">' +
+                        esc(segLabel) + '</div>';
+                }
+            }
+
+            // Release date marker in its month column (or label fallback on first shortage month)
+            if (releaseKey && relFmt) {
+                if (releaseInColumns && mc.key === releaseMonth) {
+                    html += '<div title="' + esc(orderByWord + ': ' + relFmt) + '" style="position:absolute; left:6px; top:44px; font-size:11px; color:#34495e; white-space:nowrap; background:rgba(255,255,255,0.8); padding:2px 6px; border-radius:3px;">' +
+                        markerHtml + esc(orderByWord + ': ' + relFmt) + '</div>';
+                } else if (!releaseInColumns && mc.key === startMonth) {
+                    html += '<div title="' + esc(orderByWord + ': ' + relFmt) + '" style="position:absolute; left:6px; top:44px; font-size:11px; color:#34495e; white-space:nowrap; background:rgba(255,255,255,0.8); padding:2px 6px; border-radius:3px;">' +
+                        markerHtml + esc(orderByWord + ': ' + relFmt) + '</div>';
+                }
+            }
+
+            html += '</td>';
+        });
+        html += '</tr>';
+    });
+
+    html += '</tbody></table>';
+    html += '<div class="d-flex flex-wrap align-items-center gap-3 mt-2 small text-muted">' +
+        '<span><span class="d-inline-block me-1" style="width:12px; height:12px; background:#e74c3c; border-radius:2px;"></span>' + esc(newShortageLabel) + '</span>' +
+        '<span><span class="d-inline-block me-1" style="width:12px; height:12px; background:#f39c12; border-radius:2px;"></span>' + esc(existingShortageLabel) + '</span>' +
+        '<span>' + markerHtml + esc(releaseLegendLabel) + '</span>' +
+        '</div>';
+
+    node.innerHTML = html;
+}
+
+// ---- Init ----
+document.addEventListener('DOMContentLoaded', function() {
+    loadProductsDropdown();
+    loadRuns();
+    loadForecastScenarios();
+
+    document.getElementById('refreshBtn').addEventListener('click', loadRuns);
+    document.getElementById('addHypLineBtn').addEventListener('click', addHypLine);
+    document.getElementById('runScenarioBtn').addEventListener('click', runScenario);
+
+    document.addEventListener('click', function(e) {
+        var cmp = e.target.closest('.compare-btn');
+        if (cmp) {
+            // Use the SIM's persisted baseline if known; else fall back to the dropdown
+            var base = cmp.dataset.base || document.getElementById('baseRunSelector').value;
+            runComparison(base, cmp.dataset.sim);
+        }
+    });
+
+    // Item "What Changed" drill-down handler
+    document.addEventListener('click', function(e) {
+        var detailBtn = e.target.closest('.item-detail-btn');
+        if (detailBtn) {
+            openItemDetailModal(detailBtn.dataset.productId);
+        }
+    });
+
+    // Delete simulation handler
+    document.addEventListener('click', function(e) {
+        var delBtn = e.target.closest('.delete-sim-btn');
+        if (!delBtn) return;
+
+        var runId = delBtn.dataset.id;
+        if (!confirm(t('manufacturing.scenario_analysis.confirm_delete',
+                       'Delete this simulation? This cannot be undone.'))) return;
+
+        delBtn.disabled = true;
+        delBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+        fetch('/api/manufacturing/scenario-analysis/' + encodeURIComponent(runId), {
+            method: 'DELETE',
+            credentials: 'same-origin'
+        })
+        .then(r => r.json())
+        .then(d => {
+            if (d.success) {
+                // Clear comparison panel if this was the currently compared SIM
+                if (currentComparison && currentComparison.sim_run && currentComparison.sim_run.run_id === runId) {
+                    document.getElementById('comparisonPanel').classList.add('d-none');
+                    currentComparison = null;
+                }
+                loadRuns();   // reload simulations list
+            } else {
+                alert('Error: ' + (d.error || 'Delete failed'));
+                delBtn.disabled = false;
+                delBtn.innerHTML = '<i class="fas fa-trash"></i>';
+            }
+        })
+        .catch(err => {
+            alert('Error: ' + err.message);
+            delBtn.disabled = false;
+            delBtn.innerHTML = '<i class="fas fa-trash"></i>';
+        });
+    });
+});
+</script>
+{% endblock %}

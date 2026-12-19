@@ -153,8 +153,9 @@ def current_user_info():
         'fullname': current_user.fullname,
         'language_code': getattr(current_user, 'language_code', 'en'),
         'authenticated': True,
+        'tenant_id': session.get('tenant_id', 1),
+        'is_super_admin': session.get('tenant_id', 1) == 0,
     })
-
 
 # ============================================================================
 # PROJECTS LIST ENDPOINT
@@ -5057,6 +5058,7 @@ def material_planning_stats():
         'shortages': int(float(shortages))
     })
 
+
 @api_bp.route('/material-planning/runs', methods=['GET'])
 @login_required
 def material_planning_runs():
@@ -5076,7 +5078,8 @@ def material_planning_runs():
                     PlanningStartDateKey,
                     PlanningEndDateKey,
                     IsSimulation,
-                    TenantID
+                    TenantID,
+                    BaselineRunID
                 FROM t_PlanningRuns
                 WHERE (TenantID = :tid OR :tid = 0)
                 ORDER BY RunDate DESC
@@ -5120,6 +5123,7 @@ def material_planning_runs():
             'endDateFormatted': format_date_key(edk) if edk else '',
             'isSimulation': str(r[8]) == '1' if r[8] is not None else False,
             'tenantId': r[9],
+            'baselineRunId': r[10],
         })
 
     return jsonify(runs)
@@ -5175,7 +5179,29 @@ def material_planning_results():
             r.Currency,
             r.FXRate,
             p.descEnglish,
-            p.descFarsi
+            p.descFarsi,
+            r.ProjectedOnHand,
+            (SELECT STRING_AGG(CAST(pg2.SourceProjectID AS NVARCHAR(4000)), ',')
+             FROM t_MRPPegging pg2
+             WHERE pg2.RunID = r.RunID
+               AND pg2.ProductID = r.ProductID
+               AND pg2.DateKey = r.DateKey) AS ProjectIDs,
+            (SELECT TOP 1 o.OpportunityName
+             FROM t_Opportunity o
+             WHERE o.OpportunityName IS NOT NULL
+               AND o.OpportunityID IN (
+                   SELECT pg3.SourceProjectID
+                   FROM t_MRPPegging pg3
+                   WHERE pg3.RunID = r.RunID
+                     AND pg3.ProductID = r.ProductID
+                     AND pg3.DateKey = r.DateKey
+               )) AS ProjectName,
+            (SELECT COUNT(*)
+             FROM t_MRPExceptions e
+             WHERE e.PlanningNumber = r.RunID
+               AND e.ProductID = r.ProductID
+               AND e.MessageType IN ('RescheduleIn','RescheduleOut',
+                                     'CancelSuggested','ExpediteSuggested')) AS POActionCount
         FROM t_MRPRunResults r
         LEFT JOIN t_Product p ON r.ProductID = p.ProductId
         WHERE {where_clause}
@@ -5222,6 +5248,10 @@ def material_planning_results():
             'fxRate': float(r[13]) if r[13] is not None else None,
             'productName': r[14],
             'productNameLocal': r[15],
+            'projectedOnHand': float(r[16]) if r[16] is not None else None,
+            'projectId': r[17],
+            'projectName': r[18],
+            'poActionCount': int(r[19] or 0),
             'status': status,
         })
 
@@ -5363,12 +5393,15 @@ def run_mrp():
         from app.services.mrp_service import run_mrp_async
         import threading
 
+        forecast_scenario_id = data.get('forecast_scenario_id')
+
         params = {
             'planningHorizonDays': planning_horizon,
             'planningStartDateKey': today_key,
             'tenant_id': tenant_id,
             'isSimulation': bool(is_simulation),
             'description': description,
+            'forecast_scenario_id': forecast_scenario_id,
         }
 
         thread = threading.Thread(
@@ -5392,13 +5425,13 @@ def run_mrp():
     }), 202
 
 
+
 @api_bp.route('/material-planning/firm/<int:result_id>', methods=['POST'])
 @login_required
 def firm_planned_order(result_id):
     """Firm a planned order — tenant-verified, uses correct schema."""
     tenant_id = _tenant_id()
 
-    # Super Admin cannot firm — must be a specific tenant
     if tenant_id == 0:
         return jsonify({
             'error': 'Super Admin cannot firm orders. Switch to a specific tenant first.'
@@ -5406,11 +5439,10 @@ def firm_planned_order(result_id):
 
     engine = get_engine()
     with engine.begin() as conn:
-        # Tenant-verified lookup: join t_PlanningRuns to enforce ownership
         row = conn.execute(
             text("""
                 SELECT r.ProductID, r.DateKey, r.PlannedOrderReceipts, r.OrderType,
-                       r.PlanningNumber
+                       r.RunID
                 FROM t_MRPRunResults r
                 JOIN t_PlanningRuns pr ON pr.PlanningNumber = r.RunID
                 WHERE r.rowid = :rid
@@ -5422,11 +5454,6 @@ def firm_planned_order(result_id):
         if not row:
             return jsonify({'error': 'Planned order not found for this tenant'}), 404
 
-        # Mark the planned order as firmed.
-        # If t_MRPRunResults has IsFirm / IsFirmed, use the one that exists.
-        # This UPDATE is a no-op if the column doesn't exist — but the row-level
-        # query above is the security gate; the actual firm operation is the
-        # creation of the ProductionOrder / PurchaseOrder below.
         try:
             conn.execute(
                 text("""
@@ -5437,8 +5464,6 @@ def firm_planned_order(result_id):
                 {'rid': result_id}
             )
         except Exception:
-            # Column may not exist in older schemas; the firm state is
-            # actually established by creating the real order below.
             pass
 
         product_id = row[0]
@@ -5477,7 +5502,6 @@ def firm_planned_order(result_id):
                 }
             )
         else:
-            # PurchaseOrder: use column names that exist in t_PurchaseOrder
             po_id = str(uuid.uuid4()).upper()
             conn.execute(
                 text("""
@@ -5501,12 +5525,1142 @@ def firm_planned_order(result_id):
             )
             order_id = po_id
 
+        # --- Part 1C: fetch the current (possibly overridden) row ---
+        final_row = conn.execute(
+            text("""
+                SELECT PlannedOrderReceipts, IsOverridden, OverrideReason
+                FROM t_MRPRunResults WHERE rowid = :rid
+            """),
+            {'rid': result_id}
+        ).first()
+
+        final_qty = float(final_row[0] or 0) if final_row else 0
+        was_overridden = bool(final_row[1]) if final_row and final_row[1] is not None else False
+        override_reason = final_row[2] if final_row else None
+
     return jsonify({
         'message': 'Planned order firmed',
         'orderId': order_id,
         'dueDateKey': date_int,
-        'dueDateFormatted': format_date_key(date_int) if date_int else ''
+        'dueDateFormatted': format_date_key(date_int) if date_int else '',
+        # --- Part 1C additions ---
+        'was_overridden': was_overridden,
+        'override_reason': override_reason,
+        'final_qty': final_qty,
     })
+
+
+
+
+
+@api_bp.route('/material-planning/planned-order/<int:rowid>/why', methods=['GET'])
+@login_required
+def planned_order_why(rowid):
+    """Explain a planned order: demand sources, supply breakdown, netting, timing.
+    Used by the drill-down modal on the Material Planning page."""
+    from app.core.date_helpers import format_date
+    import re
+
+    tenant_id = _tenant_id()
+    engine = get_engine()
+
+    with engine.connect() as conn:
+        # --- The planned order itself ---
+        po = conn.execute(text("""
+            SELECT r.rowid, r.RunID, r.ProductID, r.DateKey, r.ReleaseDateKey,
+                   r.GrossRequirement, r.PlannedOrderReceipts, r.PlannedOrderReleases,
+                   r.OrderType, r.Currency, r.UnitPrice, r.FXRate, r.BOMLevel,
+                   r.SourceSOID, r.SourceProjectID,
+                   r.IsOverridden, r.OverrideReason, r.OverriddenBy, r.OverriddenAt,
+                   p.descEnglish AS ProductName, p.descFarsi AS ProductNameLocal,
+                   p.ProcurementType, p.ProcurementLeadTimeDays,
+                   p.MinOrderQty, p.BatchSize, p.SafetyStock
+            FROM t_MRPRunResults r
+            LEFT JOIN t_Product p ON p.ProductId = r.ProductID
+            WHERE r.rowid = :rid
+        """), {'rid': rowid}).mappings().first()
+
+        if not po:
+            return jsonify({'error': 'Planned order not found'}), 404
+
+        run_id = po['RunID']
+        product_id = po['ProductID']
+        date_key = po['DateKey']
+
+        # --- Verify tenant owns the run ---
+        owned = conn.execute(text("""
+            SELECT 1 FROM t_PlanningRuns
+            WHERE PlanningNumber = :rid AND (TenantID = :tid OR :tid = 0)
+        """), {'rid': run_id, 'tid': tenant_id}).first()
+        if not owned:
+            return jsonify({'error': 'Run not found for this tenant'}), 404
+
+        # --- Projected On-Hand timeline across the run ---
+        poh_rows = conn.execute(text("""
+            SELECT DateKey, ProjectedOnHand
+            FROM t_MRPRunResults
+            WHERE RunID = :rid AND ProductID = :pid
+              AND DateKey IS NOT NULL
+            ORDER BY TRY_CAST(DateKey AS int) ASC
+        """), {'rid': run_id, 'pid': product_id}).mappings().all()
+        poh_timeline = []
+        for r in poh_rows:
+            try:
+                dk = int(str(r['DateKey']).strip())
+            except (TypeError, ValueError):
+                continue
+            try:
+                poh_val = float(r['ProjectedOnHand'] or 0)
+            except (TypeError, ValueError):
+                poh_val = 0.0
+            poh_timeline.append({
+                'date_key': dk,
+                'date_label_en': format_date(dk, calendar='gregorian'),
+                'date_label_fa': format_date(dk, calendar='persian'),
+                'poh': poh_val,
+            })
+
+        # --- Demand sources (from pegging) ---
+        pegs = conn.execute(text("""
+            SELECT SourceSOID, SourceProjectID, Quantity, BOMLevel
+            FROM t_MRPPegging
+            WHERE RunID = :rid AND ProductID = :pid AND DateKey = :dk
+        """), {'rid': run_id, 'pid': product_id, 'dk': date_key}).mappings().all()
+
+        demand_sources = []
+        for p in pegs:
+            so_info = {}
+            if p['SourceSOID']:
+                so = conn.execute(text("""
+                    SELECT TOP 1 SONumber, CustomerRef, PriorityRating, DeliveryDateKey
+                    FROM stg_Rahkaran_SalesOrder WHERE SONumber = :so
+                """), {'so': p['SourceSOID']}).mappings().first()
+                if so:
+                    so_info = dict(so)
+                    if so_info.get('DeliveryDateKey'):
+                        so_info['delivery_date_key'] = so_info['DeliveryDateKey']
+                        so_info['delivery_date_formatted'] = format_date(so_info['DeliveryDateKey'])
+            proj_info = {}
+            if p['SourceProjectID']:
+                proj = conn.execute(text("""
+                    SELECT TOP 1 OpportunityID, OpportunityName, Stage,
+                           TRY_CAST(Probability AS INT) AS Probability,
+                           ExpectedCloseDateKey
+                    FROM t_Opportunity WHERE OpportunityID = :proj
+                """), {'proj': p['SourceProjectID']}).mappings().first()
+                if proj:
+                    proj_info = dict(proj)
+            demand_sources.append({
+                'source_so_id': p['SourceSOID'],
+                'source_project_id': p['SourceProjectID'],
+                'quantity': float(p['Quantity'] or 0),
+                'bom_level': p['BOMLevel'],
+                'so': so_info or None,
+                'opportunity': proj_info or None,
+            })
+
+        if not demand_sources and (po['SourceSOID'] or po['SourceProjectID']):
+            demand_sources.append({
+                'source_so_id': po['SourceSOID'],
+                'source_project_id': po['SourceProjectID'],
+                'quantity': float(po['PlannedOrderReceipts'] or 0),
+                'bom_level': po['BOMLevel'] or 0,
+                'so': None,
+                'opportunity': None,
+            })
+
+        # --- Supply breakdown ---
+        supply = {'on_hand': [], 'open_pos': [], 'production_orders': []}
+
+        try:
+            onhand_rows = conn.execute(text("""
+                SELECT inv.WarehouseRef AS WarehouseID, inv.AvailableQty,
+                       w.Name AS WarehouseName
+                FROM stg_Rahkaran_Inventory inv
+                LEFT JOIN t_Warehouses w ON w.WarehouseID = inv.WarehouseRef
+                WHERE inv.PartRef = :pid AND inv.TenantID = :tid AND inv.AvailableQty > 0
+            """), {'pid': product_id, 'tid': tenant_id}).mappings().all()
+        except Exception:
+            onhand_rows = conn.execute(text("""
+                SELECT ioh.WarehouseID, SUM(CAST(ioh.Qty AS DECIMAL(18,4))) AS AvailableQty,
+                       w.Name AS WarehouseName
+                FROM t_InventoryOnHand ioh
+                LEFT JOIN t_Warehouses w ON w.WarehouseID = ioh.WarehouseID
+                WHERE ioh.ProductID = :pid AND (ioh.TenantID = :tid OR :tid = 0)
+                GROUP BY ioh.WarehouseID, w.Name
+            """), {'pid': product_id, 'tid': tenant_id}).mappings().all()
+        for r in onhand_rows:
+            supply['on_hand'].append({
+                'warehouse_id': r['WarehouseID'],
+                'warehouse_name': r['WarehouseName'],
+                'qty': float(r['AvailableQty'] or 0),
+            })
+
+        try:
+            po_rows = conn.execute(text("""
+                SELECT PONumber, SupplierRef, SupplierName, QtyOpen, UnitPrice,
+                       CurrencyRef, ExpectedDateKey, OrderDateKey, Status
+                FROM stg_Rahkaran_PurchaseOrder
+                WHERE PartRef = :pid AND TenantID = :tid
+                  AND QtyOpen > 0 AND Status IN ('Open','Approved')
+                  AND ExpectedDateKey IS NOT NULL
+            """), {'pid': product_id, 'tid': tenant_id}).mappings().all()
+        except Exception:
+            po_rows = []
+        for r in po_rows:
+            supply['open_pos'].append({
+                'po_number': r['PONumber'],
+                'supplier_id': r['SupplierRef'],
+                'supplier_name': r['SupplierName'],
+                'qty': float(r['QtyOpen'] or 0),
+                'unit_price': float(r['UnitPrice']) if r['UnitPrice'] is not None else None,
+                'currency': r['CurrencyRef'],
+                'expected_date_key': r['ExpectedDateKey'],
+                'expected_date_formatted': format_date(r['ExpectedDateKey']) if r['ExpectedDateKey'] else '',
+                'order_date_key': r['OrderDateKey'],
+                'order_date_formatted': format_date(r['OrderDateKey']) if r['OrderDateKey'] else '',
+                'status': r['Status'],
+            })
+
+        try:
+            mo_rows = conn.execute(text("""
+                SELECT ProductionOrderId, Status, OrderQuantity, StartDateKey, EndDateKey
+                FROM t_ProductionOrder
+                WHERE ProductId = :pid AND (TenantID = :tid OR :tid = 0)
+                  AND Status IN ('Released','InProgress')
+                  AND EndDateKey IS NOT NULL
+            """), {'pid': product_id, 'tid': tenant_id}).mappings().all()
+        except Exception:
+            mo_rows = []
+        for r in mo_rows:
+            supply['production_orders'].append({
+                'production_order_id': r['ProductionOrderId'],
+                'status': r['Status'],
+                'qty': float(r['OrderQuantity'] or 0),
+                'start_date_key': r['StartDateKey'],
+                'start_date_formatted': format_date(r['StartDateKey']) if r['StartDateKey'] else '',
+                'end_date_key': r['EndDateKey'],
+                'end_date_formatted': format_date(r['EndDateKey']) if r['EndDateKey'] else '',
+            })
+
+        # --- Related exceptions ---
+        exceptions = conn.execute(text("""
+            SELECT MessageType, Details, Priority, DateKey
+            FROM t_MRPExceptions
+            WHERE PlanningNumber = :rid AND ProductID = :pid
+              AND (DateKey = :dk OR DateKey IS NULL)
+            ORDER BY Priority
+        """), {'rid': run_id, 'pid': product_id, 'dk': date_key}).mappings().all()
+
+        po_action_types = ('RescheduleIn', 'RescheduleOut',
+                           'CancelSuggested', 'ExpediteSuggested')
+
+        def _build_exception(e):
+            details = e['Details'] or ''
+            m = re.search(r'Shortage of\s+([0-9]+(?:\.[0-9]+)?)\s+units', details, re.IGNORECASE)
+            item = {
+                'type': e['MessageType'],
+                'details': e['Details'],
+                'priority': e['Priority'],
+                'date_key': e['DateKey'],
+                'date_formatted': format_date(e['DateKey']) if e['DateKey'] else '',
+                'quantity': float(m.group(1)) if m else None,
+            }
+            # PO-action exceptions carry a structured JSON payload in Details.
+            if e['MessageType'] in po_action_types and details.strip().startswith('{'):
+                try:
+                    item['meta'] = json.loads(details)
+                except Exception:
+                    item['meta'] = None
+            return item
+
+        exception_list = []
+        seen_exceptions = set()
+        for e in exceptions:
+            exception_list.append(_build_exception(e))
+            seen_exceptions.add((e['MessageType'], e['Details'], e['DateKey']))
+
+        # PO actions may be recorded against a different date key (for example a
+        # cancel suggestion for a product with no planned order), so also surface
+        # product-level PO actions for this run.
+        po_action_rows = conn.execute(text("""
+            SELECT MessageType, Details, Priority, DateKey
+            FROM t_MRPExceptions
+            WHERE PlanningNumber = :rid AND ProductID = :pid
+              AND MessageType IN ('RescheduleIn','RescheduleOut',
+                                  'CancelSuggested','ExpediteSuggested')
+            ORDER BY Priority
+        """), {'rid': run_id, 'pid': product_id}).mappings().all()
+        for e in po_action_rows:
+            key = (e['MessageType'], e['Details'], e['DateKey'])
+            if key in seen_exceptions:
+                continue
+            exception_list.append(_build_exception(e))
+            seen_exceptions.add(key)
+
+    total_onhand = sum(x['qty'] for x in supply['on_hand'])
+    total_po_qty = sum(x['qty'] for x in supply['open_pos'])
+    total_mo_qty = sum(x['qty'] for x in supply['production_orders'])
+    gross = float(po['GrossRequirement'] or 0)
+    receipt = float(po['PlannedOrderReceipts'] or 0)
+    safety = float(po['SafetyStock'] or 0) if po['SafetyStock'] is not None else 0.0
+
+    lead_days = int(po['ProcurementLeadTimeDays'] or 0)
+    release_key = po['ReleaseDateKey']
+    receipt_key = date_key
+
+    netting = {
+        'gross_demand': gross,
+        'on_hand': total_onhand,
+        'scheduled_receipts_po': total_po_qty,
+        'scheduled_receipts_mo': total_mo_qty,
+        'safety_stock': safety,
+        'net_requirement': max(0, gross - total_onhand - total_po_qty - total_mo_qty + safety),
+        'planned_order_receipts': receipt,
+    }
+
+    return jsonify({
+        'success': True,
+        'planned_order': {
+            'rowid': po['rowid'],
+            'run_id': run_id,
+            'product_id': product_id,
+            'product_name': po['ProductName'] or product_id,
+            'product_name_local': po['ProductNameLocal'],
+            'receipt_date_key': receipt_key,
+            'receipt_date_formatted': format_date(receipt_key) if receipt_key else '',
+            'release_date_key': release_key,
+            'release_date_formatted': format_date(release_key) if release_key else '',
+            'order_type': po['OrderType'],
+            'gross_requirement': gross,
+            'planned_order_receipts': receipt,
+            'planned_order_releases': float(po['PlannedOrderReleases'] or 0),
+            'currency': po['Currency'],
+            'unit_price': float(po['UnitPrice']) if po['UnitPrice'] is not None else None,
+            'fx_rate': float(po['FXRate']) if po['FXRate'] is not None else None,
+            'bom_level': po['BOMLevel'],
+            'lead_days': lead_days,
+            'min_order_qty': float(po['MinOrderQty']) if po['MinOrderQty'] is not None else None,
+            'batch_size': float(po['BatchSize']) if po['BatchSize'] is not None else None,
+            'safety_stock': safety,
+            'procurement_type': po['ProcurementType'],
+            # --- Override fields (Part 1C) ---
+            'is_overridden': bool(po['IsOverridden']) if po.get('IsOverridden') is not None else False,
+            'override_reason': po.get('OverrideReason'),
+            'overridden_by': po.get('OverriddenBy'),
+            'overridden_at': po['OverriddenAt'].isoformat() if po.get('OverriddenAt') else None,
+        },
+        'demand_sources': demand_sources,
+        'supply': supply,
+        'netting': netting,
+        'exceptions': exception_list,
+        'poh_timeline': poh_timeline,
+    })
+
+
+
+
+@api_bp.route('/material-planning/planned-order/<int:rowid>/bom-tree', methods=['GET'])
+@login_required
+def planned_order_bom_tree(rowid):
+    """Return the cascaded BOM tree for a planned order row.
+
+    t_BOM has two nvarchar date columns (EffectivityDateKey and EffectiveDateKey);
+    a row is effective when both populated columns are on/before today.
+    """
+    tenant_id = _tenant_id()
+    today = datetime.now().strftime('%Y%m%d')
+    lang = session.get('lang', 'en')
+    engine = get_engine()
+
+    def _to_float(value, default=0.0):
+        if value is None:
+            return default
+        try:
+            text_value = str(value).strip()
+            if not text_value:
+                return default
+            return float(text_value)
+        except (TypeError, ValueError):
+            return default
+
+    def _to_int(value, default=0):
+        if value is None:
+            return default
+        try:
+            text_value = str(value).strip()
+            if not text_value:
+                return default
+            return int(float(text_value))
+        except (TypeError, ValueError):
+            return default
+
+    def _procurement_type(raw):
+        """Mirror MRPEngine._get_parameters_map: Purchased/Buy/Buyed/External → 'Purchase', else 'Manufacturing'."""
+        s = (raw or '').strip().lower()
+        return 'Purchase' if s in ('purchased', 'buy', 'buyed', 'external') else 'Manufacturing'
+
+    with engine.connect() as conn:
+        po = conn.execute(text("""
+            SELECT r.rowid, r.RunID, r.ProductID, r.DateKey, r.ReleaseDateKey,
+                   r.GrossRequirement, r.PlannedOrderReceipts, r.OrderType, r.BOMLevel,
+                   p.descEnglish AS ProductName, p.descFarsi AS ProductNameLocal
+            FROM t_MRPRunResults r
+            LEFT JOIN t_Product p ON p.ProductId = r.ProductID
+            WHERE r.rowid = :rid
+        """), {'rid': rowid}).mappings().first()
+
+        if not po:
+            return jsonify({'error': 'Planned order not found'}), 404
+
+        run_id = po['RunID']
+        product_id = po['ProductID']
+
+        owned = conn.execute(text("""
+            SELECT 1 FROM t_PlanningRuns
+            WHERE PlanningNumber = :rid AND (TenantID = :tid OR :tid = 0)
+        """), {'rid': run_id, 'tid': tenant_id}).first()
+        if not owned:
+            return jsonify({'error': 'Run not found for this tenant'}), 404
+
+        # Probe t_BOM for a TenantID column so the tenant predicate is only
+        # added when the column actually exists (avoids 500 on older schemas).
+        try:
+            bom_cols = {r[0] for r in conn.execute(text("""
+                SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+                WHERE TABLE_NAME = 't_BOM'
+            """)).fetchall()}
+        except Exception:
+            bom_cols = set()
+        bom_has_tenant = 'TenantID' in bom_cols
+
+        def _onhand_for(prod_id):
+            """Current on-hand qty for a component (fallback to 0 on any error)."""
+            try:
+                v = conn.execute(text("""
+                    SELECT ISNULL(SUM(CAST(Qty AS DECIMAL(18,4))), 0)
+                    FROM t_InventoryOnHand
+                    WHERE ProductID = :pid AND (TenantID = :tid OR :tid = 0)
+                """), {'pid': prod_id, 'tid': tenant_id}).scalar()
+                return float(v or 0)
+            except Exception:
+                try:
+                    v = conn.execute(text("""
+                        SELECT ISNULL(SUM(CAST(Qty AS DECIMAL(18,4))), 0)
+                        FROM t_InventoryOnHand WHERE ProductID = :pid
+                    """), {'pid': prod_id}).scalar()
+                    return float(v or 0)
+                except Exception:
+                    return 0.0
+
+        stats = {'node_count': 0, 'max_depth': 0, 'cycles': 0}
+
+        def build_children(parent_id, parent_qty, depth, visited):
+            if depth >= 12:
+                return []
+
+            tenant_clause = "AND (b.TenantID = :tid OR :tid = 0)" if bom_has_tenant else ""
+            sql = f"""
+                SELECT b.BOMId, b.ComponentProductID, b.Quantity, b.ScrapFactor,
+                       b.BOMLevel, b.EffectiveDateKey, b.EffectivityDateKey,
+                       b.ObsoleteDateKey,
+                       p.descEnglish AS ComponentName, p.descFarsi AS ComponentNameLocal,
+                       p.ProcurementType AS ComponentProcurementType
+                FROM t_BOM b
+                LEFT JOIN t_Product p ON p.ProductId = b.ComponentProductID
+                WHERE b.ParentProductID = :parent_id
+                  AND (b.IsActive = '1' OR b.IsActive IS NULL)
+                  AND (b.EffectivityDateKey IS NULL OR b.EffectivityDateKey <= :today)
+                  AND (b.EffectiveDateKey IS NULL OR b.EffectiveDateKey <= :today)
+                  AND (b.ObsoleteDateKey IS NULL OR b.ObsoleteDateKey = '' OR b.ObsoleteDateKey > :today)
+                  {tenant_clause}
+                ORDER BY COALESCE(TRY_CAST(b.BOMLevel AS INT), 0), b.BOMId
+            """
+            qparams = {'parent_id': parent_id, 'today': today}
+            if bom_has_tenant:
+                qparams['tid'] = tenant_id
+            rows = conn.execute(text(sql), qparams).mappings().all()
+
+            nodes = []
+            for row in rows:
+                try:
+                    bom_level = int(row['BOMLevel'] or 0)
+                except (TypeError, ValueError):
+                    bom_level = 0
+                if bom_level >= 12:
+                    continue
+
+                comp_id = row['ComponentProductID']
+                qty = _to_float(row['Quantity'], 0.0)
+                scrap = _to_float(row['ScrapFactor'], 0.0)
+                req_qty = parent_qty * qty * (1.0 + scrap / 100.0)
+
+                name_en = row['ComponentName'] or comp_id
+                name_local = row['ComponentNameLocal'] or name_en
+                display_name = name_local if lang == 'fa' else name_en
+
+                stats['node_count'] += 1
+                if depth + 1 > stats['max_depth']:
+                    stats['max_depth'] = depth + 1
+
+                if comp_id in visited:
+                    stats['cycles'] += 1
+                    children = []
+                else:
+                    children = build_children(comp_id, req_qty, depth + 1, visited | {comp_id})
+
+                onhand = _onhand_for(comp_id)
+                shortage_flag = req_qty > onhand + 1e-9
+
+                nodes.append({
+                    'bom_id': row['BOMId'],
+                    'component_id': comp_id,
+                    'product_id': comp_id,
+                    'name': display_name,
+                    'product_name': display_name,
+                    'product_name_en': name_en,
+                    'product_name_local': name_local,
+                    'quantity': qty,
+                    'required_quantity': req_qty,
+                    # The JS `_renderBomTree` reads `planned_quantity` for the
+                    # qty label. Mirror required_quantity into that field.
+                    'planned_quantity': req_qty,
+                    'scrap_factor': scrap,
+                    'bom_level': bom_level,
+                    'level': bom_level if bom_level > 0 else depth + 1,
+                    'effectivity_date': row['EffectivityDateKey'],
+                    'effective_date': row['EffectiveDateKey'],
+                    'obsolete_date': row['ObsoleteDateKey'],
+                    'order_type': _procurement_type(row['ComponentProcurementType']),
+                    'shortage_flag': shortage_flag,
+                    'estimated': False,
+                    'children': children,
+                })
+            return nodes
+
+        root_name_en = po['ProductName'] or product_id
+        root_name_local = po['ProductNameLocal'] or root_name_en
+        root_display = root_name_local if lang == 'fa' else root_name_en
+        root_qty = _to_float(po['PlannedOrderReceipts'], 0.0) or _to_float(po['GrossRequirement'], 1.0) or 1.0
+        root_children = build_children(product_id, root_qty, 0, {product_id})
+
+        root_onhand = _onhand_for(product_id)
+        root_shortage = root_qty > root_onhand + 1e-9
+
+        root_node = {
+            'component_id': product_id,
+            'product_id': product_id,
+            'name': root_display,
+            'product_name': root_display,
+            'product_name_en': root_name_en,
+            'product_name_local': root_name_local,
+            'quantity': root_qty,
+            'required_quantity': root_qty,
+            'planned_quantity': root_qty,
+            'scrap_factor': 0.0,
+            'bom_level': 0,
+            'level': 0,
+            'order_type': po['OrderType'],
+            'shortage_flag': root_shortage,
+            'estimated': False,
+            'children': root_children,
+        }
+
+        return jsonify({
+            'success': True,
+            'planned_order': {
+                'rowid': po['rowid'],
+                'run_id': run_id,
+                'product_id': product_id,
+                'product_name': root_name_en,
+                'product_name_local': root_name_local,
+                'date_key': po['DateKey'],
+                'release_date_key': po['ReleaseDateKey'],
+                'order_type': po['OrderType'],
+                'gross_requirement': _to_float(po['GrossRequirement'], 0.0),
+                'planned_order_receipts': _to_float(po['PlannedOrderReceipts'], 0.0),
+                'bom_level': _to_int(po['BOMLevel'], 0),
+            },
+            'tree': {
+                'root': root_node,
+                'max_depth': stats['max_depth'],
+                'node_count': stats['node_count'],
+                'cycles_skipped': stats['cycles'],
+            },
+        })
+
+# ============================================================================
+# SCENARIO ANALYSIS — compare two MRP runs (baseline vs simulation)
+# ============================================================================
+
+@api_bp.route('/scenario-analysis/compare-runs', methods=['GET'])
+@login_required
+def scenario_compare_runs():
+    """Compare two MRP runs — baseline vs simulation.
+    Query: ?base_run_id=BASE-001&sim_run_id=SIM-...
+    Returns: KPI deltas, item deltas, monthly cash deltas, exception deltas.
+    """
+    from app.core.date_helpers import format_date
+
+    base_id = request.args.get('base_run_id', '').strip()
+    sim_id = request.args.get('sim_run_id', '').strip()
+    tenant_id = _tenant_id()
+
+    if not base_id or not sim_id:
+        return jsonify({'error': 'base_run_id and sim_run_id are required'}), 400
+
+    engine = get_engine()
+    with engine.connect() as conn:
+        # Validate both runs exist and belong to this tenant
+        for rid in (base_id, sim_id):
+            owned = conn.execute(text("""
+                SELECT 1 FROM t_PlanningRuns
+                WHERE PlanningNumber = :rid AND (TenantID = :tid OR :tid = 0)
+            """), {'rid': rid, 'tid': tenant_id}).first()
+            if not owned:
+                return jsonify({'error': f'Run {rid} not found for this tenant'}), 404
+
+        # ---- KPI per run ----
+        def run_kpis(rid):
+            row = conn.execute(text("""
+                SELECT
+                    SUM(CASE WHEN h.Status NOT IN ('Closed','Canceled','Cancelled')
+                             THEN fx_order.ConvertedAmount ELSE 0 END) AS committed_open,
+                    SUM(CASE WHEN h.Status NOT IN ('Closed','Canceled','Cancelled')
+                             THEN fx_today.ConvertedAmount ELSE 0 END) AS current_open,
+                    SUM(fx_order.ConvertedAmount) AS committed_all,
+                    COUNT(*) AS po_count
+                FROM dbo.v_PurchaseOrdersUnified h
+                OUTER APPLY (
+                    SELECT
+                        CASE WHEN h.Currency = 'IRR' OR h.Currency IS NULL
+                             THEN ISNULL(CAST(h.TotalAmount AS DECIMAL(38,4)), 0)
+                             ELSE ISNULL(CAST(h.TotalAmount AS DECIMAL(38,4)), 0) *
+                                  ISNULL(CAST((SELECT TOP 1 RateToIRR FROM dbo.stg_Rahkaran_CurrencyRate
+                                               WHERE CurrencyRef = h.Currency
+                                                 AND RateDateKey <= ISNULL(h.OrderDateKey, :today)
+                                                 AND TenantID = h.TenantID
+                                               ORDER BY RateDateKey DESC) AS DECIMAL(38,6)), 1)
+                        END AS ConvertedAmount
+                ) fx_order
+                OUTER APPLY (
+                    SELECT
+                        CASE WHEN h.Currency = 'IRR' OR h.Currency IS NULL
+                             THEN ISNULL(CAST(h.TotalAmount AS DECIMAL(38,4)), 0)
+                             ELSE ISNULL(CAST(h.TotalAmount AS DECIMAL(38,4)), 0) *
+                                  ISNULL(CAST((SELECT TOP 1 RateToIRR FROM dbo.stg_Rahkaran_CurrencyRate
+                                               WHERE CurrencyRef = h.Currency
+                                                 AND RateDateKey <= :today
+                                                 AND TenantID = h.TenantID
+                                               ORDER BY RateDateKey DESC) AS DECIMAL(38,6)), 1)
+                        END AS ConvertedAmount
+                ) fx_today
+                WHERE (h.TenantID = :tid OR :tid = 0)
+            """), {'tid': tenant_id, 'today': int(datetime.now().strftime('%Y%m%d'))}).mappings().first()
+            # NOTE: the above reads from PurchaseOrders table — not per-run.
+            # For per-run view we use t_MRPRunResults below instead.
+            return row
+
+        # ---- Use t_MRPRunResults for per-run planned demand ----
+        def results_summary(rid):
+            row = conn.execute(text("""
+                SELECT
+                    COUNT(*) AS planned_orders,
+                    SUM(CAST(PlannedOrderReceipts AS DECIMAL(18,4))) AS total_qty,
+                    SUM(CAST(PlannedOrderReceipts AS DECIMAL(18,4))
+                        * ISNULL(CAST(UnitPrice AS DECIMAL(18,4)), 0)
+                        * ISNULL(CAST(FXRate AS DECIMAL(18,6)), 1)) AS total_spend_irr
+                FROM t_MRPRunResults
+                WHERE RunID = :rid AND OrderType = 'Purchase'
+            """), {'rid': rid}).mappings().first()
+            return {
+                'planned_orders': int(row['planned_orders'] or 0),
+                'total_qty': float(row['total_qty'] or 0),
+                'total_spend_irr': float(row['total_spend_irr'] or 0),
+            }
+
+        base_summary = results_summary(base_id)
+        sim_summary = results_summary(sim_id)
+
+        # ---- Item-level deltas (full outer join on ProductID) ----
+        item_rows = conn.execute(text("""
+            WITH base AS (
+                SELECT ProductID,
+                       SUM(CAST(PlannedOrderReceipts AS DECIMAL(18,4))) AS qty,
+                       SUM(CAST(PlannedOrderReceipts AS DECIMAL(18,4))
+                           * ISNULL(CAST(UnitPrice AS DECIMAL(18,4)), 0)
+                           * ISNULL(CAST(FXRate AS DECIMAL(18,6)), 1)) AS spend_irr
+                FROM t_MRPRunResults
+                WHERE RunID = :base AND OrderType = 'Purchase'
+                GROUP BY ProductID
+            ),
+            sim AS (
+                SELECT ProductID,
+                       SUM(CAST(PlannedOrderReceipts AS DECIMAL(18,4))) AS qty,
+                       SUM(CAST(PlannedOrderReceipts AS DECIMAL(18,4))
+                           * ISNULL(CAST(UnitPrice AS DECIMAL(18,4)), 0)
+                           * ISNULL(CAST(FXRate AS DECIMAL(18,6)), 1)) AS spend_irr
+                FROM t_MRPRunResults
+                WHERE RunID = :sim AND OrderType = 'Purchase'
+                GROUP BY ProductID
+            )
+            SELECT COALESCE(b.ProductID, s.ProductID) AS ProductID,
+                   ISNULL(p.descEnglish, COALESCE(b.ProductID, s.ProductID)) AS ProductName,
+                   ISNULL(p.descFarsi, COALESCE(b.ProductID, s.ProductID))   AS ProductNameLocal,
+                   ISNULL(b.qty, 0) AS base_qty,
+                   ISNULL(s.qty, 0) AS sim_qty,
+                   ISNULL(b.spend_irr, 0) AS base_spend,
+                   ISNULL(s.spend_irr, 0) AS sim_spend
+            FROM base b
+            FULL OUTER JOIN sim s ON b.ProductID = s.ProductID
+            LEFT JOIN t_Product p ON p.ProductId = COALESCE(b.ProductID, s.ProductID)
+            ORDER BY ABS(ISNULL(s.spend_irr, 0) - ISNULL(b.spend_irr, 0)) DESC
+        """), {'base': base_id, 'sim': sim_id}).mappings().all()
+
+        item_deltas = []
+        for r in item_rows:
+            base_q = float(r['base_qty'] or 0)
+            sim_q = float(r['sim_qty'] or 0)
+            base_v = float(r['base_spend'] or 0)
+            sim_v = float(r['sim_spend'] or 0)
+            if abs(sim_q - base_q) < 0.0001 and abs(sim_v - base_v) < 1:
+                continue
+            item_deltas.append({
+                'product_id': r['ProductID'],
+                'product_name': r['ProductName'],
+                'product_name_local': r['ProductNameLocal'],
+                'base_qty': base_q,
+                'sim_qty': sim_q,
+                'delta_qty': sim_q - base_q,
+                'base_spend_irr': base_v,
+                'sim_spend_irr': sim_v,
+                'delta_spend_irr': sim_v - base_v,
+            })
+
+        # ---- Monthly cash-flow delta (by ReleaseDateKey) ----
+        month_rows = conn.execute(text("""
+            WITH base AS (
+                SELECT CONVERT(date, CAST(ReleaseDateKey AS varchar(8)), 112) AS d,
+                       SUM(CAST(PlannedOrderReceipts AS DECIMAL(18,4))
+                           * ISNULL(CAST(UnitPrice AS DECIMAL(18,4)), 0)
+                           * ISNULL(CAST(FXRate AS DECIMAL(18,6)), 1)) AS spend_irr
+                FROM t_MRPRunResults
+                WHERE RunID = :base AND OrderType = 'Purchase'
+                  AND ReleaseDateKey IS NOT NULL
+                GROUP BY CONVERT(date, CAST(ReleaseDateKey AS varchar(8)), 112)
+            ),
+            sim AS (
+                SELECT CONVERT(date, CAST(ReleaseDateKey AS varchar(8)), 112) AS d,
+                       SUM(CAST(PlannedOrderReceipts AS DECIMAL(18,4))
+                           * ISNULL(CAST(UnitPrice AS DECIMAL(18,4)), 0)
+                           * ISNULL(CAST(FXRate AS DECIMAL(18,6)), 1)) AS spend_irr
+                FROM t_MRPRunResults
+                WHERE RunID = :sim AND OrderType = 'Purchase'
+                  AND ReleaseDateKey IS NOT NULL
+                GROUP BY CONVERT(date, CAST(ReleaseDateKey AS varchar(8)), 112)
+            )
+            SELECT FORMAT(COALESCE(b.d, s.d), 'yyyy-MM') AS month,
+                   ISNULL(b.spend_irr, 0) AS base_spend,
+                   ISNULL(s.spend_irr, 0) AS sim_spend
+            FROM base b
+            FULL OUTER JOIN sim s ON b.d = s.d
+            ORDER BY month
+        """), {'base': base_id, 'sim': sim_id}).mappings().all()
+
+        monthly_delta = []
+        cumulative_base = 0.0
+        cumulative_sim = 0.0
+        for r in month_rows:
+            base_spend = float(r['base_spend'] or 0)
+            sim_spend = float(r['sim_spend'] or 0)
+            cumulative_base += base_spend
+            cumulative_sim += sim_spend
+
+            month_key = str(r['month'] or '')
+            try:
+                first_day_key = int(month_key.replace('-', '') + '01') if month_key else None
+            except (TypeError, ValueError):
+                first_day_key = None
+            label_en = (format_date(first_day_key, calendar='gregorian') or month_key)[:7] if first_day_key else month_key
+            label_fa = (format_date(first_day_key, calendar='persian') or month_key)[:7] if first_day_key else month_key
+
+            monthly_delta.append({
+                'month': r['month'],
+                'month_label_en': label_en,
+                'month_label_fa': label_fa,
+                'base_spend_irr': base_spend,
+                'sim_spend_irr': sim_spend,
+                'delta_spend_irr': sim_spend - base_spend,
+                'cumulative_base_irr': cumulative_base,
+                'cumulative_sim_irr': cumulative_sim,
+            })
+
+        # ---- Exception delta ----
+        exc_base = conn.execute(text("""
+            SELECT MessageType, COUNT(*) AS cnt
+            FROM t_MRPExceptions WHERE PlanningNumber = :rid
+            GROUP BY MessageType
+        """), {'rid': base_id}).mappings().all()
+        exc_sim = conn.execute(text("""
+            SELECT MessageType, COUNT(*) AS cnt
+            FROM t_MRPExceptions WHERE PlanningNumber = :rid
+            GROUP BY MessageType
+        """), {'rid': sim_id}).mappings().all()
+
+        base_exc = {r['MessageType']: int(r['cnt']) for r in exc_base}
+        sim_exc = {r['MessageType']: int(r['cnt']) for r in exc_sim}
+        all_types = set(base_exc.keys()) | set(sim_exc.keys())
+        exception_delta = [{
+            'type': t,
+            'base_count': base_exc.get(t, 0),
+            'sim_count': sim_exc.get(t, 0),
+            'delta_count': sim_exc.get(t, 0) - base_exc.get(t, 0),
+        } for t in sorted(all_types)]
+
+    # ---- Build response ----
+    return jsonify({
+        'success': True,
+        'base_run': {**base_summary, 'run_id': base_id},
+        'sim_run': {**sim_summary, 'run_id': sim_id},
+        'delta': {
+            'planned_orders': sim_summary['planned_orders'] - base_summary['planned_orders'],
+            'total_qty': sim_summary['total_qty'] - base_summary['total_qty'],
+            'total_spend_irr': sim_summary['total_spend_irr'] - base_summary['total_spend_irr'],
+        },
+        'item_deltas': item_deltas,
+        'monthly_delta': monthly_delta,
+        'exception_delta': exception_delta,
+    })
+
+
+@api_bp.route('/scenario-analysis/shortage-gantt', methods=['GET'])
+@login_required
+def scenario_shortage_gantt():
+    """Shortage timeline for a baseline-vs-simulation comparison.
+
+    Query: ?base_run_id=BASE&sim_run_id=SIM
+    Returns monthly columns and per-product shortage windows (purchase orders
+    with planned receipts in the simulation run).
+    """
+    import re
+    from app.core.date_helpers import format_date
+
+    base_id = request.args.get('base_run_id', '').strip()
+    sim_id = request.args.get('sim_run_id', '').strip()
+    tenant_id = _tenant_id()
+
+    if not base_id or not sim_id:
+        return jsonify({'error': 'base_run_id and sim_run_id are required'}), 400
+
+    engine = get_engine()
+    with engine.connect() as conn:
+        # Validate both runs exist and belong to this tenant
+        for rid in (base_id, sim_id):
+            owned = conn.execute(text("""
+                SELECT 1 FROM t_PlanningRuns
+                WHERE PlanningNumber = :rid AND (TenantID = :tid OR :tid = 0)
+            """), {'rid': rid, 'tid': tenant_id}).first()
+            if not owned:
+                return jsonify({'error': f'Run {rid} not found for this tenant'}), 404
+
+        # Monthly range: all simulation result rows (not only purchase rows)
+        range_row = conn.execute(text("""
+            SELECT MIN(TRY_CAST(DateKey AS int)) AS min_key,
+                   MAX(TRY_CAST(DateKey AS int)) AS max_key
+            FROM t_MRPRunResults
+            WHERE RunID = :sim AND TRY_CAST(DateKey AS int) IS NOT NULL
+        """), {'sim': sim_id}).mappings().first()
+
+        product_rows = conn.execute(text("""
+            SELECT s.ProductID,
+                   p.descEnglish AS ProductName,
+                   p.descFarsi AS ProductNameLocal,
+                   s.start_key,
+                   s.end_key,
+                   s.release_key,
+                   s.total_qty,
+                   CASE WHEN b.ProductID IS NULL THEN 1 ELSE 0 END AS is_new
+            FROM (
+                SELECT r.ProductID,
+                       MIN(TRY_CAST(r.DateKey AS int)) AS start_key,
+                       MAX(TRY_CAST(r.DateKey AS int)) AS end_key,
+                       MIN(r.ReleaseDateKey) AS release_key,
+                       SUM(CAST(r.PlannedOrderReceipts AS DECIMAL(18,4))) AS total_qty
+                FROM t_MRPRunResults r
+                WHERE r.RunID = :sim
+                  AND r.OrderType = 'Purchase'
+                  AND TRY_CAST(r.PlannedOrderReceipts AS DECIMAL(18,4)) > 0
+                  AND TRY_CAST(r.DateKey AS int) IS NOT NULL
+                GROUP BY r.ProductID
+            ) s
+            LEFT JOIN t_Product p ON p.ProductId = s.ProductID
+            LEFT JOIN (
+                SELECT DISTINCT r.ProductID
+                FROM t_MRPRunResults r
+                WHERE r.RunID = :base
+                  AND r.OrderType = 'Purchase'
+                  AND TRY_CAST(r.PlannedOrderReceipts AS DECIMAL(18,4)) > 0
+            ) b ON b.ProductID = s.ProductID
+            ORDER BY s.start_key, s.ProductID
+        """), {'sim': sim_id, 'base': base_id}).mappings().all()
+
+        # Shortage quantities from exceptions (more precise than planned qty)
+        exc_rows = conn.execute(text("""
+            SELECT ProductID, Details
+            FROM t_MRPExceptions
+            WHERE PlanningNumber = :sim AND MessageType = 'Shortage'
+        """), {'sim': sim_id}).mappings().all()
+        shortage_exc_qty = {}
+        for e in exc_rows:
+            m = re.search(r'Shortage of\s+([0-9]+(?:\.[0-9]+)?)\s+units', e['Details'] or '', re.IGNORECASE)
+            if m:
+                pid = e['ProductID']
+                shortage_exc_qty[pid] = shortage_exc_qty.get(pid, 0.0) + float(m.group(1))
+
+    # ---- Months array ----
+    months = []
+    min_key = int(range_row['min_key']) if range_row and range_row['min_key'] is not None else None
+    max_key = int(range_row['max_key']) if range_row and range_row['max_key'] is not None else None
+    if not min_key or not max_key:
+        if product_rows:
+            min_key = min(int(r['start_key']) for r in product_rows)
+            max_key = max(int(r['end_key']) for r in product_rows)
+    if min_key and max_key:
+        y, m = min_key // 10000, (min_key // 100) % 100
+        end_y, end_m = max_key // 10000, (max_key // 100) % 100
+        while (y < end_y) or (y == end_y and m <= end_m):
+            first_day_key = y * 10000 + m * 100 + 1
+            label_en = f"{y:04d}-{m:02d}"
+            label_fa = (format_date(first_day_key, calendar='persian') or '')[:7] or f"{y:04d}/{m:02d}"
+            months.append({
+                'month': label_en,
+                'month_label_en': label_en,
+                'month_label_fa': label_fa,
+            })
+            m += 1
+            if m > 12:
+                m = 1
+                y += 1
+
+    # ---- Product rows ----
+    products = []
+    for r in product_rows:
+        start_key = int(r['start_key'])
+        end_key = int(r['end_key'])
+        release_key = int(r['release_key']) if r['release_key'] is not None else None
+        total_qty = float(r['total_qty'] or 0)
+        qty_missing = shortage_exc_qty.get(r['ProductID'], total_qty)
+        product_name = r['ProductName'] or r['ProductID']
+        product_name_local = r['ProductNameLocal'] or product_name
+
+        try:
+            s_date = datetime.strptime(str(start_key), '%Y%m%d')
+            e_date = datetime.strptime(str(end_key), '%Y%m%d')
+            weeks_short = max(1, int((e_date - s_date).days / 7))
+        except Exception:
+            weeks_short = 1
+
+        products.append({
+            'product_id': r['ProductID'],
+            'product_name': product_name,
+            'product_name_local': product_name_local,
+            'shortage_start_key': start_key,
+            'shortage_start_formatted_en': format_date(start_key, calendar='gregorian') if start_key else '',
+            'shortage_start_formatted_fa': format_date(start_key, calendar='persian') if start_key else '',
+            'shortage_end_key': end_key,
+            'shortage_end_formatted_en': format_date(end_key, calendar='gregorian') if end_key else '',
+            'shortage_end_formatted_fa': format_date(end_key, calendar='persian') if end_key else '',
+            'release_date_key': release_key,
+            'release_date_formatted_en': format_date(release_key, calendar='gregorian') if release_key else '',
+            'release_date_formatted_fa': format_date(release_key, calendar='persian') if release_key else '',
+            'quantity_missing': float(qty_missing),
+            'quantity_available': 0.0,
+            'is_new_shortage': bool(r['is_new']),
+            'weeks_short': weeks_short,
+        })
+
+    return jsonify({
+        'success': True,
+        'months': months,
+        'products': products,
+    })
+
+
+@api_bp.route('/scenario-analysis/item-detail', methods=['GET'])
+@login_required
+def scenario_item_detail():
+    """Per-item drill-down for a base-vs-simulation scenario comparison.
+
+    Query: ?base_run_id=BASE-001&sim_run_id=SIM-...&product_id=PROD-001
+    Returns base/sim demand sources (aggregated from pegging across all dates)
+    plus added/removed demand and current supply context for the item.
+    """
+    base_id = request.args.get('base_run_id', '').strip()
+    sim_id = request.args.get('sim_run_id', '').strip()
+    product_id = request.args.get('product_id', '').strip()
+    tenant_id = _tenant_id()
+
+    if not base_id or not sim_id or not product_id:
+        return jsonify({'error': 'base_run_id, sim_run_id and product_id are required'}), 400
+
+    engine = get_engine()
+    with engine.connect() as conn:
+        # Validate both runs exist and belong to this tenant
+        for rid in (base_id, sim_id):
+            owned = conn.execute(text("""
+                SELECT 1 FROM t_PlanningRuns
+                WHERE PlanningNumber = :rid AND (TenantID = :tid OR :tid = 0)
+            """), {'rid': rid, 'tid': tenant_id}).first()
+            if not owned:
+                return jsonify({'error': f'Run {rid} not found for this tenant'}), 404
+
+        # ---- Product info ----
+        prod = conn.execute(text("""
+            SELECT TOP 1 ProductId, descEnglish, descFarsi
+            FROM t_Product WHERE ProductId = :pid
+        """), {'pid': product_id}).mappings().first()
+        product_name = (prod['descEnglish'] if prod and prod['descEnglish'] else product_id)
+        product_name_local = (prod['descFarsi'] if prod else None)
+
+        # ---- Demand sources per run (pegging aggregated across all dates) ----
+        def load_demand_sources(run_id):
+            pegs = conn.execute(text("""
+                SELECT pg.SourceSOID, pg.SourceProjectID,
+                       SUM(CAST(pg.Quantity AS DECIMAL(18,4))) AS Quantity,
+                       MIN(pg.BOMLevel) AS BOMLevel
+                FROM t_MRPPegging pg
+                WHERE pg.RunID = :rid AND pg.ProductID = :pid
+                GROUP BY pg.SourceSOID, pg.SourceProjectID
+                ORDER BY pg.SourceSOID, pg.SourceProjectID
+            """), {'rid': run_id, 'pid': product_id}).mappings().all()
+
+            sources = []
+            for p in pegs:
+                so_info = {}
+                if p['SourceSOID']:
+                    so = conn.execute(text("""
+                        SELECT TOP 1 SONumber, CustomerRef, PriorityRating, DeliveryDateKey
+                        FROM stg_Rahkaran_SalesOrder WHERE SONumber = :so
+                    """), {'so': p['SourceSOID']}).mappings().first()
+                    if so:
+                        so_info = dict(so)
+                proj_info = {}
+                if p['SourceProjectID']:
+                    proj = conn.execute(text("""
+                        SELECT TOP 1 OpportunityID, OpportunityName, Stage,
+                               TRY_CAST(Probability AS INT) AS Probability,
+                               ExpectedCloseDateKey
+                        FROM t_Opportunity WHERE OpportunityID = :proj
+                    """), {'proj': p['SourceProjectID']}).mappings().first()
+                    if proj:
+                        proj_info = dict(proj)
+                sources.append({
+                    'source_so_id': p['SourceSOID'],
+                    'source_project_id': p['SourceProjectID'],
+                    'quantity': float(p['Quantity'] or 0),
+                    'bom_level': p['BOMLevel'],
+                    'so': so_info or None,
+                    'opportunity': proj_info or None,
+                })
+            return sources
+
+        base_sources = load_demand_sources(base_id)
+        sim_sources = load_demand_sources(sim_id)
+
+        # Added = present in sim but not base; Removed = present in base but not sim
+        def source_key(src):
+            return (src.get('source_so_id') or '', src.get('source_project_id') or '')
+
+        base_keys = {source_key(s) for s in base_sources}
+        sim_keys = {source_key(s) for s in sim_sources}
+        added_demand = [s for s in sim_sources if source_key(s) not in base_keys]
+        removed_demand = [s for s in base_sources if source_key(s) not in sim_keys]
+
+        # ---- Supply context (same logic as planned_order_why) ----
+        supply = {'on_hand': [], 'open_pos': [], 'production_orders': []}
+
+        try:
+            onhand_rows = conn.execute(text("""
+                SELECT inv.WarehouseRef AS WarehouseID, inv.AvailableQty,
+                       w.Name AS WarehouseName
+                FROM stg_Rahkaran_Inventory inv
+                LEFT JOIN t_Warehouses w ON w.WarehouseID = inv.WarehouseRef
+                WHERE inv.PartRef = :pid AND inv.TenantID = :tid AND inv.AvailableQty > 0
+            """), {'pid': product_id, 'tid': tenant_id}).mappings().all()
+        except Exception:
+            onhand_rows = conn.execute(text("""
+                SELECT ioh.WarehouseID, SUM(CAST(ioh.Qty AS DECIMAL(18,4))) AS AvailableQty,
+                       w.Name AS WarehouseName
+                FROM t_InventoryOnHand ioh
+                LEFT JOIN t_Warehouses w ON w.WarehouseID = ioh.WarehouseID
+                WHERE ioh.ProductID = :pid AND (ioh.TenantID = :tid OR :tid = 0)
+                GROUP BY ioh.WarehouseID, w.Name
+            """), {'pid': product_id, 'tid': tenant_id}).mappings().all()
+        for r in onhand_rows:
+            supply['on_hand'].append({
+                'warehouse_id': r['WarehouseID'],
+                'warehouse_name': r['WarehouseName'],
+                'qty': float(r['AvailableQty'] or 0),
+            })
+
+        try:
+            po_rows = conn.execute(text("""
+                SELECT PONumber, SupplierRef, SupplierName, QtyOpen, UnitPrice,
+                       CurrencyRef, ExpectedDateKey, OrderDateKey, Status
+                FROM stg_Rahkaran_PurchaseOrder
+                WHERE PartRef = :pid AND TenantID = :tid
+                  AND QtyOpen > 0 AND Status IN ('Open','Approved')
+                  AND ExpectedDateKey IS NOT NULL
+            """), {'pid': product_id, 'tid': tenant_id}).mappings().all()
+        except Exception:
+            po_rows = []
+        for r in po_rows:
+            supply['open_pos'].append({
+                'po_number': r['PONumber'],
+                'supplier_id': r['SupplierRef'],
+                'supplier_name': r['SupplierName'],
+                'qty': float(r['QtyOpen'] or 0),
+                'unit_price': float(r['UnitPrice']) if r['UnitPrice'] is not None else None,
+                'currency': r['CurrencyRef'],
+                'expected_date_key': r['ExpectedDateKey'],
+                'order_date_key': r['OrderDateKey'],
+                'status': r['Status'],
+            })
+
+        try:
+            mo_rows = conn.execute(text("""
+                SELECT ProductionOrderId, Status, OrderQuantity, StartDateKey, EndDateKey
+                FROM t_ProductionOrder
+                WHERE ProductId = :pid AND (TenantID = :tid OR :tid = 0)
+                  AND Status IN ('Released','InProgress')
+                  AND EndDateKey IS NOT NULL
+            """), {'pid': product_id, 'tid': tenant_id}).mappings().all()
+        except Exception:
+            mo_rows = []
+        for r in mo_rows:
+            supply['production_orders'].append({
+                'production_order_id': r['ProductionOrderId'],
+                'status': r['Status'],
+                'qty': float(r['OrderQuantity'] or 0),
+                'start_date_key': r['StartDateKey'],
+                'end_date_key': r['EndDateKey'],
+            })
+
+    return jsonify({
+        'success': True,
+        'base_run_id': base_id,
+        'sim_run_id': sim_id,
+        'product_id': product_id,
+        'product_name': product_name,
+        'product_name_local': product_name_local,
+        'base_demand_sources': base_sources,
+        'sim_demand_sources': sim_sources,
+        'added_demand': added_demand,
+        'removed_demand': removed_demand,
+        'base_supply': supply,
+        'sim_supply': supply,
+    })
+
 
 # ============================================================================
 # SUBCONTRACTOR MANAGEMENT API ENDPOINTS
@@ -6882,3 +8036,484 @@ def purchasing_overview_export():
                       'SpendNative', 'SpendIRR']
         return write_csv_response(rows, fieldnames,
                                   f"purchasing_overview_{run_id}.csv")
+                                  
+                                  
+
+
+@api_bp.route('/scenario/run', methods=['POST'])
+@login_required
+def run_scenario():
+    """Run a what-if MRP scenario.
+    Body:
+      {
+        "baseline_run_id": "BASE-001",           (required — for comparison)
+        "description": "What if we accept Yazd 500kW",
+        "forecast_scenario_id": "FC-PIPELINE-ALL",  (optional)
+        "hypothetical_demand": [                 (optional — manual demand)
+          {"product_id": "PRT-PV-550", "qty": 500, "delivery_date_key": 20270615, "priority": 1}
+        ],
+        "planningHorizonDays": 180
+      }
+    Returns:
+      {"success": true, "run_id": "SIM-20261215...", "baseline_run_id": "BASE-001"}
+    """
+    data = request.get_json() or {}
+    tenant_id = _tenant_id()
+    if tenant_id == 0:
+        return jsonify({'error': 'Super Admin cannot run scenarios. Switch to a tenant first.'}), 400
+
+    baseline = data.get('baseline_run_id')
+    if not baseline:
+        return jsonify({'error': 'baseline_run_id is required'}), 400
+
+    # Simulate a run ID — Simulation mode; never pollutes live plan
+    now = datetime.now()
+    run_id = f"SIM-{now.strftime('%Y%m%d%H%M%S')}"
+
+    horizon = int(data.get('planningHorizonDays') or 180)
+    description = data.get('description') or f"Scenario based on {baseline}"
+    today_key = int(now.strftime('%Y%m%d'))
+
+    engine = get_engine()
+
+    # Insert planning run header
+    with engine.begin() as conn:
+        conn.execute(text("""
+            INSERT INTO t_PlanningRuns
+                (PlanningNumber, RunDate, IsSimulation, Priority,
+                 Description, PlanningHorizonDays,
+                 PlanningStartDateKey, PlanningEndDateKey,
+                 Status, CreatedBy, TenantID, Mode, ForecastScenarioID,
+                 BaselineRunID)
+            VALUES
+                (:pn, :date, '1', '2',
+                 :desc, :horizon,
+                 :start, :end,
+                 'Running', :user, :tid, 'Simulation', :fcsid,
+                 :baseline)
+        """), {
+            'pn': run_id,
+            'date': now.strftime('%Y-%m-%d %H:%M:%S'),
+            'desc': description,
+            'horizon': str(horizon),
+            'start': str(today_key),
+            'end': str(int((now + timedelta(days=horizon)).strftime('%Y%m%d'))),
+            'user': current_user.get_id(),
+            'tid': tenant_id,
+            'fcsid': data.get('forecast_scenario_id'),
+            'baseline': baseline,
+        })
+
+    # Launch async
+    import threading
+    try:
+        from app.services.mrp_service import run_mrp_async
+        params = {
+            'planningHorizonDays': horizon,
+            'planningStartDateKey': today_key,
+            'tenant_id': tenant_id,
+            'isSimulation': True,
+            'description': description,
+            'forecast_scenario_id': data.get('forecast_scenario_id'),
+            'hypothetical_demand': data.get('hypothetical_demand') or [],
+        }
+        thread = threading.Thread(target=run_mrp_async, args=(run_id, params, engine))
+        thread.start()
+    except Exception as e:
+        with engine.begin() as conn:
+            conn.execute(text("UPDATE t_PlanningRuns SET Status='Failed' WHERE PlanningNumber=:pn"),
+                         {'pn': run_id})
+        return jsonify({'error': str(e)}), 500
+
+    return jsonify({
+        'success': True,
+        'run_id': run_id,
+        'baseline_run_id': baseline,
+    }), 202
+    
+    
+
+@api_bp.route('/scenario-analysis/<string:run_id>', methods=['DELETE'])
+@login_required
+def delete_scenario_run(run_id):
+    """Delete a simulation run (and its results, pegging, exceptions, logs).
+    REFUSES to delete live/completed runs."""
+    tenant_id = _tenant_id()
+    if tenant_id == 0:
+        return jsonify({'error': 'Super Admin cannot delete simulations. Switch to a tenant first.'}), 400
+
+    engine = get_engine()
+    with engine.begin() as conn:
+        row = conn.execute(text("""
+            SELECT IsSimulation, Mode, Status, TenantID, Description, RunDate
+            FROM t_PlanningRuns
+            WHERE PlanningNumber = :rid
+        """), {'rid': run_id}).mappings().first()
+
+        if not row:
+            return jsonify({'error': 'Run not found'}), 404
+
+        # Tenant ownership check
+        if row['TenantID'] != tenant_id and row['TenantID'] != 0:
+            return jsonify({'error': 'Run not found for this tenant'}), 404
+
+        # Guard: only simulation runs are deletable
+        is_sim = str(row['IsSimulation'] or '0') == '1' or (row['Mode'] or '').lower() == 'simulation'
+        if not is_sim:
+            return jsonify({
+                'error': 'Only simulation runs can be deleted. Live/completed runs are part of the audit trail.'
+            }), 400
+
+        # Cascade: remove results, pegging, exceptions, logs
+        conn.execute(text("DELETE FROM t_MRPRunResults WHERE RunID = :rid"), {'rid': run_id})
+        conn.execute(text("DELETE FROM t_MRPPegging WHERE RunID = :rid"), {'rid': run_id})
+        conn.execute(text("DELETE FROM t_MRPExceptions WHERE PlanningNumber = :rid"), {'rid': run_id})
+        conn.execute(text("DELETE FROM t_RunLogs WHERE RunID = :rid"), {'rid': run_id})
+        conn.execute(text("DELETE FROM t_PlanningRuns WHERE PlanningNumber = :rid"), {'rid': run_id})
+
+    return jsonify({'success': True, 'deleted_run_id': run_id})
+    
+
+# ============================================================================
+# BOM CASCADE — planned order tree
+# ============================================================================
+
+def _build_bom_node(conn, product_id, run_id, parent_qty, bom_level, visited, today_key):
+    """Recursively build a BOM node with MRP quantities, dates, shortage flag."""
+    if product_id in visited or bom_level > 12:
+        return None
+    visited = visited | {product_id}
+
+    try:
+        prod = conn.execute(text("""
+            SELECT descEnglish, descFarsi, ProcurementType
+            FROM t_Product WHERE ProductId = :pid
+        """), {'pid': product_id}).mappings().first()
+
+        mrp = conn.execute(text("""
+            SELECT TOP 1 PlannedOrderReceipts, DateKey, ReleaseDateKey, ProjectedOnHand
+            FROM t_MRPRunResults
+            WHERE RunID = :rid AND ProductID = :pid
+            ORDER BY DateKey
+        """), {'rid': run_id, 'pid': product_id}).mappings().first()
+
+        if mrp:
+            qty = float(mrp['PlannedOrderReceipts'] or 0)
+            receipt_key = int(mrp['DateKey']) if mrp['DateKey'] else None
+            release_key = int(mrp['ReleaseDateKey']) if mrp['ReleaseDateKey'] else None
+            poh = float(mrp['ProjectedOnHand'] or 0)
+            estimated = False
+        else:
+            qty = float(parent_qty or 0)
+            receipt_key = None
+            release_key = None
+            poh = 0.0
+            estimated = True
+
+        shortage = False
+        if receipt_key:
+            ex = conn.execute(text("""
+                SELECT 1 FROM t_MRPExceptions
+                WHERE PlanningNumber = :rid AND ProductID = :pid
+                  AND MessageType = 'Shortage' AND DateKey = :dk
+            """), {'rid': run_id, 'pid': product_id, 'dk': receipt_key}).first()
+            shortage = ex is not None
+
+        ptype = (prod['ProcurementType'] if prod else '') or ''
+        order_type = 'Purchase' if ptype.strip().lower() in ('purchased', 'buy', 'buyed', 'external') else 'Manufacturing'
+
+        children = []
+        if order_type == 'Manufacturing':
+            bom_rows = conn.execute(text("""
+                SELECT ComponentProductID, Quantity, ScrapFactor,
+                       COALESCE(TRY_CAST(BOMLevel AS INT), 0) AS BOMLevelInt
+                FROM t_BOM
+                WHERE ParentProductID = :pid
+                  AND (IsActive = '1' OR IsActive = 1 OR IsActive IS NULL)
+                  AND (COALESCE(EffectivityDateKey, EffectiveDateKey) IS NULL
+                       OR TRY_CAST(COALESCE(EffectivityDateKey, EffectiveDateKey) AS INT) <= :today)
+                  AND (ObsoleteDateKey IS NULL
+                       OR TRY_CAST(ObsoleteDateKey AS INT) > :today)
+                ORDER BY TRY_CAST(BOMLevel AS INT), ComponentProductID
+            """), {'pid': product_id, 'today': today_key}).mappings().all()
+
+            for b in bom_rows:
+                child_qty = qty * float(b['Quantity'] or 1)
+                child = _build_bom_node(conn, b['ComponentProductID'], run_id,
+                                        child_qty, bom_level + 1, visited, today_key)
+                if child:
+                    children.append(child)
+
+        from app.core.date_helpers import format_date
+        rk_fa = format_date(release_key, calendar='persian') if release_key else ''
+        rk_en = format_date(release_key, calendar='gregorian') if release_key else ''
+        dk_fa = format_date(receipt_key, calendar='persian') if receipt_key else ''
+        dk_en = format_date(receipt_key, calendar='gregorian') if receipt_key else ''
+
+        return {
+            'product_id': product_id,
+            'product_name': prod['descEnglish'] if prod else product_id,
+            'product_name_local': prod['descFarsi'] if prod else None,
+            'bom_level': bom_level,
+            'order_type': order_type,
+            'planned_quantity': round(qty, 4),
+            'release_date_key': release_key,
+            'release_date_formatted_fa': rk_fa,
+            'release_date_formatted_en': rk_en,
+            'receipt_date_key': receipt_key,
+            'receipt_date_formatted_fa': dk_fa,
+            'receipt_date_formatted_en': dk_en,
+            'projected_on_hand': round(poh, 4),
+            'shortage_flag': shortage,
+            'estimated': estimated,
+            'children': children,
+        }
+    except Exception as e:
+        print(f"⚠️ _build_bom_node error for {product_id}: {e}")
+        return None
+
+
+
+# ============================================================================
+# EDITABLE PLANNING SUGGESTION — override planned order
+# ============================================================================
+
+@api_bp.route('/material-planning/planned-order/<int:rowid>/override', methods=['PUT'])
+@login_required
+def planned_order_override(rowid):
+    """Override a planned order's quantity / dates / price before firming."""
+    from decimal import Decimal
+
+    data = request.get_json() or {}
+    tenant_id = _tenant_id()
+    engine = get_engine()
+
+    with engine.begin() as conn:
+        po = conn.execute(text("""
+            SELECT RunID, ProductID, PlannedOrderReceipts, DateKey, ReleaseDateKey,
+                   UnitPrice, IsFirmed
+            FROM t_MRPRunResults WHERE rowid = :rid
+        """), {'rid': rowid}).mappings().first()
+
+        if not po:
+            return jsonify({'error': 'Planned order not found'}), 404
+
+        owned = conn.execute(text("""
+            SELECT 1 FROM t_PlanningRuns
+            WHERE PlanningNumber = :rid AND (TenantID = :tid OR :tid = 0)
+        """), {'rid': po['RunID'], 'tid': tenant_id}).first()
+        if not owned:
+            return jsonify({'error': 'Run not found for this tenant'}), 404
+
+        # A firmed order has already spawned a real MO/PO — overriding the
+        # planned-order row no longer changes the real order, so disallow it.
+        if po.get('IsFirmed') is not None and str(po['IsFirmed']) == '1':
+            return jsonify({'error': 'This planned order is already firmed; overriding is not allowed.'}), 400
+
+        sets = []
+        params = {'rid': rowid}
+        changed = False
+
+        if 'planned_order_receipts' in data and data['planned_order_receipts'] is not None:
+            qty = Decimal(str(data['planned_order_receipts']))
+            sets.append("PlannedOrderReceipts = :qty")
+            sets.append("PlannedOrderReleases = :qty")
+            params['qty'] = qty
+            changed = True
+
+        if 'receipt_date_key' in data and data['receipt_date_key'] is not None:
+            sets.append("DateKey = :dk")
+            params['dk'] = int(data['receipt_date_key'])
+            changed = True
+
+        if 'release_date_key' in data and data['release_date_key'] is not None:
+            sets.append("ReleaseDateKey = :relk")
+            params['relk'] = int(data['release_date_key'])
+            changed = True
+
+        if 'unit_price' in data and data['unit_price'] is not None:
+            sets.append("UnitPrice = :up")
+            params['up'] = Decimal(str(data['unit_price']))
+            changed = True
+
+        # If the user didn't change any of the 4 editable fields, reject —
+        # rather than silently marking the row overridden with no change.
+        if not changed:
+            return jsonify({'error': 'No fields to update'}), 400
+
+        sets.append("IsOverridden = 1")
+        sets.append("OverrideReason = :reason")
+        sets.append("OverriddenBy = :by")
+        sets.append("OverriddenAt = SYSDATETIME()")
+        params['reason'] = data.get('override_reason', '')
+        params['by'] = current_user.get_id()
+
+        sql = "UPDATE t_MRPRunResults SET " + ", ".join(sets) + " WHERE rowid = :rid"
+        conn.execute(text(sql), params)
+
+        updated = conn.execute(text("""
+            SELECT rowid, ProductID, DateKey, ReleaseDateKey,
+                   PlannedOrderReceipts, PlannedOrderReleases, UnitPrice,
+                   IsOverridden, OverrideReason, OverriddenBy, OverriddenAt
+            FROM t_MRPRunResults WHERE rowid = :rid
+        """), {'rid': rowid}).mappings().first()
+
+        return jsonify({
+            'success': True,
+            'row': {
+                'rowid': updated['rowid'],
+                'product_id': updated['ProductID'],
+                'date_key': updated['DateKey'],
+                'release_date_key': updated['ReleaseDateKey'],
+                'planned_order_receipts': float(updated['PlannedOrderReceipts'] or 0),
+                'planned_order_releases': float(updated['PlannedOrderReleases'] or 0),
+                'unit_price': float(updated['UnitPrice']) if updated['UnitPrice'] is not None else None,
+                'is_overridden': bool(updated['IsOverridden']),
+                'override_reason': updated['OverrideReason'],
+                'overridden_by': updated['OverriddenBy'],
+                'overridden_at': updated['OverriddenAt'].isoformat() if updated['OverriddenAt'] else None,
+            }
+        })
+        
+ 
+
+
+# ============================================================================
+# AI SHORTAGE EXPLANATION — planned order drill-down
+# ============================================================================
+
+@api_bp.route('/material-planning/planned-order/<int:rowid>/ai-explain', methods=['POST'])
+@login_required
+def planned_order_ai_explain(rowid):
+    """AI-powered explanation of a planned order's shortage + recommendations."""
+    from app.core.ai_service import call_ai_for_mrp_explanation, AIServiceError
+    from app.core.ai_prompts import build_mrp_shortage_prompt
+
+    tenant_id = _tenant_id()
+    engine = get_engine()
+
+    with engine.connect() as conn:
+        po = conn.execute(text("""
+            SELECT r.RunID, r.ProductID, r.DateKey, r.ReleaseDateKey,
+                   r.GrossRequirement, r.PlannedOrderReceipts, r.OrderType,
+                   r.ProjectedOnHand,
+                   p.descEnglish, p.descFarsi, p.ProcurementType,
+                   p.ProcurementLeadTimeDays, p.SafetyStock
+            FROM t_MRPRunResults r
+            LEFT JOIN t_Product p ON p.ProductId = r.ProductID
+            WHERE r.rowid = :rid
+        """), {'rid': rowid}).mappings().first()
+
+        if not po:
+            return jsonify({'error': 'Planned order not found'}), 404
+
+        owned = conn.execute(text("""
+            SELECT 1 FROM t_PlanningRuns
+            WHERE PlanningNumber = :rid AND (TenantID = :tid OR :tid = 0)
+        """), {'rid': po['RunID'], 'tid': tenant_id}).first()
+        if not owned:
+            return jsonify({'error': 'Run not found for this tenant'}), 404
+
+        exc_rows = conn.execute(text("""
+            SELECT MessageType FROM t_MRPExceptions
+            WHERE PlanningNumber = :rid AND ProductID = :pid
+        """), {'rid': po['RunID'], 'pid': po['ProductID']}).mappings().all()
+        exception_types = list({e['MessageType'] for e in exc_rows})
+
+        peg_rows = conn.execute(text("""
+            SELECT SourceSOID, SourceProjectID, Quantity
+            FROM t_MRPPegging
+            WHERE RunID = :rid AND ProductID = :pid AND DateKey = :dk
+        """), {'rid': po['RunID'], 'pid': po['ProductID'], 'dk': po['DateKey']}).mappings().all()
+
+        demand_sources = []
+        for pg in peg_rows:
+            ds_type = 'Sales Order' if pg['SourceSOID'] else 'Opportunity (Forecast)'
+            detail = pg['SourceSOID'] or pg['SourceProjectID'] or '—'
+            demand_sources.append({
+                'type': ds_type,
+                'detail': detail,
+                'qty': float(pg['Quantity'] or 0),
+            })
+
+        # Supply: on-hand (staging or own table), open POs, production orders
+        try:
+            on_hand_val = conn.execute(text("""
+                SELECT ISNULL(SUM(AvailableQty), 0) FROM stg_Rahkaran_Inventory
+                WHERE PartRef = :pid AND TenantID = :tid
+            """), {'pid': po['ProductID'], 'tid': tenant_id}).scalar() or 0
+        except Exception:
+            on_hand_val = conn.execute(text("""
+                SELECT ISNULL(SUM(CAST(Qty AS DECIMAL(18,4))), 0) FROM t_InventoryOnHand
+                WHERE ProductID = :pid AND (TenantID = :tid OR :tid = 0)
+            """), {'pid': po['ProductID'], 'tid': tenant_id}).scalar() or 0
+
+        try:
+            po_qty_val = conn.execute(text("""
+                SELECT ISNULL(SUM(QtyOpen), 0) FROM stg_Rahkaran_PurchaseOrder
+                WHERE PartRef = :pid AND TenantID = :tid
+                  AND Status IN ('Open','Approved')
+            """), {'pid': po['ProductID'], 'tid': tenant_id}).scalar() or 0
+        except Exception:
+            po_qty_val = 0
+
+        try:
+            mo_qty_val = conn.execute(text("""
+                SELECT ISNULL(SUM(OrderQuantity), 0) FROM t_ProductionOrder
+                WHERE ProductId = :pid AND (TenantID = :tid OR :tid = 0)
+                  AND Status IN ('Released','InProgress')
+            """), {'pid': po['ProductID'], 'tid': tenant_id}).scalar() or 0
+        except Exception:
+            mo_qty_val = 0
+
+        supply_summary = {
+            'on_hand': float(on_hand_val),
+            'open_po_qty': float(po_qty_val),
+            'production_qty': float(mo_qty_val),
+        }
+
+        netting = {
+            'gross_demand': float(po['GrossRequirement'] or 0),
+            'net_requirement': float(po['PlannedOrderReceipts'] or 0),
+            'safety_stock': float(po['SafetyStock'] or 0) if po['SafetyStock'] else 0,
+            'release_date': str(po['ReleaseDateKey']) if po['ReleaseDateKey'] else '',
+            'receipt_date': str(po['DateKey']) if po['DateKey'] else '',
+        }
+
+        lang = session.get('lang', 'en')
+        product_name = (po['descFarsi'] if lang == 'fa' and po['descFarsi']
+                        else po['descEnglish']) or po['ProductID']
+
+    # Build prompts
+    system_prompt, user_prompt = build_mrp_shortage_prompt(
+        product_name=product_name,
+        exception_types=exception_types,
+        demand_sources=demand_sources,
+        supply_summary=supply_summary,
+        netting=netting,
+        lang=lang,
+    )
+
+    # Call AI
+    try:
+        parsed = call_ai_for_mrp_explanation(system_prompt, user_prompt,
+                                             temperature=0.3, max_tokens=800)
+        return jsonify({
+            'success': True,
+            'explanation': parsed.get('explanation', ''),
+            'actions': parsed.get('actions', []),
+            'language': lang,
+        })
+    except AIServiceError as ae:
+        return jsonify({
+            'success': False,
+            'error': str(ae),
+        }), 500
+    except Exception as e:
+        print(f"⚠️ AI explain unexpected error: {e}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({
+            'success': False,
+            'error': f'AI service error: {str(e)}',
+        }), 500

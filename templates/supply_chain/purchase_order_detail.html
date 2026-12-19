@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}{{ get_translation('supply_chain.purchase_orders.detail_title', 'Purchase Order Detail') }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-3">
+    <div class="d-flex justify-content-between align-items-center mt-3 mb-3">
+        <h2>
+            <i class="fas fa-shopping-cart me-2"></i>
+            <span id="poNumberSpan">...</span>
+            <span id="sourceBadge" class="ms-2"></span>
+        </h2>
+        <div class="d-flex gap-2">
+            <button class="btn btn-secondary" id="backBtn">
+                <i class="fas fa-arrow-left me-1"></i>{{ get_translation('global.back', 'Back') }}
+            </button>
+        </div>
+    </div>
+
+    <div class="alert alert-info d-none" id="externalBanner">
+        <i class="fas fa-lock me-1"></i>
+        {{ get_translation('supply_chain.purchase_orders.detail_external', 'This purchase order is managed in Hamkaran and is read-only here.') }}
+    </div>
+
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card mb-3">
+                <div class="card-header"><h5 class="mb-0">{{ get_translation('supply_chain.purchase_orders.header_info', 'Order Information') }}</h5></div>
+                <div class="card-body" id="poHeader">
+                    <div class="alert alert-info">{{ get_translation('global.loading', 'Loading...') }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header"><h5 class="mb-0">{{ get_translation('supply_chain.purchase_orders.lines', 'Order Lines') }}</h5></div>
+                <div class="card-body p-0 table-responsive">
+                    <table class="table table-bordered mb-0 table-sticky-dark">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>{{ get_translation('supply_chain.purchase_orders.product', 'Product') }}</th>
+                                <th class="text-end">{{ get_translation('supply_chain.purchase_orders.quantity', 'Ordered') }}</th>
+                                <th class="text-end">{{ get_translation('supply_chain.purchase_orders.received', 'Received') }}</th>
+                                <th class="text-end">{{ get_translation('supply_chain.purchase_orders.unit_price', 'Unit Price') }}</th>
+                                <th class="text-end">{{ get_translation('supply_chain.purchase_orders.line_total', 'Line Total') }}</th>
+                                <th>{{ get_translation('supply_chain.purchase_orders.expected_delivery', 'Expected Delivery') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody id="poLinesBody">
+                            <tr><td colspan="7" class="text-center py-4">{{ get_translation('global.loading', 'Loading...') }}</td></tr>
+                        </tbody>
+                        <tfoot>
+                            <tr class="fw-bold">
+                                <td colspan="5" class="text-end">{{ get_translation('supply_chain.purchase_orders.total', 'Total') }}:</td>
+                                <td id="poTotalDisplay" class="text-end">0</td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+var trans = {
+    hamkaran: '{{ get_translation("supply_chain.purchase_orders.badge.hamkaran", "Hamkaran")|e }}',
+    mrp:      '{{ get_translation("supply_chain.purchase_orders.badge.mrp", "MRP")|e }}',
+    po_num:   '{{ get_translation("supply_chain.purchase_orders.po_number", "PO Number")|e }}',
+    supplier: '{{ get_translation("supply_chain.purchase_orders.supplier_label", "Supplier")|e }}',
+    order_date:'{{ get_translation("supply_chain.purchase_orders.order_date_label", "Order Date")|e }}',
+    status:   '{{ get_translation("supply_chain.purchase_orders.status_label", "Status")|e }}',
+    project:  '{{ get_translation("supply_chain.purchase_orders.project_label", "Project")|e }}',
+    source:   '{{ get_translation("supply_chain.purchase_orders.source_label", "Source")|e }}',
+    no_lines: '{{ get_translation("supply_chain.purchase_orders.no_lines", "No lines")|e }}',
+    not_found:'{{ get_translation("supply_chain.purchase_orders.not_found", "PO not found")|e }}'
+};
+
+var statusKeys = {
+    'Draft':'global.status.draft','Sent':'global.status.sent','Approved':'global.status.approved',
+    'Open':'global.status.open','Partially Received':'global.status.partially_received',
+    'Closed':'global.status.closed','Canceled':'global.status.cancelled','Cancelled':'global.status.cancelled',
+    'Overdue':'global.status.overdue'
+};
+
+var pathParts = window.location.pathname.split('/').filter(Boolean);
+var poNumber = pathParts[pathParts.length - 1];
+
+function t(key, fallback) {
+    if (window.i18n && typeof window.i18n.t === 'function') {
+        var v = window.i18n.t(key, null);
+        if (v && v !== key) return v;
+    }
+    return fallback || key;
+}
+function escapeHtml(s) {
+    if (s == null) return '';
+    return String(s).replace(/[&<>"']/g, function(m){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m];});
+}
+function formatNumber(v) {
+    var n = Number(v || 0);
+    return isFinite(n) ? n.toLocaleString('en-US', {maximumFractionDigits: 2}) : '0';
+}
+function statusLabel(s) {
+    if (!s) return '';
+    return t(statusKeys[s] || ('global.status.' + s.toLowerCase()), s);
+}
+function badgeColor(s) {
+    return {'Draft':'secondary','Sent':'info','Approved':'primary','Open':'primary',
+            'Partially Received':'warning','Closed':'success','Canceled':'danger',
+            'Cancelled':'danger','Overdue':'danger'}[s] || 'secondary';
+}
+
+function loadPO() {
+    fetch('/api/supply-chain/purchase-orders/' + encodeURIComponent(poNumber))
+        .then(r => { if (!r.ok) throw new Error(t('supply_chain.purchase_orders.not_found', 'PO not found')); return r.json(); })
+        .then(po => {
+            document.getElementById('poNumberSpan').textContent = po.id || poNumber;
+            var badge = po.isExternal
+                ? '<span class="badge bg-info"><i class="fas fa-lock me-1"></i>' + escapeHtml(trans.hamkaran) + '</span>'
+                : '<span class="badge bg-secondary">' + escapeHtml(trans.mrp) + '</span>';
+            document.getElementById('sourceBadge').innerHTML = badge;
+            if (po.isExternal) document.getElementById('externalBanner').classList.remove('d-none');
+
+            var html = '<table class="table table-bordered mb-0">' +
+                '<tr><th style="width:200px">' + escapeHtml(trans.po_num) + '</th><td>' + escapeHtml(po.id) + '</td></tr>' +
+                '<tr><th>' + escapeHtml(trans.supplier) + '</th><td>' + escapeHtml(po.supplierName || po.supplierId || '—') + '</td></tr>' +
+                '<tr><th>' + escapeHtml(trans.order_date) + '</th><td>' + (po.orderDateFormatted || '—') + '</td></tr>' +
+                '<tr><th>' + escapeHtml(trans.status) + '</th><td><span class="badge bg-' + badgeColor(po.status) + '">' + escapeHtml(statusLabel(po.status)) + '</span></td></tr>' +
+                '<tr><th>' + escapeHtml(trans.project) + '</th><td>' + escapeHtml(po.projectId || '—') + '</td></tr>' +
+                '<tr><th>' + escapeHtml(trans.source) + '</th><td>' + escapeHtml(po.sourceSystem || 'MRP') + '</td></tr>' +
+                '</table>';
+            document.getElementById('poHeader').innerHTML = html;
+
+            var linesHtml = '';
+            var total = 0;
+            (po.lines || []).forEach(function(line, idx) {
+                var qty = Number(line.quantity) || 0;
+                var rec = Number(line.receivedQuantity) || 0;
+                var price = Number(line.unitPrice) || 0;
+                var lineTotal = qty * price;
+                total += lineTotal;
+                linesHtml += '<tr>' +
+                    '<td>' + (idx + 1) + '</td>' +
+                    '<td>' + escapeHtml(line.productId) + '</td>' +
+                    '<td class="text-end">' + formatNumber(qty) + '</td>' +
+                    '<td class="text-end">' + formatNumber(rec) + '</td>' +
+                    '<td class="text-end">' + formatNumber(price) + '</td>' +
+                    '<td class="text-end">' + formatNumber(lineTotal) + '</td>' +
+                    '<td>' + (line.expectedDeliveryDateFormatted || '—') + '</td>' +
+                '</tr>';
+            });
+            if (!linesHtml) linesHtml = '<tr><td colspan="7" class="text-center text-muted py-4">' + escapeHtml(trans.no_lines) + '</td></tr>';
+            document.getElementById('poLinesBody').innerHTML = linesHtml;
+            document.getElementById('poTotalDisplay').textContent = formatNumber(total) + ' ' + (po.currency || '');
+        })
+        .catch(err => {
+            document.getElementById('poHeader').innerHTML = '<div class="alert alert-danger">' + escapeHtml(err.message) + '</div>';
+        });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    document.getElementById('backBtn').addEventListener('click', function() {
+        window.location.href = '/supply-chain/purchase-orders';
+    });
+    loadPO();
+});
+</script>
+{% endblock %}

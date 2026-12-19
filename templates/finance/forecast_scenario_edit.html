@@ -1,0 +1,454 @@
+{% extends "base.html" %}
+{% block title %}{{ get_translation('finance.forecast_scenarios.edit_title', 'Edit Scenario') }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+<nav aria-label="breadcrumb">
+<ol class="breadcrumb">
+<li class="breadcrumb-item"><a href="#">{{ get_translation('nav.finance', 'Finance') }}</a></li>
+<li class="breadcrumb-item"><a href="/finance/sales-forecast">{{ get_translation('finance.forecast_scenarios.title', 'Forecast Scenarios') }}</a></li>
+<li class="breadcrumb-item active" id="bcName">...</li>
+</ol>
+</nav>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="page-title mb-0"><i class="fas fa-edit me-2"></i><span id="scenarioName">...</span></h2>
+    <div>
+        <button class="btn btn-primary" id="saveBtn"><i class="fas fa-save me-1"></i>{{ get_translation('global.save', 'Save') }}</button>
+        <a href="/finance/sales-forecast" class="btn btn-secondary">{{ get_translation('global.back', 'Back') }}</a>
+    </div>
+</div>
+
+<!-- Definition -->
+<div class="card mb-3">
+    <div class="card-header"><strong>{{ get_translation('finance.forecast_scenarios.definition', 'Scenario Definition') }}</strong></div>
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">{{ get_translation('finance.forecast_scenarios.name', 'Name') }} *</label>
+                <input class="form-control" id="scName">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">{{ get_translation('finance.forecast_scenarios.name_local', 'Local Name (FA)') }}</label>
+                <input class="form-control" id="scNameLocal" dir="rtl">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">{{ get_translation('finance.forecast_scenarios.type', 'Type') }}</label>
+                <select class="form-select" id="scType">
+                    <option value="Pipeline">{{ get_translation('finance.forecast_scenarios.type.pipeline', 'Pipeline') }}</option>
+                    <option value="Conservative">{{ get_translation('finance.forecast_scenarios.type.conservative', 'Conservative') }}</option>
+                    <option value="Custom">{{ get_translation('finance.forecast_scenarios.type.custom', 'Custom') }}</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">{{ get_translation('finance.forecast_scenarios.stages', 'Stage filter') }}</label>
+                <input class="form-control" id="scStages" placeholder="Negotiation,Proposal">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">{{ get_translation('finance.forecast_scenarios.min_prob', 'Min prob %') }}</label>
+                <input type="number" class="form-control" id="scMinProb" min="0" max="100" value="0">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">{{ get_translation('finance.forecast_scenarios.weight_mode', 'Weighting') }}</label>
+                <select class="form-select" id="scWeightMode">
+                    <option value="Opportunity">{{ get_translation('finance.forecast_scenarios.weight.opportunity', 'Use opportunity probability') }}</option>
+                    <option value="Uniform">{{ get_translation('finance.forecast_scenarios.weight.uniform', 'Uniform (all at same %)') }}</option>
+                    <option value="Scenario">{{ get_translation('finance.forecast_scenarios.weight.scenario', 'Per-opportunity override') }}</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">{{ get_translation('finance.forecast_scenarios.uniform_prob', 'Uniform prob %') }}</label>
+                <input type="number" class="form-control" id="scUniformProb" min="0" max="100"
+                       placeholder="{{ get_translation('finance.forecast_scenarios.uniform_prob_hint', '(only if Uniform)') }}"/>
+            </div>
+            <div class="col-12">
+                <label class="form-label">{{ get_translation('finance.forecast_scenarios.description', 'Description') }}</label>
+                <textarea class="form-control" id="scDesc" rows="2"></textarea>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Opportunities (matched by definition) -->
+<div class="card mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <strong>{{ get_translation('finance.forecast_scenarios.opportunities', 'Opportunities') }}</strong>
+        <span class="badge bg-secondary" id="oppCountBadge">0</span>
+    </div>
+    <div class="card-body p-0 table-responsive">
+        <table class="table table-sm table-hover mb-0">
+            <thead>
+                <tr>
+                    <th style="width:36px;">{{ get_translation('global.include', 'Include') }}</th>
+                    <th>{{ get_translation('finance.forecast_scenarios.opp.id', 'Opportunity') }}</th>
+                    <th>{{ get_translation('finance.forecast_scenarios.opp.stage', 'Stage') }}</th>
+                    <th class="text-end">{{ get_translation('finance.forecast_scenarios.opp.prob', 'Prob %') }}</th>
+                    <th>{{ get_translation('finance.forecast_scenarios.opp.close', 'Expected Close') }}</th>
+                    <th class="text-end">{{ get_translation('finance.forecast_scenarios.opp.products', 'Products') }}</th>
+                </tr>
+            </thead>
+            <tbody id="oppBody"><tr><td colspan="6" class="text-center py-3 text-muted">Loading...</td></tr></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Preview: weighted demand -->
+<div class="card mb-3">
+    <div class="card-header"><strong>{{ get_translation('finance.forecast_scenarios.demand_preview', 'Weighted Demand Preview') }}</strong></div>
+    <div class="card-body p-0 table-responsive">
+        <table class="table table-sm mb-0">
+            <thead>
+                <tr>
+                    <th style="width:36px;">#</th>
+                    <th>{{ get_translation('finance.forecast_scenarios.demand.product', 'Product') }}</th>
+                    <th>{{ get_translation('finance.forecast_scenarios.demand.type', 'Type') }}</th>
+                    <th class="text-end">{{ get_translation('finance.forecast_scenarios.demand.raw', 'Raw Qty') }}</th>
+                    <th class="text-end">{{ get_translation('finance.forecast_scenarios.demand.weighted', 'Weighted Qty') }}</th>
+                    <th class="text-end">{{ get_translation('finance.forecast_scenarios.demand.raw_value', 'Raw Value') }}</th>
+                    <th class="text-end">{{ get_translation('finance.forecast_scenarios.demand.value', 'Weighted Value') }}</th>
+                </tr>
+            </thead>
+            <tbody id="demandBody"><tr><td colspan="7" class="text-center py-3 text-muted">Loading...</td></tr></tbody>
+            <tfoot>
+                <tr class="fw-bold border-top">
+                    <td colspan="3" class="text-end">{{ get_translation('global.total', 'Total') }}:</td>
+                    <td class="text-end" id="demandTotalRawQty">0</td>
+                    <td class="text-end" id="demandTotalWeightedQty">0</td>
+                    <td class="text-end" id="demandTotalRawValue">0</td>
+                    <td class="text-end" id="demandTotalWeightedValue">0</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+var scenarioId = window.location.pathname.split('/').filter(Boolean).slice(-2)[0];
+var _lang = '{{ session.get("lang", "en") }}';
+var _previewLinesCache = null;    // all lines from the last server fetch
+
+function t(k, fb) {
+    if (window.i18n && window.i18n.t) { var v = window.i18n.t(k, null); if (v && v !== k) return v; }
+    return fb || k;
+}
+function esc(s) { if (s == null) return ''; return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function fmt(v) { var n = Number(v||0); return isFinite(n) ? n.toLocaleString('en-US', {maximumFractionDigits: 1}) : '0'; }
+function fmtIrr(v) {
+    var n = Number(v||0);
+    if (n >= 1e9) return (n/1e9).toFixed(2) + 'B IRR';
+    if (n >= 1e6) return (n/1e6).toFixed(2) + 'M IRR';
+    return n.toLocaleString('en-US') + ' IRR';
+}
+function stageLabel(s) {
+    if (!s) return '';
+    var key = 'crm.stage.' + String(s).toLowerCase().replace(/\s+/g, '_');
+    if (window.i18n && typeof window.i18n.t === 'function') {
+        var v = window.i18n.t(key, null);
+        if (v && v !== key) return v;
+    }
+    return s;
+}
+
+function _currentIncludedOppIds() {
+    var ids = new Set();
+    document.querySelectorAll('#oppBody tr').forEach(function(row) {
+        if (!row.dataset.oppId) return;
+        var cb = row.querySelector('.opp-include');
+        if (cb && cb.checked) ids.add(row.dataset.oppId);
+    });
+    return ids;
+}
+
+function loadScenario() {
+    _previewLinesCache = null;    // invalidate cache on scenario (re)load
+
+    fetch('/api/finance/forecast-scenarios', {credentials: 'same-origin'})
+        .then(r => r.json())
+        .then(d => {
+            var s = (d.scenarios || []).find(x => x.ScenarioID === scenarioId);
+            if (!s) { alert('Scenario not found'); return; }
+            var _displayName = (_lang === 'fa' && s.ScenarioNameLocal) ? s.ScenarioNameLocal : s.ScenarioName;
+            document.getElementById('bcName').textContent = _displayName;
+            document.getElementById('scenarioName').textContent = _displayName;
+            document.getElementById('scName').value = s.ScenarioName || '';
+            document.getElementById('scNameLocal').value = s.ScenarioNameLocal || '';
+            document.getElementById('scType').value = s.ScenarioType || 'Pipeline';
+            document.getElementById('scStages').value = s.StageFilter || '';
+            document.getElementById('scMinProb').value = s.MinProbability || 0;
+            document.getElementById('scWeightMode').value = s.ProbabilityMode || 'Opportunity';
+            document.getElementById('scUniformProb').value = s.UniformProbability || '';
+            document.getElementById('scDesc').value = s.Description || '';
+        });
+}
+
+function loadOpportunities() {
+    fetch('/api/finance/forecast-scenarios/' + encodeURIComponent(scenarioId) + '/opportunities', {credentials: 'same-origin'})
+        .then(r => r.json())
+        .then(d => {
+            if (!d.success) {
+                document.getElementById('oppBody').innerHTML = '<tr><td colspan="6" class="text-danger text-center">' + esc(d.error) + '</td></tr>';
+                return;
+            }
+            var opps = d.opportunities || [];
+            document.getElementById('oppCountBadge').textContent = opps.length;
+            if (!opps.length) {
+                document.getElementById('oppBody').innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">' + esc(t('finance.forecast_scenarios.no_opps', 'No opportunities match this scenario definition')) + '</td></tr>';
+                return;
+            }
+            var html = '';
+            opps.forEach(function(o) {
+                var checked = o.included ? 'checked' : '';
+                html += '<tr data-opp-id="' + esc(o.OpportunityID) + '">' +
+                    '<td><input type="checkbox" class="opp-include" ' + checked + '></td>' +
+                    '<td><strong>' + esc(o.OpportunityID) + '</strong> — ' + esc(o.OpportunityName) + '</td>' +
+                    '<td>' + esc(stageLabel(o.Stage)) + '</td>' +
+                    '<td class="text-end">' + (o.Probability != null ? o.Probability : '—') + '</td>' +
+                    '<td>' + (function() {
+                        if (!o.HasCloseDate) {
+                            return '<span class="badge bg-warning text-dark">' + esc(t('finance.forecast_scenarios.missing_date_short', 'Missing')) + '</span>';
+                        }
+                        var _dk = parseInt(o.ExpectedCloseDateKey, 10) || 0;
+                        var _todayKey = parseInt(new Date().toISOString().slice(0, 10).replace(/-/g, ''), 10);
+                        if (_dk && _dk < _todayKey) {
+                            var _dkStr = String(_dk);
+                            var _tkStr = String(_todayKey);
+                            var _d1 = new Date(_dkStr.slice(0,4) + '-' + _dkStr.slice(4,6) + '-' + _dkStr.slice(6,8));
+                            var _d2 = new Date(_tkStr.slice(0,4) + '-' + _tkStr.slice(4,6) + '-' + _tkStr.slice(6,8));
+                            var _daysLate = Math.floor((_d2 - _d1) / 86400000);
+                            return esc(o.ExpectedCloseDateFormatted || o.ExpectedCloseDateKey)
+                                + ' <span class="badge bg-danger" title="' + esc(t('finance.forecast_scenarios.overdue_hint', 'This opportunity is past its expected close date')) + '">'
+                                + esc(t('finance.forecast_scenarios.overdue_short', 'Overdue')) + ' (' + _daysLate + 'd)</span>';
+                        }
+                        return esc(o.ExpectedCloseDateFormatted || o.ExpectedCloseDateKey);
+                    })() + '</td>' +
+                    '<td class="text-end">' + (o.ProductCount || 0) + '</td>' +
+                '</tr>';
+            });
+            document.getElementById('oppBody').innerHTML = html;
+        });
+}
+
+function loadDemandPreview(forceReload) {
+    // Use cache if present and not forced
+    if (!forceReload && _previewLinesCache !== null) {
+        renderDemandPreviewFromCache();
+        return;
+    }
+
+    fetch('/api/finance/forecast-scenarios/' + encodeURIComponent(scenarioId) + '/preview', {credentials: 'same-origin'})
+        .then(r => r.json())
+        .then(d => {
+            if (!d.success) {
+                document.getElementById('demandBody').innerHTML = '<tr><td colspan="7" class="text-danger text-center">' + esc(d.error) + '</td></tr>';
+                _previewLinesCache = null;
+                return;
+            }
+            _previewLinesCache = d.opportunity_lines || [];
+            renderDemandPreviewFromCache();
+        })
+        .catch(err => console.error('preview load failed:', err));
+}
+
+function renderDemandPreviewFromCache() {
+    var lines = _previewLinesCache || [];
+    var included = _currentIncludedOppIds();
+    var includeAll = included.size === 0;
+
+    var byProd = {};
+    lines.forEach(function(l) {
+        // Client-side filter based on current checkbox state
+        if (!includeAll && !included.has(l.OpportunityID)) return;
+
+        var pid = l.ProductID;
+        var pname = (_lang === 'fa' && l.ProductNameLocal) ? l.ProductNameLocal : (l.ProductName || pid);
+        var isService = pid.indexOf('SVC') >= 0
+                        || (pname || '').toLowerCase().indexOf('service') >= 0
+                        || (pname || '').toLowerCase().indexOf('install') >= 0
+                        || (pname || '').toLowerCase().indexOf('design') >= 0;
+        if (!byProd[pid]) {
+            byProd[pid] = {
+                product_id: pid,
+                product_name: pname,
+                type: isService ? 'Service' : 'Material',
+                raw_qty: 0,
+                weighted_qty: 0,
+                raw_value: 0,
+                weighted_value: 0,
+                standard_cost: Number(l.StandardCost || 0),
+                has_close_date: true,
+                is_overdue: false,
+            };
+        }
+        var rawQ = Number(l.RawQuantity || 0);
+        var wgtQ = Number(l.WeightedQuantity || 0);
+        var cost = Number(l.StandardCost || 0);
+        byProd[pid].raw_qty += rawQ;
+        byProd[pid].weighted_qty += wgtQ;
+        byProd[pid].raw_value += rawQ * cost;
+        byProd[pid].weighted_value += wgtQ * cost;
+        if (!l.HasCloseDate) {
+            byProd[pid].has_close_date = false;
+        } else {
+            var _dk2 = parseInt(l.ExpectedCloseDateKey, 10) || 0;
+            var _today2 = parseInt(new Date().toISOString().slice(0, 10).replace(/-/g, ''), 10);
+            if (_dk2 && _dk2 < _today2) {
+                byProd[pid].is_overdue = true;
+            }
+        }
+    });
+
+    var rows = Object.values(byProd).sort(function(a, b) {
+        return (b.weighted_value - a.weighted_value) || (b.weighted_qty - a.weighted_qty);
+    });
+
+    if (!rows.length) {
+        document.getElementById('demandBody').innerHTML =
+            '<tr><td colspan="7" class="text-center text-muted py-3">'
+            + esc(t('finance.forecast_scenarios.no_demand', 'No matched demand — no opportunities selected'))
+            + '</td></tr>';
+        // Reset totals
+        var elRQ = document.getElementById('demandTotalRawQty');
+        var elWQ = document.getElementById('demandTotalWeightedQty');
+        var elRV = document.getElementById('demandTotalRawValue');
+        var elWV = document.getElementById('demandTotalWeightedValue');
+        if (elRQ) elRQ.textContent = '0';
+        if (elWQ) elWQ.textContent = '0';
+        if (elRV) elRV.textContent = '0';
+        if (elWV) elWV.textContent = '0';
+        return;
+    }
+
+    var html = '';
+    rows.forEach(function(p, idx) {
+        var badge = p.type === 'Service' ? 'bg-info' : 'bg-success';
+        var typeLbl = p.type === 'Service'
+            ? t('finance.forecast_scenarios.demand.type.service', 'Service')
+            : t('finance.forecast_scenarios.demand.type.material', 'Material');
+        html += '<tr>' +
+            '<td>' + (idx + 1) + '</td>' +
+            '<td>' + esc(p.product_name) + ' <small class="text-muted">(' + esc(p.product_id) + ')</small>' +
+                (!p.has_close_date
+                    ? ' <span class="badge bg-warning text-dark">' + esc(t('finance.forecast_scenarios.no_date', 'No date')) + '</span>'
+                    : (p.is_overdue ? ' <span class="badge bg-danger">' + esc(t('finance.forecast_scenarios.overdue_short', 'Overdue')) + '</span>' : '')) +
+            '</td>' +
+            '<td><span class="badge ' + badge + '">' + esc(typeLbl) + '</span></td>' +
+            '<td class="text-end">' + fmt(p.raw_qty) + '</td>' +
+            '<td class="text-end">' + fmt(p.weighted_qty) + '</td>' +
+            '<td class="text-end">' + (p.standard_cost > 0 ? fmtIrr(p.raw_value) : '—') + '</td>' +
+            '<td class="text-end">' + (p.standard_cost > 0 ? fmtIrr(p.weighted_value) : '—') + '</td>' +
+        '</tr>';
+    });
+    document.getElementById('demandBody').innerHTML = html;
+
+    // Totals row — sum across all aggregated products (respects current filter)
+    var totRawQty = 0, totWgtQty = 0, totRawVal = 0, totWgtVal = 0;
+    rows.forEach(function(p) {
+        totRawQty += Number(p.raw_qty || 0);
+        totWgtQty += Number(p.weighted_qty || 0);
+        totRawVal += Number(p.raw_value || 0);
+        totWgtVal += Number(p.weighted_value || 0);
+    });
+
+    var tfoot = document.querySelector('#demandBody').closest('table').querySelector('tfoot');
+    if (tfoot) {
+        var elRQ = document.getElementById('demandTotalRawQty');
+        var elWQ = document.getElementById('demandTotalWeightedQty');
+        var elRV = document.getElementById('demandTotalRawValue');
+        var elWV = document.getElementById('demandTotalWeightedValue');
+        if (elRQ) elRQ.textContent = fmt(totRawQty);
+        if (elWQ) elWQ.textContent = fmt(totWgtQty);
+        if (elRV) elRV.textContent = totRawVal > 0 ? fmtIrr(totRawVal) : '—';
+        if (elWV) elWV.textContent = totWgtVal > 0 ? fmtIrr(totWgtVal) : '—';
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadScenario();
+    loadOpportunities();
+    loadDemandPreview();
+
+    document.getElementById('saveBtn').addEventListener('click', function() {
+        // 1. Save definition
+        var defPayload = {
+            ScenarioName: document.getElementById('scName').value.trim(),
+            ScenarioNameLocal: document.getElementById('scNameLocal').value.trim() || null,
+            StageFilter: document.getElementById('scStages').value.trim() || null,
+            MinProbability: parseInt(document.getElementById('scMinProb').value) || 0,
+            ProbabilityMode: document.getElementById('scWeightMode').value,
+            UniformProbability: document.getElementById('scUniformProb').value ? parseInt(document.getElementById('scUniformProb').value) : null,
+            Description: document.getElementById('scDesc').value.trim(),
+        };
+        fetch('/api/finance/forecast-scenarios/' + encodeURIComponent(scenarioId), {
+            method: 'PUT', headers: {'Content-Type':'application/json'}, credentials: 'same-origin',
+            body: JSON.stringify(defPayload)
+        }).then(r => r.json()).then(d => {
+            if (!d.success) { alert('Save definition failed: ' + (d.error || 'unknown')); return; }
+            // 2. Save opportunity overrides
+            var overrides = [];
+            document.querySelectorAll('#oppBody tr').forEach(function(row) {
+                if (!row.dataset.oppId) return;
+                overrides.push({
+                    opportunity_id: row.dataset.oppId,
+                    included: row.querySelector('.opp-include').checked,
+                    probability_override: null
+                });
+            });
+            return fetch('/api/finance/forecast-scenarios/' + encodeURIComponent(scenarioId) + '/opportunities', {
+                method: 'PUT', headers: {'Content-Type':'application/json'}, credentials: 'same-origin',
+                body: JSON.stringify({overrides: overrides})
+            }).then(r => r.json());
+        }).then(d => {
+            if (d && d.success) {
+                alert('Scenario saved');
+                // Definition changed on the server → force a fresh preview
+                _previewLinesCache = null;
+                loadOpportunities();
+                loadDemandPreview(true);
+            } else if (d) {
+                alert('Save overrides failed: ' + (d.error || 'unknown'));
+            }
+        }).catch(err => alert('Error: ' + err.message));
+    });
+
+    // Auto-save checkbox overrides + instant re-render from cache
+    document.addEventListener('change', function(e) {
+        if (e.target && e.target.classList.contains('opp-include')) {
+            // Instant: re-render from cache using current checkbox state
+            renderDemandPreviewFromCache();
+            // Background: persist overrides (debounced, no reload needed)
+            _debounceSaveOverrides();
+        }
+    });
+
+    // Definition changes → force-reload preview (they change which opps match)
+    ['scType','scStages','scMinProb','scWeightMode','scUniformProb'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener('change', function() {
+            loadDemandPreview(true);   // force reload
+        });
+    });
+});
+
+var _overridesSaveTimer = null;
+function _debounceSaveOverrides() {
+    clearTimeout(_overridesSaveTimer);
+    _overridesSaveTimer = setTimeout(function() {
+        var overrides = [];
+        document.querySelectorAll('#oppBody tr').forEach(function(row) {
+            if (!row.dataset.oppId) return;
+            overrides.push({
+                opportunity_id: row.dataset.oppId,
+                included: row.querySelector('.opp-include').checked,
+                probability_override: null
+            });
+        });
+        fetch('/api/finance/forecast-scenarios/' + encodeURIComponent(scenarioId) + '/opportunities', {
+            method: 'PUT', headers: {'Content-Type':'application/json'}, credentials: 'same-origin',
+            body: JSON.stringify({overrides: overrides})
+        }).catch(err => console.warn('save overrides failed:', err));
+    }, 400);
+}
+</script>
+{% endblock %}

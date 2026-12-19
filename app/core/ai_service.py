@@ -502,3 +502,99 @@ def parse_crm_text(user_text, context='opportunity', temperature=0.1):
         f'AI service unavailable after {len(MODEL_CHAIN)} attempts. '
         f'Please try again in a minute. (Last error: {last_error})'
     )
+
+
+# ============================================================================
+# MRP SHORTAGE EXPLANATION — generic AI call
+# ============================================================================
+def call_ai_for_mrp_explanation(system_prompt, user_prompt,
+                                temperature=0.3, max_tokens=800):
+    """Generic AI call for MRP shortage explanation.
+
+    Reuses the same model chain, headers, and JSON parsing as parse_crm_text.
+    Returns the parsed JSON dict (expected keys: explanation, actions).
+    Raises AIServiceError on total failure.
+    """
+    cfg = _config()
+
+    headers = {
+        'Authorization': f'Bearer {cfg["api_key"]}',
+        'Content-Type': 'application/json',
+        'HTTP-Referer': 'http://localhost:5001',
+        'X-Title': 'Taraz Tamin MRP',
+    }
+
+    last_error = None
+    for idx, model in enumerate(MODEL_CHAIN, 1):
+        print(f'[AI-MRP] attempt {idx}/{len(MODEL_CHAIN)} — model={model} '
+              f'prompt_len={len(user_prompt)}', flush=True)
+
+        payload = {
+            'model': model,
+            'temperature': temperature,
+            'messages': [
+                {'role': 'system', 'content': system_prompt},
+                {'role': 'user', 'content': user_prompt},
+            ],
+            'max_tokens': max_tokens,
+        }
+        known_json_mode = ('gemini', 'qwen', 'gpt-4', 'gpt-3.5', 'claude')
+        if any(s in model.lower() for s in known_json_mode):
+            payload['response_format'] = {'type': 'json_object'}
+
+        try:
+            resp = requests.post(
+                f'{cfg["base_url"]}/chat/completions',
+                headers=headers, json=payload, timeout=cfg['timeout'],
+            )
+        except requests.exceptions.RequestException as e:
+            print(f'[AI-MRP] {model} network error: {e}', flush=True)
+            last_error = f'Network error: {e}'
+            continue
+
+        if resp.status_code == 429:
+            print(f'[AI-MRP] {model} rate-limited, next...', flush=True)
+            last_error = f'{model} rate-limited'
+            continue
+
+        if resp.status_code != 200:
+            print(f'[AI-MRP] {model} HTTP {resp.status_code}: {resp.text[:300]}', flush=True)
+            last_error = f'{model} HTTP {resp.status_code}'
+            if resp.status_code in (400, 404):
+                continue
+            if resp.status_code in (401, 403):
+                raise AIServiceError(
+                    'AI authentication failed. Check the API key on the server.')
+            continue
+
+        try:
+            body = resp.json()
+            content = body['choices'][0]['message']['content']
+        except (KeyError, IndexError, ValueError) as e:
+            print(f'[AI-MRP] {model} bad response shape: {e}', flush=True)
+            last_error = f'{model} bad response shape'
+            continue
+
+        if content is None or not str(content).strip():
+            print(f'[AI-MRP] {model} empty content, next...', flush=True)
+            last_error = f'{model} returned empty content'
+            continue
+
+        content = str(content).strip()
+        if content.startswith('```'):
+            content = content.split('\n', 1)[1] if '\n' in content else content
+            content = content.rsplit('```', 1)[0]
+        content = content.strip()
+
+        try:
+            parsed = json.loads(content)
+        except json.JSONDecodeError as e:
+            print(f'[AI-MRP] {model} invalid JSON: {e} — content[:200]={content[:200]}',
+                  flush=True)
+            last_error = f'{model} returned invalid JSON'
+            continue
+
+        print(f'[AI-MRP] ✓ {model} succeeded', flush=True)
+        return parsed
+
+    raise AIServiceError(f'All models failed. Last error: {last_error}')

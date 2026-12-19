@@ -6,34 +6,56 @@ from config import Config
 
 
 import json
+import logging
 import sqlite3  # For workflow_tasks context processor
+import threading
+import time
+
+logger = logging.getLogger(__name__)
 
 db = SQLAlchemy()
 login_manager = LoginManager()
 
+# ----------------------------------------------------------------------
+# Project selector cache (t_Project + t_CompanyProject)
+# ----------------------------------------------------------------------
+_PROJECTS_CACHE_TTL = 60
+_projects_cache = {}  # tenant_id -> (expires_at_monotonic, list[dict])
+_projects_cache_lock = threading.Lock()
+
+
+def clear_projects_cache(tenant_id=None):
+    """Drop cached project lists (one tenant, or all when tenant_id is None)."""
+    with _projects_cache_lock:
+        if tenant_id is None:
+            _projects_cache.clear()
+        else:
+            _projects_cache.pop(tenant_id, None)
+
 
 def create_app(config_class=Config):
-    print("Starting create_app()...")
-
     app = Flask(__name__,
                 template_folder='../templates',
                 static_folder='../static')
 
     # ------------------------------------------------------------------
-    # REQUEST / RESPONSE LOGGING
+    # REQUEST / RESPONSE LOGGING (debug only — no console spam per asset)
     # ------------------------------------------------------------------
     @app.before_request
     def log_every_request():
-        print(f">>>>>> REQUEST: {request.method} {request.path}")
-        print(f">>>>>> SESSION: user_id={session.get('user_id')}, "
-              f"demo_industry={session.get('demo_industry')}, "
-              f"tenant_id={session.get('tenant_id')}")
+        if logger.isEnabledFor(logging.DEBUG):
+            logger.debug("REQUEST: %s %s", request.method, request.path)
+            logger.debug("SESSION: user_id=%s, demo_industry=%s, tenant_id=%s",
+                         session.get('user_id'), session.get('demo_industry'),
+                         session.get('tenant_id'))
 
     @app.after_request
     def log_every_response(response):
-        print(f">>>>>> RESPONSE: {request.method} {request.path} -> {response.status_code}")
-        if response.status_code in (301, 302, 303, 307, 308):
-            print(f">>>>>> REDIRECT TO: {response.headers.get('Location')}")
+        if logger.isEnabledFor(logging.DEBUG):
+            logger.debug("RESPONSE: %s %s -> %s", request.method, request.path,
+                         response.status_code)
+            if response.status_code in (301, 302, 303, 307, 308):
+                logger.debug("REDIRECT TO: %s", response.headers.get('Location'))
         return response
 
     app.config.from_object(config_class)
@@ -111,13 +133,14 @@ def create_app(config_class=Config):
         app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
     print(f"✅ Config loaded successfully")
-    print(f"✅ SECRET_KEY: {app.config.get('SECRET_KEY')}")
-    print(f"✅ DB_PATH: {app.config.get('DB_PATH')}")
-    print(f"✅ SQLALCHEMY_DATABASE_URI: {app.config.get('SQLALCHEMY_DATABASE_URI')}")
 
     # Initialize extensions
     db.init_app(app)
     login_manager.init_app(app)
+
+    # Register teardown for raw pyodbc connections stored on Flask's `g`.
+    from app.core.database import init_db
+    init_db(app)
 
     from app.cli.translation_sync import sync_translations
     app.cli.add_command(sync_translations)
@@ -176,7 +199,7 @@ def create_app(config_class=Config):
                     return User(row[0], row[1], row[2], row[3],
                                 bool(row[4]), row[5], row[6], row[7], row[8], row[9])
         except Exception as e:
-            print(f"User loader error: {e}")
+            logger.warning("User loader error: %s", e)
         return None
 
     login_manager.login_view = 'auth.login'
@@ -388,25 +411,42 @@ def create_app(config_class=Config):
     def inject_projects():
         from sqlalchemy.sql import text
         from types import SimpleNamespace
+        from flask_login import current_user
+
+        # Public pages (login/logout) never render the project selector, so
+        # don't spend a DB round-trip on them.
+        if not current_user.is_authenticated:
+            return {'projects': [], 'current_project': None}
 
         tenant_id = session.get('tenant_id', 1)
+        now = time.monotonic()
 
-        try:
-            with db.engine.connect() as conn:
-                rows = conn.execute(text("""
-                    SELECT ProjectID, ProjectName, ProjectCode
-                    FROM t_Project
-                    WHERE (TenantID = :tenant_id OR :tenant_id = 0)
-                    UNION
-                    SELECT CompanyProjectID, ProjectName, ProjectNumber
-                    FROM t_CompanyProject
-                    WHERE (TenantID = :tenant_id OR :tenant_id = 0)
-                """), {'tenant_id': tenant_id})
-                projects = [{'ProjectID': row[0], 'ProjectName': row[1],
-                             'ProjectCode': row[2]} for row in rows]
-        except Exception as e:
-            print(f"Error loading projects for tenant {tenant_id}: {e}")
-            projects = []
+        with _projects_cache_lock:
+            cached = _projects_cache.get(tenant_id)
+        if cached is not None and cached[0] > now:
+            projects = cached[1]
+        else:
+            try:
+                with db.engine.connect() as conn:
+                    rows = conn.execute(text("""
+                        SELECT ProjectID, ProjectName, ProjectCode
+                        FROM t_Project
+                        WHERE (TenantID = :tenant_id OR :tenant_id = 0)
+                        UNION
+                        SELECT CompanyProjectID, ProjectName, ProjectNumber
+                        FROM t_CompanyProject
+                        WHERE (TenantID = :tenant_id OR :tenant_id = 0)
+                    """), {'tenant_id': tenant_id}).fetchall()
+                    projects = [{'ProjectID': row[0], 'ProjectName': row[1],
+                                 'ProjectCode': row[2]} for row in rows]
+                with _projects_cache_lock:
+                    _projects_cache[tenant_id] = (
+                        time.monotonic() + _PROJECTS_CACHE_TTL, projects
+                    )
+            except Exception as e:
+                logger.warning("Error loading projects for tenant %s: %s", tenant_id, e)
+                # Keep serving the last good list during a transient DB stall.
+                projects = list(cached[1]) if cached is not None else []
 
         current_project_id = session.get('current_project_id', 'All')
 
@@ -445,15 +485,12 @@ def create_app(config_class=Config):
     # ================================================================
     try:
         import app.core.translation as translation_module
-        print("🔴 Successfully imported translation module")
         app.context_processor(translation_module.inject_translations)
-        print("✅ Translation context processor registered")
     except ImportError as e:
         print(f"❌ ERROR: Could not import translation module: {e}")
 
         @app.context_processor
         def fallback_translations():
-            print("🔴 Using fallback translation context processor")
             return {
                 'lang': 'en',
                 'get_translation': lambda key, default=None: default if default is not None else key,
@@ -470,34 +507,11 @@ def create_app(config_class=Config):
     # WORKFLOW TASKS CONTEXT PROCESSOR
     # ================================================================
     def inject_workflow_tasks():
-        if not session.get('user_id'):
-            return {'workflow_task_count': 0}
-
-        try:
-            from app.core.database import get_db_connection
-            conn = get_db_connection()
-            conn.row_factory = sqlite3.Row
-
-            user_roles = session.get('user_roles', [])
-            if not user_roles:
-                conn.close()
-                return {'workflow_task_count': 0}
-
-            placeholders = ','.join(['?'] * len(user_roles))
-            query = f"""
-                SELECT COUNT(*) FROM t_Workflow
-                WHERE AssignedToRole IN ({placeholders})
-                AND Status = 'Pending'
-            """
-            cur = conn.cursor()
-            cur.execute(query, user_roles)
-            count = cur.fetchone()[0]
-            conn.close()
-
-            return {'workflow_task_count': count}
-        except Exception as e:
-            print(f"Error counting tasks: {e}")
-            return {'workflow_task_count': 0}
+        # Legacy sidebar badge. The previous implementation queried a
+        # non-existent column with sqlite-only APIs and errored on every
+        # rendered page; the live badge is loaded by the workflow JS/API.
+        # Keep the context variable defined without touching the DB.
+        return {'workflow_task_count': 0}
 
     app.context_processor(inject_workflow_tasks)
     print("✅ Workflow tasks context processor registered")

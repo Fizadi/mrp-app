@@ -1,15 +1,15 @@
 # app/core/context_processors.py
+import logging
 import re
 import threading
 import time
 from urllib.parse import urlparse
-from flask import session
+from flask import session, current_app
 from flask_login import current_user
+from sqlalchemy.sql import text
 from datetime import datetime
-from app.core.database import get_db_connection
 
-
-print("🔄 Loading context_processors.py...")
+logger = logging.getLogger(__name__)
 
 
 # ============================================================
@@ -240,7 +240,7 @@ def _brand_fallback(tenant_id):
 #   up to the TTL to appear in the others.
 # - Failures and empty results are never cached.
 # ============================================================
-_TENANT_CACHE_TTL = 60          # seconds
+_TENANT_CACHE_TTL = 300         # seconds
 _SLOW_QUERY_LOG_SECONDS = 0.25  # print a warning when a lookup takes longer
 _tenant_cache = {}
 _tenant_cache_lock = threading.Lock()
@@ -276,7 +276,7 @@ def _timed(label, tenant_id, func):
     finally:
         elapsed = time.perf_counter() - started
         if elapsed > _SLOW_QUERY_LOG_SECONDS:
-            print(f"⏱ SLOW: {label} for tenant {tenant_id} took {elapsed * 1000:.0f} ms")
+            logger.warning("SLOW: %s for tenant %s took %.0f ms", label, tenant_id, elapsed * 1000)
 
 
 def _load_tenant_modules(tenant_id):
@@ -308,17 +308,13 @@ def _query_tenant_modules(tenant_id):
         return ['crm', 'projects', 'manufacturing', 'quality',
                 'supply_chain', 'finance', 'engineering']
 
-    conn = get_db_connection(use_teardown=False)
-    if not conn:
-        return []
-
     try:
-        cursor = conn.cursor()
-        cursor.execute(
-            "SELECT ModuleCode FROM t_TenantModules WHERE TenantID = ? AND IsEnabled = 1",
-            (tenant_id,)
-        )
-        rows = cursor.fetchall()
+        engine = current_app.extensions['sqlalchemy'].engine
+        with engine.connect() as conn:
+            rows = conn.execute(
+                text("SELECT ModuleCode FROM t_TenantModules WHERE TenantID = :tid AND IsEnabled = 1"),
+                {'tid': tenant_id}
+            ).fetchall()
         # Normalize to lowercase for the sidebar Jinja checks.
         # Also tolerate the 'supplychain' (no underscore) variant that
         # provision_tenant() writes vs the 'supply_chain' used by the sidebar.
@@ -331,10 +327,8 @@ def _query_tenant_modules(tenant_id):
                 out.append(code)
         return out
     except Exception as e:
-        print(f"Error loading tenant modules for tenant {tenant_id}: {e}")
+        logger.warning("Error loading tenant modules for tenant %s: %s", tenant_id, e)
         return []
-    finally:
-        conn.close()
 
 
 def inject_industry_context():
@@ -347,8 +341,6 @@ def inject_industry_context():
     Legacy industry fields are still exposed for backward compatibility
     so existing templates that reference them keep working.
     """
-    print("🔄 inject_industry_context called")
-
     # 1. Tenant (data scoping) and brand (what the user sees)
     tenant_id = session.get('tenant_id', 1)
     brand_tenant_id = tenant_id if _is_logged_in() else 0
@@ -378,13 +370,6 @@ def inject_industry_context():
 
     # 4. Enabled modules
     tenant_modules = _load_tenant_modules(tenant_id)
-
-    print(f"📋 Tenant ID from session: {tenant_id}")
-    print(f"📋 Company from t_Tenants: {company_info}")
-    print(f"📋 Enabled modules: {tenant_modules}")
-    print(f"📋 Legacy industry from session: {industry}")
-    print(f"📋 Language from session: {lang}")
-    print(f"📋 Calendar from session: {calendar}")
 
     # 5. Return context
     return {
@@ -427,41 +412,34 @@ def get_company_info(tenant_id):
 
 def _query_company_info(tenant_id):
     """
-    Fetch tenant details from the master t_Tenants table.
-
-    Uses pyodbc cursor execution because get_db_connection returns a raw
-    pyodbc connection here. See PROJECT CONTEXT §5.2 — if get_db_connection
-    is ever refactored to return a SQLAlchemy-wrapped connection, this
-    function must switch to conn.execute(text(...), {...}) with named
-    parameters.
+    Fetch tenant details from the master t_Tenants table using the pooled
+    SQLAlchemy engine connection.
 
     CompanyNameLocal and WebsiteURL come from sql/2026_11_tenant_branding.sql.
     If that script has not been run yet, the query falls back to the original
     columns so the app keeps working (without those two fields).
     """
-    conn = get_db_connection(use_teardown=False)
-    if not conn:
-        return None
-
     try:
-        cursor = conn.cursor()
+        engine = current_app.extensions['sqlalchemy'].engine
+        has_branding_columns = True
+        row = None
         try:
-            cursor.execute(
-                "SELECT TenantID, CompanyName, LogoURL, PrimaryColor, IsActive, "
-                "CompanyNameLocal, WebsiteURL "
-                "FROM t_Tenants WHERE TenantID = ?",
-                (tenant_id,)
-            )
-            has_branding_columns = True
+            with engine.connect() as conn:
+                row = conn.execute(
+                    text("SELECT TenantID, CompanyName, LogoURL, PrimaryColor, IsActive, "
+                         "CompanyNameLocal, WebsiteURL "
+                         "FROM t_Tenants WHERE TenantID = :tid"),
+                    {'tid': tenant_id}
+                ).fetchone()
         except Exception as e:
-            print(f"t_Tenants branding columns missing (run the migration): {e}")
-            cursor.execute(
-                "SELECT TenantID, CompanyName, LogoURL, PrimaryColor, IsActive "
-                "FROM t_Tenants WHERE TenantID = ?",
-                (tenant_id,)
-            )
+            logger.warning("t_Tenants branding columns missing (run the migration): %s", e)
             has_branding_columns = False
-        row = cursor.fetchone()
+            with engine.connect() as conn:
+                row = conn.execute(
+                    text("SELECT TenantID, CompanyName, LogoURL, PrimaryColor, IsActive "
+                         "FROM t_Tenants WHERE TenantID = :tid"),
+                    {'tid': tenant_id}
+                ).fetchone()
 
         if row:
             return {
@@ -474,9 +452,7 @@ def _query_company_info(tenant_id):
                 'WebsiteURL': row[6] if has_branding_columns else None,
             }
     except Exception as e:
-        print(f"Error getting company info for tenant {tenant_id}: {e}")
-    finally:
-        conn.close()
+        logger.warning("Error getting company info for tenant %s: %s", tenant_id, e)
 
     return None
 

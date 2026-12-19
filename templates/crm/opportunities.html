@@ -508,24 +508,174 @@
     </div>
 </div>
 
-<!-- Convert Modal (unchanged) -->
+<!-- Convert Modal (preview + confirmation) -->
 <div class="modal fade" id="convertModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">{{ get_translation('crm.opportunities.convert', 'Convert Opportunity') }}</h5>
+                <h5 class="modal-title" id="convertModalTitle">{{ get_translation('crm.opportunities.convert', 'Convert Opportunity') }}</h5>
                 <button class="btn-close" data-bs-dismiss="modal" type="button"></button>
             </div>
             <div class="modal-body">
-                <p>{{ get_translation('crm.opportunities.convert_to', 'Convert to:') }}</p>
-                <div class="d-grid gap-2">
-                    <button class="btn btn-success" id="convertToProjectBtn">
-                        <i class="fas fa-project-diagram me-2"></i>{{ get_translation('crm.opportunities.project', 'Project') }}
-                    </button>
-                    <button class="btn btn-info" id="convertToQuoteBtn">
-                        <i class="fas fa-file-invoice me-2"></i>{{ get_translation('crm.opportunities.quote', 'Quote') }}
-                    </button>
+                <div id="convertChoicePane">
+                    <p>{{ get_translation('crm.opportunities.convert_to', 'Convert to:') }}</p>
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-success" id="convertToProjectBtn">
+                            <i class="fas fa-project-diagram me-2"></i>{{ get_translation('crm.opportunities.project', 'Project') }}
+                        </button>
+                        <button class="btn btn-info" id="convertToQuoteBtn">
+                            <i class="fas fa-file-invoice me-2"></i>{{ get_translation('crm.opportunities.quote', 'Quote') }}
+                        </button>
+                    </div>
                 </div>
+
+                <div id="convertLoadingPane" class="text-center py-4 d-none">
+                    <div class="spinner-border text-primary mb-2" role="status"></div>
+                    <div class="text-muted">{{ get_translation('crm.opportunities.convert_loading', 'Loading conversion details...') }}</div>
+                </div>
+
+                <div id="convertFormPane" class="d-none">
+                    <div id="convertNotice" class="alert d-none" role="alert"></div>
+                    <div id="convertSummary" class="card mb-3"></div>
+
+                    <!-- Quote editable fields -->
+                    <div id="convertQuoteFields" class="d-none">
+                        <div class="row g-3">
+                            <div class="col-md-8">
+                                <label class="form-label" for="convQuoteCustomer">{{ get_translation('crm.opportunities.convert_customer', 'Customer') }} <span class="text-danger">*</span></label>
+                                <select class="form-select" id="convQuoteCustomer"></select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label" for="convQuoteCurrency">{{ get_translation('crm.opportunities.convert_currency', 'Currency') }}</label>
+                                <select class="form-select" id="convQuoteCurrency">
+                                    <option value="USD">USD</option>
+                                    <option value="IRR">IRR</option>
+                                    <option value="EUR">EUR</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="convQuoteSubject">{{ get_translation('crm.opportunities.convert_subject', 'Quote Subject') }} <span class="text-danger">*</span></label>
+                                <input class="form-control" id="convQuoteSubject" type="text" dir="ltr"/>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="convQuoteSubjectFa">{{ get_translation('crm.opportunities.convert_subject_local', 'Quote Subject (Persian)') }}</label>
+                                <input class="form-control" id="convQuoteSubjectFa" type="text" dir="rtl"/>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label" for="convQuoteValidUntil">{{ get_translation('crm.opportunities.convert_valid_until', 'Valid Until') }}</label>
+                                <input class="form-control" id="convQuoteValidUntil" type="date"/>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label" for="convQuoteTaxRate">{{ get_translation('crm.opportunities.convert_tax_rate', 'Tax Rate (%)') }}</label>
+                                <input class="form-control" id="convQuoteTaxRate" type="number" step="0.01" min="0" value="0"/>
+                            </div>
+                            <div class="col-md-4 d-flex align-items-end">
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" id="convQuoteCopyProducts" type="checkbox" checked/>
+                                    <label class="form-check-label" for="convQuoteCopyProducts">{{ get_translation('crm.opportunities.convert_copy_products', 'Copy opportunity products') }}</label>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="convQuoteNotes">{{ get_translation('crm.opportunities.convert_notes', 'Notes') }}</label>
+                                <textarea class="form-control" id="convQuoteNotes" rows="3" dir="ltr"></textarea>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="convQuoteNotesFa">{{ get_translation('crm.opportunities.convert_notes_local', 'Notes (Persian)') }}</label>
+                                <textarea class="form-control" id="convQuoteNotesFa" rows="3" dir="rtl"></textarea>
+                            </div>
+                            <div class="col-12 d-none" id="convQuoteForceNewWrap">
+                                <div class="form-check">
+                                    <input class="form-check-input" id="convQuoteForceNew" type="checkbox"/>
+                                    <label class="form-check-label" for="convQuoteForceNew">{{ get_translation('crm.opportunities.convert_existing_draft_new', 'Create a new draft instead') }}</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Project editable fields -->
+                    <div id="convertProjectFields" class="d-none">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label" for="convProjectCustomer">{{ get_translation('crm.opportunities.convert_customer', 'Customer') }} <span class="text-danger">*</span></label>
+                                <select class="form-select" id="convProjectCustomer"></select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="convProjectNumber">{{ get_translation('crm.opportunities.convert_project_number', 'Project Number') }}</label>
+                                <input class="form-control" id="convProjectNumber" type="text" dir="ltr"/>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="convProjectName">{{ get_translation('crm.opportunities.convert_project_name', 'Project Name') }} <span class="text-danger">*</span></label>
+                                <input class="form-control" id="convProjectName" type="text" dir="ltr"/>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="convProjectNameLocal">{{ get_translation('crm.opportunities.convert_project_name_local', 'Project Name (Persian)') }}</label>
+                                <input class="form-control" id="convProjectNameLocal" type="text" dir="rtl"/>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="convProjectDescription">{{ get_translation('crm.opportunities.convert_description', 'Description') }}</label>
+                                <textarea class="form-control" id="convProjectDescription" rows="3" dir="ltr"></textarea>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="convProjectDescriptionLocal">{{ get_translation('crm.opportunities.convert_description_local', 'Description (Persian)') }}</label>
+                                <textarea class="form-control" id="convProjectDescriptionLocal" rows="3" dir="rtl"></textarea>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label" for="convProjectType">{{ get_translation('crm.opportunities.convert_project_type', 'Project Type') }}</label>
+                                <input class="form-control" id="convProjectType" type="text"/>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label" for="convProjectStatus">{{ get_translation('crm.opportunities.convert_status', 'Status') }}</label>
+                                <select class="form-select" id="convProjectStatus">
+                                    <option value="Active">Active</option>
+                                    <option value="On Hold">On Hold</option>
+                                    <option value="Completed">Completed</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label" for="convProjectPriority">{{ get_translation('crm.opportunities.convert_priority', 'Priority') }}</label>
+                                <select class="form-select" id="convProjectPriority">
+                                    <option value="1">{{ get_translation('crm.opportunities.convert_priority_high', 'High') }}</option>
+                                    <option value="2">{{ get_translation('crm.opportunities.convert_priority_medium', 'Medium') }}</option>
+                                    <option value="3">{{ get_translation('crm.opportunities.convert_priority_low', 'Low') }}</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="convProjectManager">{{ get_translation('crm.opportunities.convert_project_manager', 'Project Manager') }}</label>
+                                <input class="form-control" id="convProjectManager" type="text"/>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label" for="convProjectBudget">{{ get_translation('crm.opportunities.convert_budget', 'Budget') }}</label>
+                                <input class="form-control" id="convProjectBudget" type="number" step="0.01"/>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label" for="convProjectCurrency">{{ get_translation('crm.opportunities.convert_currency', 'Currency') }}</label>
+                                <select class="form-select" id="convProjectCurrency">
+                                    <option value="USD">USD</option>
+                                    <option value="IRR">IRR</option>
+                                    <option value="EUR">EUR</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="convProjectStart">{{ get_translation('crm.opportunities.convert_start_date', 'Start Date') }}</label>
+                                <input class="form-control" id="convProjectStart" type="date"/>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="convProjectEnd">{{ get_translation('crm.opportunities.convert_end_date', 'End Date') }}</label>
+                                <input class="form-control" id="convProjectEnd" type="date"/>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="convertProductsPreview" class="mt-3"></div>
+                </div>
+            </div>
+            <div class="modal-footer" id="convertFooter">
+                <button class="btn btn-secondary d-none" id="convertBackBtn" type="button">
+                    <i class="fas fa-arrow-left me-1"></i>{{ get_translation('global.back', 'Back') }}
+                </button>
+                <button class="btn btn-primary d-none" id="convertConfirmBtn" type="button">
+                    {{ get_translation('global.confirm', 'Confirm') }}
+                </button>
             </div>
         </div>
     </div>
@@ -1440,19 +1590,410 @@ function saveActivity() {
     .finally(function () { btn.disabled = false; });
 }
 
+var convertState = { oppId: null, target: null, preview: null };
+
 function openConvert(oppId) {
+    convertState = { oppId: oppId, target: null, preview: null };
     el('convertModal').dataset.oppId = oppId;
-    var ctp = el('convertToProjectBtn');
-    if (ctp) {
-        ctp.setAttribute('data-nav-url',
-            '/projects/new?from_opportunity=' + encodeURIComponent(oppId));
-    }
-    var ctq = el('convertToQuoteBtn');
-    if (ctq) {
-        ctq.setAttribute('data-nav-url',
-            '/crm/quotes/new?opportunity_id=' + encodeURIComponent(oppId));
-    }
+    el('convertModalTitle').textContent = t('crm.opportunities.convert', 'Convert Opportunity');
+    var forceWrap = el('convQuoteForceNewWrap');
+    if (forceWrap) forceWrap.classList.add('d-none');
+    var notice = el('convertNotice');
+    if (notice) { notice.classList.add('d-none'); notice.innerHTML = ''; }
+    var backBtn = el('convertBackBtn');
+    if (backBtn) backBtn.disabled = false;
+    _showConvertPane('choice');
     bootstrap.Modal.getOrCreateInstance(el('convertModal')).show();
+}
+
+function _showConvertPane(pane) {
+    var choice = el('convertChoicePane');
+    var loading = el('convertLoadingPane');
+    var form = el('convertFormPane');
+    var back = el('convertBackBtn');
+    var confirmBtn = el('convertConfirmBtn');
+    if (choice) choice.classList.toggle('d-none', pane !== 'choice');
+    if (loading) loading.classList.toggle('d-none', pane !== 'loading');
+    if (form) form.classList.toggle('d-none', pane !== 'form');
+    if (back) back.classList.toggle('d-none', pane !== 'form');
+    if (confirmBtn) confirmBtn.classList.toggle('d-none', pane !== 'form');
+}
+
+function _convertResponse(r) {
+    return r.json().catch(function () { return {}; }).then(function (data) {
+        if (!r.ok) throw new Error((data && data.error) || ('HTTP ' + r.status));
+        return data || {};
+    });
+}
+
+function _setConvertButtonLoading(btn, loading, originalHtml) {
+    if (!btn) return;
+    if (loading) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>' +
+            escapeHtml(t('crm.opportunities.converting', 'Converting...'));
+    } else {
+        btn.disabled = false;
+        if (originalHtml !== undefined) btn.innerHTML = originalHtml;
+    }
+}
+
+function _setConvertSelect(select, options, selected) {
+    if (!select) return;
+    select.innerHTML = '';
+    options.forEach(function (o) {
+        var opt = document.createElement('option');
+        opt.value = o.value;
+        opt.textContent = o.label;
+        select.appendChild(opt);
+    });
+    if (selected !== undefined && selected !== null && selected !== '' &&
+        !options.some(function (o) { return String(o.value) === String(selected); })) {
+        var extra = document.createElement('option');
+        extra.value = selected;
+        extra.textContent = selected;
+        select.appendChild(extra);
+    }
+    select.value = selected || '';
+}
+
+function _convertCustomerOptions(preview) {
+    var isFa = window.i18n && window.i18n.currentLang === 'fa';
+    var opts = [{ value: '', label: t('crm.opportunities.convert_select_customer', 'Select customer') }];
+    ((preview && preview.customers) || []).forEach(function (c) {
+        var label = isFa ? (c.name_fa || c.name) : (c.name || c.name_fa);
+        opts.push({ value: c.id, label: label || c.id });
+    });
+    return opts;
+}
+
+function _setConvertFieldsDisabled(target, disabled) {
+    var pane = el(target === 'quote' ? 'convertQuoteFields' : 'convertProjectFields');
+    if (!pane) return;
+    pane.querySelectorAll('input, select, textarea').forEach(function (node) {
+        if (node.id === 'convQuoteForceNew') return;
+        node.disabled = !!disabled;
+    });
+}
+
+function _renderConvertSummary(preview) {
+    var wrap = el('convertSummary');
+    if (!wrap) return;
+    var isFa = window.i18n && window.i18n.currentLang === 'fa';
+    var opp = preview.opportunity || {};
+    var s = preview.summary || {};
+    var custName = isFa ? (opp.customer_name_fa || opp.customer_name)
+                        : (opp.customer_name || opp.customer_name_fa);
+    if (!custName) custName = t('crm.opportunities.convert_no_customer', 'No customer linked');
+    var statusText = opp.status || '';
+    if (opp.stage) statusText += (statusText ? ' / ' : '') + opp.stage;
+    var valueText = (opp.value !== undefined && opp.value !== null ? opp.value : 0) +
+        (opp.currency ? ' ' + opp.currency : '');
+
+    var html = '<div class="card-header fw-semibold">' +
+        escapeHtml(t('crm.opportunities.convert_summary', 'Opportunity Information')) + '</div>';
+    html += '<div class="card-body"><div class="row g-2 small">';
+    function cell(label, value, cls) {
+        return '<div class="' + (cls || 'col-md-6') + '">' +
+            '<div class="text-muted">' + escapeHtml(label) + '</div>' +
+            '<div class="fw-semibold">' + escapeHtml(value) + '</div></div>';
+    }
+    html += cell(t('crm.opportunities.convert_customer', 'Customer'), custName);
+    html += cell(t('crm.opportunities.convert_value', 'Opportunity Value'), valueText);
+    html += cell(t('crm.opportunities.convert_expected_close', 'Expected Close Date'), opp.expected_close_date || '-');
+    html += cell(t('crm.opportunities.convert_status', 'Status'), statusText || '-');
+    html += '</div><hr class="my-2"><div class="small text-muted mb-1">' +
+        escapeHtml(t('crm.opportunities.convert_related_preview', 'Related Records to Link')) + '</div>';
+    html += '<div class="d-flex flex-wrap gap-2">';
+    var badges = [
+        [t('crm.opportunities.convert_products_count', 'Products'), s.products || 0],
+        [t('crm.opportunities.convert_contacts_count', 'Contacts'), s.contacts || 0],
+        [t('crm.opportunities.convert_tasks_count', 'Tasks'), s.tasks || 0],
+        [t('crm.opportunities.convert_activities_count', 'Activities'), s.activities || 0],
+        [t('crm.opportunities.convert_documents_count', 'Documents'), s.documents || 0]
+    ];
+    badges.forEach(function (b) {
+        html += '<span class="badge bg-light text-dark border">' + escapeHtml(b[0]) + ': ' +
+            escapeHtml(b[1]) + '</span>';
+    });
+    html += '</div></div>';
+    wrap.innerHTML = html;
+}
+
+function _renderConvertProducts(preview) {
+    var wrap = el('convertProductsPreview');
+    if (!wrap) return;
+    var isFa = window.i18n && window.i18n.currentLang === 'fa';
+    var products = (preview && preview.products) || [];
+    var html = '<h6 class="fw-semibold">' +
+        escapeHtml(t('crm.opportunities.convert_products_preview', 'Products to Copy')) + '</h6>';
+    if (!products.length) {
+        html += '<div class="text-muted small">' +
+            escapeHtml(t('crm.opportunities.convert_no_products', 'No opportunity products to copy.')) + '</div>';
+        wrap.innerHTML = html;
+        return;
+    }
+    html += '<div class="table-responsive"><table class="table table-sm table-bordered mb-0"><thead><tr>' +
+        '<th>' + escapeHtml(t('crm.opportunities.convert_product', 'Product')) + '</th>' +
+        '<th class="text-end">' + escapeHtml(t('crm.opportunities.convert_qty', 'Qty')) + '</th>' +
+        '<th class="text-end">' + escapeHtml(t('crm.opportunities.convert_unit_price', 'Unit Price')) + '</th>' +
+        '<th class="text-end">' + escapeHtml(t('crm.opportunities.convert_line_total', 'Line Total')) + '</th>' +
+        '</tr></thead><tbody>';
+    products.forEach(function (p) {
+        var name = isFa ? (p.name_fa || p.name_en) : (p.name_en || p.name_fa);
+        html += '<tr><td>' + escapeHtml(name) +
+            '<div class="text-muted small">' + escapeHtml(p.product_id || '') + '</div></td>' +
+            '<td class="text-end">' + escapeHtml(p.quantity) + '</td>' +
+            '<td class="text-end">' + escapeHtml(p.unit_price) + '</td>' +
+            '<td class="text-end">' + escapeHtml(p.line_total) + ' ' +
+            escapeHtml(p.currency || '') + '</td></tr>';
+    });
+    html += '</tbody></table></div>';
+    wrap.innerHTML = html;
+}
+
+function _applyQuoteDraftState() {
+    var existing = convertState.preview && convertState.preview.existing_draft_quote;
+    var forceNew = el('convQuoteForceNew');
+    var openExisting = !!(existing && !(forceNew && forceNew.checked));
+    _setConvertFieldsDisabled('quote', openExisting);
+    var btn = el('convertConfirmBtn');
+    if (btn) {
+        btn.className = 'btn btn-info';
+        btn.textContent = openExisting
+            ? t('crm.opportunities.convert_open_quote', 'Open Existing Draft')
+            : t('crm.opportunities.convert_confirm_quote', 'Confirm & Create Quote');
+    }
+}
+
+function renderConvertPreview(preview) {
+    convertState.preview = preview;
+    var target = convertState.target;
+    el('convertModalTitle').textContent = target === 'quote'
+        ? t('crm.opportunities.convert_preview_quote', 'Quote Preview & Confirmation')
+        : t('crm.opportunities.convert_preview_project', 'Project Preview & Confirmation');
+    el('convertQuoteFields').classList.toggle('d-none', target !== 'quote');
+    el('convertProjectFields').classList.toggle('d-none', target !== 'project');
+
+    var d = preview.defaults || {};
+    var notice = el('convertNotice');
+    var confirmBtn = el('convertConfirmBtn');
+    var backBtn = el('convertBackBtn');
+    if (backBtn) backBtn.disabled = false;
+    if (confirmBtn) confirmBtn.disabled = false;
+
+    if (target === 'quote') {
+        _setConvertSelect(el('convQuoteCustomer'), _convertCustomerOptions(preview), d.customer_id || '');
+        _setConvertSelect(el('convQuoteCurrency'), [
+            { value: 'USD', label: 'USD' },
+            { value: 'IRR', label: 'IRR' },
+            { value: 'EUR', label: 'EUR' }
+        ], d.currency || 'USD');
+        el('convQuoteSubject').value = d.subject || '';
+        el('convQuoteSubjectFa').value = d.subjectFa || '';
+        el('convQuoteValidUntil').value = d.valid_until || '';
+        el('convQuoteTaxRate').value = (d.tax_rate !== undefined && d.tax_rate !== null) ? d.tax_rate : 0;
+        el('convQuoteNotes').value = d.notes || '';
+        el('convQuoteNotesFa').value = d.notesFa || '';
+        el('convQuoteCopyProducts').checked = d.copy_opportunity_products !== false;
+
+        var existing = preview.existing_draft_quote;
+        var forceWrap = el('convQuoteForceNewWrap');
+        var forceNew = el('convQuoteForceNew');
+        if (existing) {
+            if (forceNew) forceNew.checked = false;
+            if (forceWrap) forceWrap.classList.remove('d-none');
+            notice.className = 'alert alert-warning';
+            var extra = existing.quote_number || existing.quote_id || '';
+            if (existing.lines_count !== undefined) {
+                extra += ' — ' + existing.lines_count + ' ' +
+                    t('crm.opportunities.convert_products_count', 'Products');
+            }
+            notice.innerHTML = escapeHtml(t('crm.opportunities.convert_existing_draft',
+                'A draft quote already exists for this opportunity.')) +
+                (extra ? '<div class="small mt-1">' + escapeHtml(extra) + '</div>' : '');
+        } else {
+            if (forceWrap) forceWrap.classList.add('d-none');
+            notice.className = 'alert d-none';
+            notice.innerHTML = '';
+        }
+        _applyQuoteDraftState();
+    } else {
+        _setConvertSelect(el('convProjectCustomer'), _convertCustomerOptions(preview), d.customer_id || '');
+        _setConvertSelect(el('convProjectCurrency'), [
+            { value: 'USD', label: 'USD' },
+            { value: 'IRR', label: 'IRR' },
+            { value: 'EUR', label: 'EUR' }
+        ], d.currency || 'IRR');
+        el('convProjectName').value = d.project_name || '';
+        el('convProjectNameLocal').value = d.project_name_local || '';
+        el('convProjectDescription').value = d.description || '';
+        el('convProjectDescriptionLocal').value = d.description_local || '';
+        el('convProjectNumber').value = d.project_number || '';
+        el('convProjectType').value = d.project_type || 'Project';
+        el('convProjectStatus').value = d.status || 'Active';
+        el('convProjectPriority').value = d.priority || '1';
+        el('convProjectManager').value = d.project_manager || '';
+        el('convProjectStart').value = d.start_date || '';
+        el('convProjectEnd').value = d.end_date || '';
+        el('convProjectBudget').value = d.budget !== undefined && d.budget !== null ? d.budget : '';
+        el('convProjectCurrency').value = d.currency || 'IRR';
+
+        var existingProject = preview.existing_project;
+        if (existingProject) {
+            notice.className = 'alert alert-info';
+            notice.innerHTML = escapeHtml(t('crm.opportunities.convert_existing_project',
+                'This opportunity is already linked to a project.')) +
+                '<div class="small mt-1">' +
+                escapeHtml(existingProject.project_name || existingProject.project_id || '') + '</div>';
+        } else {
+            notice.className = 'alert d-none';
+            notice.innerHTML = '';
+        }
+        _setConvertFieldsDisabled('project', !!existingProject);
+        if (confirmBtn) {
+            confirmBtn.className = 'btn btn-success';
+            confirmBtn.textContent = existingProject
+                ? t('crm.opportunities.convert_open_project', 'Open Existing Project')
+                : t('crm.opportunities.convert_confirm_project', 'Confirm & Create Project');
+        }
+    }
+
+    _renderConvertSummary(preview);
+    _renderConvertProducts(preview);
+    _showConvertPane('form');
+}
+
+function chooseConvertTarget(target) {
+    var oppId = convertState.oppId || el('convertModal').dataset.oppId;
+    if (!oppId) return;
+    convertState.oppId = oppId;
+    convertState.target = target;
+    _showConvertPane('loading');
+    fetch('/api/crm/opportunities/' + encodeURIComponent(oppId) + '/convert-preview/' + target, {
+        credentials: 'same-origin'
+    })
+    .then(_convertResponse)
+    .then(function (data) {
+        renderConvertPreview(data);
+    })
+    .catch(function (err) {
+        _showConvertPane('choice');
+        showToast(t('crm.opportunities.convert_failed', 'Conversion failed') + ': ' + err.message, 'error');
+    });
+}
+
+function goBackConvert() {
+    _showConvertPane('choice');
+}
+
+function confirmConvert() {
+    var target = convertState.target;
+    var oppId = convertState.oppId;
+    if (!oppId || !target) return;
+    var preview = convertState.preview || {};
+    var existingDraft = preview.existing_draft_quote;
+    var forceNew = !!(target === 'quote' && existingDraft &&
+        el('convQuoteForceNew') && el('convQuoteForceNew').checked);
+    var payload = {};
+
+    if (target === 'quote') {
+        if (existingDraft && !forceNew) {
+            var modalOpen = bootstrap.Modal.getInstance(el('convertModal'));
+            if (modalOpen) modalOpen.hide();
+            window.location.href = '/crm/quote/' + encodeURIComponent(existingDraft.quote_id);
+            return;
+        }
+        var customerId = (el('convQuoteCustomer') || {}).value || '';
+        var subject = ((el('convQuoteSubject') || {}).value || '').trim();
+        if (!customerId) {
+            showToast(t('crm.opportunities.convert_customer_required', 'Customer is required'), 'warning');
+            return;
+        }
+        if (!subject) {
+            showToast(t('crm.opportunities.convert_subject_required', 'Quote subject is required'), 'warning');
+            return;
+        }
+        payload = {
+            customer_id: customerId,
+            subject: subject,
+            subjectFa: ((el('convQuoteSubjectFa') || {}).value || '').trim(),
+            currency: (el('convQuoteCurrency') || {}).value || 'USD',
+            valid_until: (el('convQuoteValidUntil') || {}).value || '',
+            tax_rate: (el('convQuoteTaxRate') || {}).value || 0,
+            notes: (el('convQuoteNotes') || {}).value || '',
+            notesFa: (el('convQuoteNotesFa') || {}).value || '',
+            copy_opportunity_products: !!(el('convQuoteCopyProducts') || {}).checked,
+            force_new: forceNew
+        };
+    } else {
+        var existingProject = preview.existing_project;
+        if (existingProject) {
+            var projectModal = bootstrap.Modal.getInstance(el('convertModal'));
+            if (projectModal) projectModal.hide();
+            window.location.href = '/project/dashboard/' + encodeURIComponent(existingProject.project_id);
+            return;
+        }
+        var customerIdP = (el('convProjectCustomer') || {}).value || '';
+        var projectName = ((el('convProjectName') || {}).value || '').trim();
+        if (!customerIdP) {
+            showToast(t('crm.opportunities.convert_customer_required', 'Customer is required'), 'warning');
+            return;
+        }
+        if (!projectName) {
+            showToast(t('crm.opportunities.convert_project_name_required', 'Project name is required'), 'warning');
+            return;
+        }
+        payload = {
+            customer_id: customerIdP,
+            project_name: projectName,
+            project_name_local: ((el('convProjectNameLocal') || {}).value || '').trim(),
+            description: (el('convProjectDescription') || {}).value || '',
+            description_local: (el('convProjectDescriptionLocal') || {}).value || '',
+            project_number: ((el('convProjectNumber') || {}).value || '').trim(),
+            project_type: ((el('convProjectType') || {}).value || '').trim(),
+            status: (el('convProjectStatus') || {}).value || 'Active',
+            priority: (el('convProjectPriority') || {}).value || '1',
+            project_manager: ((el('convProjectManager') || {}).value || '').trim(),
+            start_date: (el('convProjectStart') || {}).value || '',
+            end_date: (el('convProjectEnd') || {}).value || '',
+            budget: (el('convProjectBudget') || {}).value || 0,
+            currency: (el('convProjectCurrency') || {}).value || 'IRR'
+        };
+    }
+
+    var endpoint = target === 'quote' ? 'convert-to-quote' : 'convert-to-project';
+    var btn = el('convertConfirmBtn');
+    var backBtn = el('convertBackBtn');
+    var originalHtml = btn ? btn.innerHTML : '';
+    _setConvertButtonLoading(btn, true);
+    if (backBtn) backBtn.disabled = true;
+    fetch('/api/crm/opportunities/' + encodeURIComponent(oppId) + '/' + endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(payload)
+    })
+    .then(_convertResponse)
+    .then(function (data) {
+        var modalEl = el('convertModal');
+        var modal = bootstrap.Modal.getInstance(modalEl);
+        if (modal) modal.hide();
+        if (target === 'quote') {
+            showToast(t('crm.opportunities.convert_quote_success', 'Quote ready') +
+                (data.quote_number ? ': ' + data.quote_number : ''), 'success');
+            window.location.href = data.redirect_url || ('/crm/quote/' + encodeURIComponent(data.quote_id));
+        } else {
+            showToast(t('crm.opportunities.convert_project_success', 'Project ready') +
+                (data.project_name ? ': ' + data.project_name : ''), 'success');
+            window.location.href = data.redirect_url || ('/project/dashboard/' + encodeURIComponent(data.project_id));
+        }
+    })
+    .catch(function (err) {
+        _setConvertButtonLoading(btn, false, originalHtml);
+        if (backBtn) backBtn.disabled = false;
+        showToast(t('crm.opportunities.convert_failed', 'Conversion failed') + ': ' + err.message, 'error');
+    });
 }
 
 // ============================================================================
@@ -1566,14 +2107,18 @@ document.addEventListener('DOMContentLoaded', function () {
     // Convert modal buttons
     var ctp = el('convertToProjectBtn');
     if (ctp) ctp.addEventListener('click', function () {
-        var oid = el('convertModal').dataset.oppId;
-        if (oid) window.location.href = '/projects/new?from_opportunity=' + encodeURIComponent(oid);
+        chooseConvertTarget('project');
     });
     var ctq = el('convertToQuoteBtn');
     if (ctq) ctq.addEventListener('click', function () {
-        var oid = el('convertModal').dataset.oppId;
-        if (oid) window.location.href = '/crm/quotes/new?opportunity_id=' + encodeURIComponent(oid);
+        chooseConvertTarget('quote');
     });
+    var convBack = el('convertBackBtn');
+    if (convBack) convBack.addEventListener('click', goBackConvert);
+    var convConfirm = el('convertConfirmBtn');
+    if (convConfirm) convConfirm.addEventListener('click', confirmConvert);
+    var convForceNew = el('convQuoteForceNew');
+    if (convForceNew) convForceNew.addEventListener('change', _applyQuoteDraftState);
 
     // Bulk actions
     var sac = el('selectAllCheckbox');

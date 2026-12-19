@@ -363,3 +363,66 @@ Respond with JSON only.
 --- END TEXT ---"""
 
     return system_prompt, user_prompt
+
+
+# ============================================================================
+# MRP SHORTAGE EXPLANATION — prompt builder
+# ============================================================================
+def build_mrp_shortage_prompt(product_name, exception_types, demand_sources,
+                              supply_summary, netting, lang='en'):
+    """Build (system_prompt, user_prompt) for AI MRP shortage explanation."""
+    demand_lines = []
+    for ds in (demand_sources or [])[:5]:
+        demand_lines.append(
+            f"  - {ds.get('type', '')}: {ds.get('detail', '')} — qty {ds.get('qty', 0)}"
+        )
+    demand_text = '\n'.join(demand_lines) if demand_lines else '  (no demand sources)'
+
+    exceptions_str = ', '.join(exception_types) if exception_types else 'none'
+
+    lang_note = ''
+    if lang == 'fa':
+        lang_note = ('\n\nIMPORTANT: All text values in the JSON must be in Persian '
+                     '(Farsi) — the user is Iranian.')
+
+    system_prompt = (
+        'You are an MRP (Material Requirements Planning) analyst for a solar power '
+        'EPC company. Explain shortages concisely and give concrete, actionable '
+        'recommendations. Always respond with valid JSON only.'
+    )
+
+    user_prompt = f"""Analyze this MRP shortage and provide:
+
+1. "explanation" — 2-3 sentences explaining WHY there is a shortage (demand vs. supply, timing)
+2. "actions" — array of 3 concrete recommended actions (quantities, dates, supplier actions)
+
+DATA:
+Product: {product_name}
+Exceptions: {exceptions_str}
+
+Demand sources:
+{demand_text}
+
+Supply:
+  - On hand: {supply_summary.get('on_hand', 0)} units
+  - Open POs: {supply_summary.get('open_po_qty', 0)} units
+  - Production orders: {supply_summary.get('production_qty', 0)} units
+
+Netting:
+  - Gross demand: {netting.get('gross_demand', 0)}
+  - Net requirement: {netting.get('net_requirement', 0)}
+  - Safety stock: {netting.get('safety_stock', 0)}
+  - Order by: {netting.get('release_date', 'unknown')}
+  - Required by: {netting.get('receipt_date', 'unknown')}
+
+Respond ONLY with valid JSON in this exact format:
+{{
+  "explanation": "2-3 sentences explaining the shortage",
+  "actions": [
+    "Action 1 — concrete recommendation with quantity and date",
+    "Action 2 — second recommendation",
+    "Action 3 — third recommendation"
+  ]
+}}{lang_note}"""
+
+    return system_prompt, user_prompt

@@ -1,9 +1,12 @@
 # app/core/database.py
 import pyodbc
 import logging
-from flask import g, session
+from flask import g, session, has_app_context
 from config import Config
 from app.core.db_config import get_db_connection_string
+
+# Bounded login timeout so a stalled SQL Server never hangs a request forever.
+_DB_LOGIN_TIMEOUT_SECONDS = 15
 
 
 def _build_connection_string():
@@ -21,33 +24,43 @@ def get_db_connection(use_teardown=True):
     Get database connection.
 
     Args:
-        use_teardown: If True, use Flask's g object (auto-closed at teardown).
-                      If False, return a new independent connection.
+        use_teardown: If True, use Flask's g object (closed at app teardown).
+                      If False, return a new independent connection that the
+                      caller must close.
     """
     conn_str = _build_connection_string()
 
-    if use_teardown:
-        if 'db' not in g:
+    if use_teardown and has_app_context():
+        existing = g.get('db')
+        if existing is not None:
             try:
-                g.db = pyodbc.connect(conn_str)
-            except pyodbc.Error as e:
-                logging.error(f"Database connection error: {e}")
-                return None
-        return g.db
-    else:
-        # Return a new independent connection
+                if not getattr(existing, 'closed', False):
+                    return existing
+            except Exception:
+                pass
         try:
-            conn = pyodbc.connect(conn_str)
-            return conn
+            g.db = pyodbc.connect(conn_str, timeout=_DB_LOGIN_TIMEOUT_SECONDS)
+            return g.db
         except pyodbc.Error as e:
             logging.error(f"Database connection error: {e}")
             return None
 
+    # Independent connection (or no Flask app context available)
+    try:
+        conn = pyodbc.connect(conn_str, timeout=_DB_LOGIN_TIMEOUT_SECONDS)
+        return conn
+    except pyodbc.Error as e:
+        logging.error(f"Database connection error: {e}")
+        return None
+
 
 def close_db_connection(e=None):
-    db = g.pop('db', None)
-    if db is not None:
-        db.close()
+    db_conn = g.pop('db', None) if has_app_context() else None
+    if db_conn is not None:
+        try:
+            db_conn.close()
+        except Exception:
+            pass
 
 
 def init_db(app):

@@ -19,7 +19,11 @@ def main(dry_run=False, since=None):
         with tgt_eng.begin() as tgt:
             wm = since or get_watermark(tgt, TARGET, SOURCE); wm_before = wm
             with src_eng.connect() as src:
-                sql = f"""SELECT * FROM {SOURCE} WHERE TenantID = :tid
+                sql = f"""SELECT PONumber, POLineRef, PartRef, SupplierRef, SupplierName, SupplierNameLocal,
+                                 QtyOrdered, QtyReceived, QtyOpen,
+                                 ExpectedDateKey, OrderDateKey,
+                                 CurrencyRef, UnitPrice, Status, ProjectRef, TenantID, SourceTimestamp
+                          FROM {SOURCE} WHERE TenantID = :tid
                           {('AND SourceTimestamp > :wm' if wm else '')}"""
                 params = {'tid': TENANT_ID}
                 if wm: params['wm'] = datetime.strptime(str(wm)[:8], '%Y%m%d')
@@ -41,6 +45,9 @@ def main(dry_run=False, since=None):
                     'UnitPrice': float(r['UnitPrice']),
                     'Status': r['Status'], 'ProjectRef': r['ProjectRef'],
                     'TenantID': r['TenantID'], 'LastSyncAt': datetime.now(),
+                    'SupplierName': r['SupplierName'],
+                    'SupplierNameLocal': r['SupplierNameLocal'],
+                    'OrderDateKey': r['OrderDateKey']
                 })
             if not dry_run and valid:
                 ins, upd, s2 = upsert_batch(tgt, TARGET, valid, KEYS); skip += s2

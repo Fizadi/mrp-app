@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+{% block title %}{{ get_translation('finance.forecast_scenarios.title', 'Forecast Scenarios') }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+<nav aria-label="breadcrumb">
+<ol class="breadcrumb">
+<li class="breadcrumb-item"><a href="#">{{ get_translation('nav.finance', 'Finance') }}</a></li>
+<li class="breadcrumb-item active">{{ get_translation('finance.forecast_scenarios.title', 'Forecast Scenarios') }}</li>
+</ol>
+</nav>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="page-title mb-0">
+        <i class="fas fa-chart-pie me-2"></i>{{ get_translation('finance.forecast_scenarios.title', 'Forecast Scenarios') }}
+    </h2>
+    <div>
+        <button class="btn btn-primary" id="newScenarioBtn">
+            <i class="fas fa-plus me-1"></i>{{ get_translation('finance.forecast_scenarios.new', 'New Scenario') }}
+        </button>
+    </div>
+</div>
+
+<div class="alert alert-info small">
+    <i class="fas fa-info-circle me-1"></i>
+    {{ get_translation('finance.forecast_scenarios.hint', 'Forecast scenarios are views over the CRM opportunity pipeline. Each scenario applies its own stage filter and probability weighting. Use the button "Preview" to see the demand that would feed MRP.') }}
+</div>
+
+<div class="row g-3" id="scenarioCards">
+    <div class="col-12 text-center text-muted py-5">{{ get_translation('global.loading', 'Loading...') }}</div>
+</div>
+</div>
+
+<!-- New Scenario Modal -->
+<div class="modal fade" id="newScenarioModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">{{ get_translation('finance.forecast_scenarios.new', 'New Scenario') }}</h5>
+                <button class="btn-close" data-bs-dismiss="modal" type="button"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">{{ get_translation('finance.forecast_scenarios.name', 'Name') }} *</label>
+                    <input class="form-control" id="newName" placeholder="e.g. Q4 Pipeline">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">{{ get_translation('finance.forecast_scenarios.type', 'Type') }}</label>
+                    <select class="form-select" id="newType">
+                        <option value="Pipeline">{{ get_translation('finance.forecast_scenarios.type.pipeline', 'Pipeline — all opportunities matching filters') }}</option>
+                        <option value="Conservative">{{ get_translation('finance.forecast_scenarios.type.conservative', 'Conservative — Negotiation or later') }}</option>
+                        <option value="Custom">{{ get_translation('finance.forecast_scenarios.type.custom', 'Custom — hand-pick opportunities') }}</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">{{ get_translation('finance.forecast_scenarios.stages', 'Stage filter') }} (comma-separated)</label>
+                    <input class="form-control" id="newStages" placeholder="Prospecting,Qualification,Proposal,Negotiation">
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label">{{ get_translation('finance.forecast_scenarios.min_prob', 'Min probability (%)') }}</label>
+                        <input type="number" class="form-control" id="newMinProb" value="0" min="0" max="100">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">{{ get_translation('finance.forecast_scenarios.weight_mode', 'Weighting') }}</label>
+                        <select class="form-select" id="newWeightMode">
+                            <option value="Opportunity">{{ get_translation('finance.forecast_scenarios.weight.opportunity', 'Use opportunity probability') }}</option>
+                            <option value="Uniform">{{ get_translation('finance.forecast_scenarios.weight.uniform', 'Uniform (all at same %)') }}</option>
+                            <option value="Scenario">{{ get_translation('finance.forecast_scenarios.weight.scenario', 'Per-opportunity overrides') }}</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">{{ get_translation('finance.forecast_scenarios.description', 'Description') }}</label>
+                    <textarea class="form-control" id="newDescription" rows="2"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-bs-dismiss="modal">{{ get_translation('global.cancel', 'Cancel') }}</button>
+                <button class="btn btn-primary" id="createScenarioBtn">{{ get_translation('global.create', 'Create') }}</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function t(k, fb) {
+    if (window.i18n && window.i18n.t) { var v = window.i18n.t(k, null); if (v && v !== k) return v; }
+    return fb || k;
+}
+function esc(s) { if (s == null) return ''; return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function fmtIrr(v) {
+    var n = Number(v || 0);
+    if (!isFinite(n)) return '0 IRR';
+    if (n >= 1e9) return (n/1e9).toFixed(2) + 'B IRR';
+    if (n >= 1e6) return (n/1e6).toFixed(2) + 'M IRR';
+    if (n >= 1e3) return (n/1e3).toFixed(1) + 'K IRR';
+    return n.toLocaleString('en-US') + ' IRR';
+}
+
+function loadScenarios() {
+    var wrap = document.getElementById('scenarioCards');
+    fetch('/api/finance/forecast-scenarios', {credentials: 'same-origin'})
+        .then(r => r.json())
+        .then(d => {
+            if (!d.success) {
+                wrap.innerHTML = '<div class="col-12 alert alert-danger">' + esc(d.error || 'Error') + '</div>';
+                return;
+            }
+            var scenarios = d.scenarios || [];
+            if (!scenarios.length) {
+                wrap.innerHTML = '<div class="col-12 text-center text-muted py-5">' + esc(t('finance.forecast_scenarios.no_data', 'No scenarios yet. Click "New Scenario" to create one.')) + '</div>';
+                return;
+            }
+            var html = '';
+            scenarios.forEach(function(s) {
+                var k = s.kpi || {};
+                var badge = s.IsDefault ? '<span class="badge bg-primary ms-2">' + esc(t('finance.forecast_scenarios.default', 'Default')) + '</span>' : '';
+                var statusBadge = s.Status === 'Active' ? 'success' : (s.Status === 'Draft' ? 'warning' : 'secondary');
+                var statusLabel = t('global.status.' + String(s.Status).toLowerCase(), s.Status);
+                var _lang = '{{ session.get("lang", "en") }}';
+                var _displayName = (_lang === 'fa' && s.ScenarioNameLocal) ? s.ScenarioNameLocal : s.ScenarioName;
+                var _desc = (_lang === 'fa' && s.DescriptionLocal) ? s.DescriptionLocal : (s.Description || '—');
+                html += '<div class="col-md-6">' +
+                    '<div class="card h-100 ' + (s.IsDefault ? 'border-primary' : '') + '">' +
+                    '<div class="card-header d-flex justify-content-between align-items-center">' +
+                        '<div><strong>' + esc(_displayName) + '</strong>' + badge +
+                            ' <span class="badge bg-' + statusBadge + ' ms-2">' + esc(statusLabel) + '</span></div>' +
+                        '<small class="text-muted">' + esc(s.ScenarioID) + '</small>' +
+                    '</div>' +
+                    '<div class="card-body">' +
+                        '<p class="small text-muted mb-2">' + esc(_desc) + '</p>' +
+                        '<div class="row g-2 small">' +
+                            '<div class="col-6"><strong>' + esc(t('finance.forecast_scenarios.opps', 'Opportunities')) + ':</strong> ' + (k.opportunity_count || 0) + '</div>' +
+                            '<div class="col-6"><strong>' + esc(t('finance.forecast_scenarios.products', 'Products')) + ':</strong> ' + (k.product_count || 0) + '</div>' +
+                            '<div class="col-12"><strong>' + esc(t('finance.forecast_scenarios.weighted', 'Weighted value')) + ':</strong> ' + fmtIrr(k.weighted_value) + '</div>' +
+                            '<div class="col-12"><strong>' + esc(t('finance.forecast_scenarios.unweighted', 'Unweighted')) + ':</strong> ' + fmtIrr(k.unweighted_value) + '</div>' +
+                            '<div class="col-12 text-muted"><strong>' + esc(t('finance.forecast_scenarios.material', 'Material (→ MRP)')) + ':</strong> ' + fmtIrr(k.material_weighted) + '</div>' +
+                            '<div class="col-12 text-muted"><strong>' + esc(t('finance.forecast_scenarios.service', 'Service (→ Project cost)')) + ':</strong> ' + fmtIrr(k.service_weighted) + '</div>' +
+                        '</div>' +
+                        (k.missing_date_count > 0 ? '<div class="alert alert-warning small mt-2 mb-0"><i class="fas fa-exclamation-triangle me-1"></i>' + k.missing_date_count + ' ' + esc(t('finance.forecast_scenarios.missing_date', 'opportunit(ies) missing close date — will be skipped in MRP')) + '</div>' : '') +
+                    '</div>' +
+                    '<div class="card-footer d-flex flex-wrap gap-2">' +
+                        '<a class="btn btn-sm btn-outline-primary" href="/finance/sales-forecast/' + encodeURIComponent(s.ScenarioID) + '/edit"><i class="fas fa-edit me-1"></i>' + esc(t('global.edit', 'Edit')) + '</a>' +
+                        '<button class="btn btn-sm btn-outline-info preview-btn" data-id="' + esc(s.ScenarioID) + '"><i class="fas fa-eye me-1"></i>' + esc(t('finance.forecast_scenarios.preview', 'Preview Demand')) + '</button>' +
+                        (!s.IsDefault ? '<button class="btn btn-sm btn-outline-success default-btn" data-id="' + esc(s.ScenarioID) + '"><i class="fas fa-star me-1"></i>' + esc(t('finance.forecast_scenarios.set_default', 'Set as Default')) + '</button>' : '') +
+                        (!s.IsDefault ? '<button class="btn btn-sm btn-outline-danger archive-btn" data-id="' + esc(s.ScenarioID) + '"><i class="fas fa-archive me-1"></i>' + esc(t('global.archive', 'Archive')) + '</button>' : '') +
+                    '</div>' +
+                    '</div>' +
+                    '</div>';
+            });
+            wrap.innerHTML = html;
+        })
+        .catch(err => { wrap.innerHTML = '<div class="col-12 alert alert-danger">' + esc(err.message) + '</div>'; });
+}
+
+// ----- Create scenario -----
+document.addEventListener('DOMContentLoaded', function() {
+    loadScenarios();
+
+    document.getElementById('newScenarioBtn').addEventListener('click', function() {
+        document.getElementById('newName').value = '';
+        document.getElementById('newType').value = 'Pipeline';
+        document.getElementById('newStages').value = '';
+        document.getElementById('newMinProb').value = 0;
+        document.getElementById('newWeightMode').value = 'Opportunity';
+        document.getElementById('newDescription').value = '';
+        new bootstrap.Modal(document.getElementById('newScenarioModal')).show();
+    });
+
+    document.getElementById('createScenarioBtn').addEventListener('click', function() {
+        var payload = {
+            ScenarioName: document.getElementById('newName').value.trim(),
+            ScenarioType: document.getElementById('newType').value,
+            StageFilter: document.getElementById('newStages').value.trim() || null,
+            MinProbability: parseInt(document.getElementById('newMinProb').value) || 0,
+            ProbabilityMode: document.getElementById('newWeightMode').value,
+            Description: document.getElementById('newDescription').value.trim(),
+            Status: 'Draft',
+        };
+        if (!payload.ScenarioName) { alert('Name is required'); return; }
+        fetch('/api/finance/forecast-scenarios', {
+            method: 'POST', headers: {'Content-Type':'application/json'},
+            credentials: 'same-origin', body: JSON.stringify(payload)
+        }).then(r => r.json()).then(d => {
+            if (d.success) {
+                bootstrap.Modal.getInstance(document.getElementById('newScenarioModal')).hide();
+                loadScenarios();
+            } else { alert('Error: ' + (d.error || 'Create failed')); }
+        }).catch(err => alert('Error: ' + err.message));
+    });
+
+    // Delegated actions
+    document.addEventListener('click', function(e) {
+        var prev = e.target.closest('.preview-btn');
+        if (prev) {
+            var sid = prev.dataset.id;
+            window.location.href = '/finance/sales-forecast/' + encodeURIComponent(sid) + '/edit';
+            return;
+        }
+        var def = e.target.closest('.default-btn');
+        if (def) {
+            fetch('/api/finance/forecast-scenarios/' + encodeURIComponent(def.dataset.id), {
+                method: 'PUT', headers: {'Content-Type':'application/json'}, credentials:'same-origin',
+                body: JSON.stringify({IsDefault: true})
+            }).then(r => r.json()).then(d => {
+                if (d.success) {
+                    // Clear others' default — handled by backend; just reload
+                    loadScenarios();
+                } else { alert('Error: ' + (d.error || 'Failed')); }
+            });
+            return;
+        }
+        var arch = e.target.closest('.archive-btn');
+        if (arch) {
+            if (!confirm('Archive this scenario?')) return;
+            fetch('/api/finance/forecast-scenarios/' + encodeURIComponent(arch.dataset.id), {
+                method: 'DELETE', credentials: 'same-origin'
+            }).then(r => r.json()).then(d => {
+                if (d.success) loadScenarios();
+                else alert('Error: ' + (d.error || 'Failed'));
+            });
+        }
+    });
+});
+</script>
+{% endblock %}

@@ -6,6 +6,17 @@ from . import supply_chain_bp
 @login_required
 def purchase_orders():
     return render_template('supply_chain/purchase_orders.html')
+ 
+
+
+@supply_chain_bp.route('/purchase-orders/<string:po_number>')
+@login_required
+def purchase_order_detail(po_number):
+    """PO detail page — works for both MRP and Hamkaran POs."""
+    return render_template('supply_chain/purchase_order_detail.html')
+    
+
+
 
 @supply_chain_bp.route('/rfq')
 @login_required

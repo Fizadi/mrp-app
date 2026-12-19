@@ -4,6 +4,7 @@ from flask_login import login_required, current_user
 from sqlalchemy.sql import text
 from datetime import datetime
 import csv
+import json
 import uuid as _uuid
 from io import StringIO
 from flask import Response
@@ -229,6 +230,23 @@ def _to_float_or_none(v):
         return float(v)
     except (TypeError, ValueError):
         return None
+
+
+def _opportunity_project_value(value_raw, currency_raw, exchange_rate_raw):
+    """Return (amount, currency) for project defaults.
+
+    t_Opportunity.Value is stored in IRR.  When the opportunity carries a
+    foreign deal currency and an exchange rate, convert back so the project
+    budget/contract value starts in the opportunity's own currency.
+    """
+    value_irr = _to_float_or_none(value_raw) or 0.0
+    currency = (currency_raw or 'IRR').strip().upper() or 'IRR'
+    rate = _to_float_or_none(exchange_rate_raw)
+    if currency != 'IRR':
+        if rate and rate > 0:
+            return round(value_irr / rate, 4), currency
+        return value_irr, 'IRR'
+    return value_irr, currency
 
 
 def users_for_current_tenant(conn, tenant_id):
@@ -1051,23 +1069,28 @@ def log_activity(opportunity_id):
     engine = get_engine()
     with engine.connect() as conn:
         parent = conn.execute(text("""
-            SELECT 1 FROM t_Opportunity
+            SELECT TenantID, ProjectID FROM t_Opportunity
             WHERE OpportunityID = :id
               AND (TenantID = :tenant_id OR :tenant_id = 0)
               AND (IsActive IS NULL OR IsActive = '1')
         """), {'id': opportunity_id, 'tenant_id': tenant_id}).first()
         if not parent:
             return jsonify({'error': 'Opportunity not found'}), 404
+        pm = parent._mapping
+        opp_tenant = pm['TenantID'] if pm['TenantID'] is not None else tenant_id
+        project_id = pm['ProjectID']
         activity_id = str(_uuid.uuid4()).upper()
         conn.execute(text("""
             INSERT INTO t_OpportunityActivity (
                 ActivityID, OpportunityID, ActivityType,
                 Subject, SubjectFa, Notes, NotesFa,
-                ActivityDateKey, ReminderDateKey, CreatedBy, TenantID
+                ActivityDateKey, ReminderDateKey, CreatedBy, TenantID,
+                ProjectID
             ) VALUES (
                 :aid, :opp_id, :type,
                 :subject, :subject_fa, :notes, :notes_fa,
-                :activity_date, :reminder_date, :user_id, :tenant_id
+                :activity_date, :reminder_date, :user_id, :tenant_id,
+                :project_id
             )
         """), {
             'aid': activity_id,
@@ -1080,7 +1103,8 @@ def log_activity(opportunity_id):
             'activity_date': date_to_key(data.get('activity_date')),
             'reminder_date': date_to_key(data.get('reminder_date')),
             'user_id': current_user.get_id(),
-            'tenant_id': tenant_id,
+            'tenant_id': opp_tenant,
+            'project_id': project_id,
         })
         conn.commit()
         return jsonify({'message': 'Activity logged', 'activity_id': activity_id}), 201
@@ -1204,12 +1228,15 @@ def create_opportunity_task(opportunity_id):
     engine = get_engine()
     with engine.connect() as conn:
         parent = conn.execute(text("""
-            SELECT 1 FROM t_Opportunity
+            SELECT TenantID, ProjectID FROM t_Opportunity
             WHERE OpportunityID = :id
               AND (TenantID = :tenant_id OR :tenant_id = 0)
         """), {'id': opportunity_id, 'tenant_id': tenant_id}).first()
         if not parent:
             return jsonify({'error': 'Opportunity not found'}), 404
+        pm = parent._mapping
+        opp_tenant = pm['TenantID'] if pm['TenantID'] is not None else tenant_id
+        project_id = pm['ProjectID']
         task_id = str(_uuid.uuid4()).upper()
         assigned_raw = data.get('assigned_to_user_id') or current_user.get_id()
         assigned_int = _to_int_or_none(assigned_raw)
@@ -1219,12 +1246,12 @@ def create_opportunity_task(opportunity_id):
                 TaskID, OpportunityID, ContactID,
                 Subject, SubjectFa, Notes, NotesFa,
                 DueDateKey, Priority, Status, AssignedToUserID,
-                TenantID, CreatedDateKey, CreatedBy
+                TenantID, CreatedDateKey, CreatedBy, ProjectID
             ) VALUES (
                 :tid, :opp, :cid,
                 :subj, :subj_fa, :notes, :notes_fa,
                 :due, :pri, 'Open', :assigned,
-                :tenant_id, :created, :user
+                :tenant_id, :created, :user, :project_id
             )
         """), {
             'tid': task_id,
@@ -1237,9 +1264,10 @@ def create_opportunity_task(opportunity_id):
             'due': date_to_key(data.get('due_date')),
             'pri': data.get('priority') or 'Medium',
             'assigned': assigned_int,
-            'tenant_id': tenant_id,
+            'tenant_id': opp_tenant,
             'created': today_key,
             'user': created_by_int,
+            'project_id': project_id,
         })
         conn.commit()
         return jsonify({'message': 'Task created', 'task_id': task_id}), 201
@@ -1450,12 +1478,13 @@ def link_opportunity_contact(opportunity_id):
     engine = get_engine()
     with engine.connect() as conn:
         parent = conn.execute(text("""
-            SELECT 1 FROM t_Opportunity
+            SELECT ProjectID FROM t_Opportunity
             WHERE OpportunityID = :id
               AND (TenantID = :tenant_id OR :tenant_id = 0)
         """), {'id': opportunity_id, 'tenant_id': tenant_id}).first()
         if not parent:
             return jsonify({'error': 'Opportunity not found'}), 404
+        project_id = parent._mapping['ProjectID']
         existing = conn.execute(text("""
             SELECT LinkID FROM t_OpportunityContact
             WHERE OpportunityID = :opp AND ContactID = :c
@@ -1465,10 +1494,10 @@ def link_opportunity_contact(opportunity_id):
         import uuid
         link_id = f"LINK-{uuid.uuid4().hex[:10].upper()}"
         conn.execute(text("""
-            INSERT INTO t_OpportunityContact (LinkID, OpportunityID, ContactID, Role, IsPrimary)
-            VALUES (:lid, :opp, :c, :role, :prim)
+            INSERT INTO t_OpportunityContact (LinkID, OpportunityID, ContactID, Role, IsPrimary, ProjectID)
+            VALUES (:lid, :opp, :c, :role, :prim, :project_id)
         """), {'lid': link_id, 'opp': opportunity_id, 'c': contact_id,
-                'role': role, 'prim': is_primary})
+                'role': role, 'prim': is_primary, 'project_id': project_id})
         conn.commit()
         return jsonify({'message': 'Contact linked', 'link_id': link_id}), 201
 
@@ -1558,12 +1587,15 @@ def add_opportunity_document(opportunity_id):
     engine = get_engine()
     with engine.connect() as conn:
         parent = conn.execute(text("""
-            SELECT 1 FROM t_Opportunity
+            SELECT TenantID, ProjectID FROM t_Opportunity
             WHERE OpportunityID = :id
               AND (TenantID = :tenant_id OR :tenant_id = 0)
         """), {'id': opportunity_id, 'tenant_id': tenant_id}).first()
         if not parent:
             return jsonify({'error': 'Opportunity not found'}), 404
+        pm = parent._mapping
+        opp_tenant = pm['TenantID'] if pm['TenantID'] is not None else tenant_id
+        project_id = pm['ProjectID']
         max_id = conn.execute(text(
             "SELECT MAX(CAST(DocID AS INT)) FROM t_ActivityDocument"
         )).scalar() or 0
@@ -1575,14 +1607,14 @@ def add_opportunity_document(opportunity_id):
                 DocumentType, StorageType, Location, FileSizeKB,
                 Direction, Channel,
                 Notes, NotesFa,
-                CreatedDateKey, CreatedBy, TenantID
+                CreatedDateKey, CreatedBy, TenantID, ProjectID
             ) VALUES (
                 :did, :aid, :oid,
                 :name, :name_fa,
                 :type, :storage, :loc, :size,
                 :dir, :chan,
                 :notes, :notes_fa,
-                :date, :user, :tenant_id
+                :date, :user, :tenant_id, :project_id
             )
         """), {
             'did': new_doc_id,
@@ -1599,8 +1631,9 @@ def add_opportunity_document(opportunity_id):
             'notes': notes,
             'notes_fa': notes_fa,
             'date': today_key,
-            'user': current_user.get_id(),
-            'tenant_id': tenant_id,
+            'user': _to_int_or_none(current_user.get_id()),
+            'tenant_id': opp_tenant,
+            'project_id': project_id,
         })
         conn.commit()
         return jsonify({'message': 'Document attached', 'doc_id': new_doc_id}), 201
@@ -2287,24 +2320,28 @@ def create_crm_contact():
             if opp_id:
                 # Verify opportunity belongs to this tenant
                 opp = conn.execute(text("""
-                    SELECT 1 FROM t_Opportunity
+                    SELECT TenantID, ProjectID FROM t_Opportunity
                     WHERE OpportunityID = :oid AND (TenantID = :tid OR :tid = 0)
                 """), {'oid': opp_id, 'tid': tenant_id}).first()
                 if not opp:
                     conn.rollback()
                     return jsonify({'error': 'Opportunity not found'}), 404
+                om = opp._mapping
+                opp_tenant = om['TenantID'] if om['TenantID'] is not None else tenant_id
+                opp_project_id = om['ProjectID']
 
                 link_id = str(_uuid.uuid4()).upper()
                 conn.execute(text("""
                     INSERT INTO t_OpportunityContact
-                        (LinkID, OpportunityID, ContactID, Role, IsPrimary)
-                    VALUES (:lid, :oid, :cid, :role, :prim)
+                        (LinkID, OpportunityID, ContactID, Role, IsPrimary, ProjectID)
+                    VALUES (:lid, :oid, :cid, :role, :prim, :project_id)
                 """), {
                     'lid':  link_id,
                     'oid':  opp_id,
                     'cid':  contact_id,
                     'role': data.get('role') or 'Influencer',
                     'prim': '1' if str(data.get('link_primary', '0')) in ('1','true','True') else '0',
+                    'project_id': opp_project_id,
                 })
 
             conn.commit()
@@ -3705,6 +3742,741 @@ def _recalc_quote_totals(conn, quote_id):
         'mdk': int(datetime.now().strftime('%Y%m%d')),
         'id': quote_id,
     })
+
+
+@crm_api_bp.route('/opportunities/<string:opportunity_id>/convert-to-quote', methods=['POST'])
+@login_required
+@require_module('crm')
+@require_permission('SALES_CREATE')
+def convert_opportunity_to_quote(opportunity_id):
+    """Create (or reopen existing Draft) quote from an opportunity.
+
+    Idempotent for accidental double submits: an existing Draft quote linked
+    to the same opportunity/tenant is returned instead of creating duplicates.
+    """
+    tenant_id = _tenant_id()
+    data = request.get_json(silent=True) or {}
+    today_key = int(datetime.now().strftime('%Y%m%d'))
+    engine = get_engine()
+    try:
+        with engine.begin() as conn:
+            row = conn.execute(text("""
+                SELECT OpportunityID, OpportunityName, OpportunityNameFa, OpportunityNameLocal,
+                       CustomerID, TenantID, Status, Stage, CurrencyCode,
+                       ExpectedCloseDateKey, Notes, NotesFa
+                FROM t_Opportunity
+                WHERE OpportunityID = :id
+                  AND (TenantID = :tenant_id OR :tenant_id = 0)
+                  AND (IsActive IS NULL OR IsActive = '1')
+            """), {'id': opportunity_id, 'tenant_id': tenant_id}).fetchone()
+            if not row:
+                return jsonify({'error': 'Opportunity not found'}), 404
+            m = row._mapping
+            if (m['Status'] or '') == 'Closed Lost' or (m['Stage'] or '') == 'Closed Lost':
+                return jsonify({'error': 'Cannot convert a Closed Lost opportunity'}), 400
+
+            opp_tenant = m['TenantID'] if m['TenantID'] is not None else tenant_id
+            if not data.get('force_new'):
+                existing = conn.execute(text("""
+                    SELECT QuoteID, QuoteNumber
+                    FROM t_Quote
+                    WHERE OpportunityID = :opp
+                      AND TenantID = :tid
+                      AND Status = 'Draft'
+                    ORDER BY CreatedDateKey DESC, QuoteID DESC
+                """), {'opp': opportunity_id, 'tid': opp_tenant}).first()
+                if existing:
+                    em = existing._mapping
+                    qid = em['QuoteID']
+                    line_count = conn.execute(text("""
+                        SELECT COUNT(*) FROM t_QuoteLine WHERE QuoteID = :qid
+                    """), {'qid': qid}).scalar() or 0
+                    return jsonify({
+                        'message': 'Existing draft quote returned',
+                        'quote_id': qid,
+                        'quote_number': em['QuoteNumber'],
+                        'lines_copied': 0,
+                        'lines_count': int(line_count),
+                        'already_exists': True,
+                        'redirect_url': f'/crm/quote/{qid}',
+                    }), 200
+
+            if 'subject' in data:
+                subj, subj_fa = _write_pair(data, 'subject')
+            else:
+                subj = m['OpportunityName'] or ''
+                subj_fa = m['OpportunityNameFa'] or m['OpportunityNameLocal'] or m['OpportunityName']
+            if any(k in data for k in ('notes', 'notesFa', 'notes_fa')):
+                notes = data.get('notes')
+                notes_fa = data.get('notesFa', data.get('notes_fa'))
+            else:
+                notes = m['Notes']
+                notes_fa = m['NotesFa']
+
+            customer_id = data.get('customer_id') or m['CustomerID']
+            if customer_id:
+                cust_ok = conn.execute(text("""
+                    SELECT 1 FROM t_companies
+                    WHERE companyID = :cid
+                      AND (TenantID = :tid OR :tid = 0)
+                """), {'cid': customer_id, 'tid': opp_tenant}).first()
+                if not cust_ok:
+                    return jsonify({'error': 'Customer not found for this tenant'}), 400
+            currency = data.get('currency') or m['CurrencyCode'] or 'USD'
+            tax_rate = data.get('tax_rate')
+            if tax_rate is None or tax_rate == '':
+                tax_rate = 0
+            try:
+                tax_rate = float(tax_rate)
+            except (TypeError, ValueError):
+                return jsonify({'error': 'Invalid tax rate'}), 400
+            valid_until_key = (
+                date_to_key(data.get('valid_until'))
+                if data.get('valid_until')
+                else _to_int_or_none(m['ExpectedCloseDateKey'])
+            )
+            quote_id = str(_uuid.uuid4()).upper()
+            qnum = _next_quote_number(conn, opp_tenant)
+            conn.execute(text("""
+                INSERT INTO t_Quote (
+                    QuoteID, QuoteNumber, OpportunityID, CustomerID,
+                    Revision, Status, Subject, SubjectFa, ValidUntilDateKey,
+                    TotalAmount, Currency, TaxRate, TaxAmount, TotalWithTax,
+                    Notes, NotesFa,
+                    CreatedBy, CreatedDateKey, TenantID
+                ) VALUES (
+                    :qid, :qnum, :opp, :cust,
+                    1, 'Draft',
+                    :subj, :subj_fa, :valid,
+                    0, :cur, :tax_rate, 0, 0,
+                    :notes, :notes_fa,
+                    :cby, :cdk, :tid
+                )
+            """), {
+                'qid': quote_id, 'qnum': qnum, 'opp': opportunity_id, 'cust': customer_id,
+                'subj': subj, 'subj_fa': subj_fa, 'valid': valid_until_key,
+                'cur': currency, 'tax_rate': tax_rate,
+                'notes': notes, 'notes_fa': notes_fa,
+                'cby': _to_int_or_none(current_user.get_id()),
+                'cdk': today_key, 'tid': opp_tenant,
+            })
+            copied = 0
+            if data.get('copy_opportunity_products', True):
+                copied = _copy_opportunity_products_to_quote(
+                    conn, opportunity_id, quote_id, currency, opp_tenant
+                )
+            _recalc_quote_totals(conn, quote_id)
+            return jsonify({
+                'message': 'Quote created',
+                'quote_id': quote_id,
+                'quote_number': qnum,
+                'lines_copied': copied,
+                'already_exists': False,
+                'redirect_url': f'/crm/quote/{quote_id}',
+            }), 201
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        return jsonify({'error': f'Convert to quote failed: {e}'}), 500
+
+
+def _copy_opportunity_products_to_project(conn, opportunity_id, project_id,
+                                          opp_tenant, opp_industry):
+    rows = conn.execute(text("""
+        SELECT ProductID, Quantity, EstimatedUnitPrice, OverridePrice,
+               Notes, NotesFa, DemoIndustryCode
+        FROM t_OpportunityProduct
+        WHERE OpportunityID = :opp
+    """), {'opp': opportunity_id}).fetchall()
+    count = 0
+    for r in rows:
+        m = r._mapping
+        qty = float(m['Quantity']) if m['Quantity'] is not None else 0.0
+        est = float(m['EstimatedUnitPrice']) if m['EstimatedUnitPrice'] is not None else None
+        ovr = float(m['OverridePrice']) if m['OverridePrice'] is not None else None
+        unit = ovr if ovr is not None else est
+        conn.execute(text("""
+            INSERT INTO t_ProjectProducts (
+                ProjectProductID, ProjectID, ProductID, RequiredQuantity,
+                Status, UnitPrice, Notes, CustomerApproval, IsCustom,
+                DemoIndustryCode, TenantID
+            ) VALUES (
+                :ppid, :pid, :prod, :qty,
+                'Planned', :unit, :notes, '0', '0',
+                :industry, :tid
+            )
+        """), {
+            'ppid': str(_uuid.uuid4()).upper(),
+            'pid': project_id,
+            'prod': m['ProductID'],
+            'qty': str(qty),
+            'unit': str(unit) if unit is not None else None,
+            'notes': m['Notes'] or m['NotesFa'],
+            'industry': m['DemoIndustryCode'] or opp_industry,
+            'tid': opp_tenant,
+        })
+        count += 1
+    return count
+
+
+def _project_conversion_counts(conn, opportunity_id, project_id):
+    def _scalar(sql, params):
+        return int(conn.execute(text(sql), params).scalar() or 0)
+
+    return {
+        'products': _scalar(
+            "SELECT COUNT(*) FROM t_ProjectProducts WHERE ProjectID = :pid",
+            {'pid': project_id}),
+        'contacts': _scalar(
+            "SELECT COUNT(*) FROM t_OpportunityContact WHERE OpportunityID = :opp AND ProjectID = :pid",
+            {'opp': opportunity_id, 'pid': project_id}),
+        'documents': _scalar(
+            "SELECT COUNT(*) FROM t_ActivityDocument WHERE OpportunityID = :opp AND ProjectID = :pid",
+            {'opp': opportunity_id, 'pid': project_id}),
+        'tasks': _scalar(
+            "SELECT COUNT(*) FROM t_OpportunityTask WHERE OpportunityID = :opp AND ProjectID = :pid",
+            {'opp': opportunity_id, 'pid': project_id}),
+        'activities': _scalar(
+            "SELECT COUNT(*) FROM t_OpportunityActivity WHERE OpportunityID = :opp AND ProjectID = :pid",
+            {'opp': opportunity_id, 'pid': project_id}),
+    }
+
+
+def _key_to_iso_date(value):
+    s = str(value).strip() if value is not None else ''
+    if len(s) == 8 and s.isdigit():
+        return f"{s[:4]}-{s[4:6]}-{s[6:8]}"
+    if len(s) >= 10 and s[4] == '-' and s[7] == '-':
+        return s[:10]
+    return ''
+
+
+@crm_api_bp.route('/opportunities/<string:opportunity_id>/convert-preview/<string:target>', methods=['GET'])
+@login_required
+@require_module('crm')
+@require_permission('SALES_CREATE')
+def get_conversion_preview(opportunity_id, target):
+    """Return editable conversion defaults derived from the opportunity."""
+    if target not in ('quote', 'project'):
+        return jsonify({'error': 'Invalid conversion target'}), 400
+    tenant_id = _tenant_id()
+    engine = get_engine()
+    try:
+        with engine.connect() as conn:
+            row = conn.execute(text("""
+                SELECT OpportunityID, OpportunityName, OpportunityNameFa, OpportunityNameLocal,
+                       CustomerID, ProjectID, Value, Probability, Status, Stage,
+                       WinLossReason, WinLossReasonFa, ExpectedCloseDateKey,
+                       Notes, NotesFa, AssignedToUserID, TenantID,
+                       DemoIndustryCode, CurrencyCode, AmountForeign, ExchangeRate
+                FROM t_Opportunity
+                WHERE OpportunityID = :id
+                  AND (TenantID = :tenant_id OR :tenant_id = 0)
+                  AND (IsActive IS NULL OR IsActive = '1')
+            """), {'id': opportunity_id, 'tenant_id': tenant_id}).fetchone()
+            if not row:
+                return jsonify({'error': 'Opportunity not found'}), 404
+            m = row._mapping
+            opp_tenant = m['TenantID'] if m['TenantID'] is not None else tenant_id
+            current_customer_id = m['CustomerID']
+            display_value, display_currency = _opportunity_project_value(
+                m['Value'], m['CurrencyCode'], m['ExchangeRate']
+            )
+
+            cust_rows = conn.execute(text("""
+                SELECT companyID, Name, NameFa
+                FROM t_companies
+                WHERE (TenantID = :tid OR :tid = 0)
+                  AND IsCustomer = '1'
+                ORDER BY Name
+            """), {'tid': opp_tenant}).fetchall()
+            customers = [{
+                'id': r._mapping['companyID'],
+                'name': r._mapping['Name'] or r._mapping['companyID'],
+                'name_fa': r._mapping['NameFa'] or '',
+            } for r in cust_rows]
+            customer_name = ''
+            customer_name_fa = ''
+            for c in customers:
+                if c['id'] == current_customer_id:
+                    customer_name = c['name']
+                    customer_name_fa = c['name_fa']
+                    break
+            if current_customer_id and not customer_name:
+                crow = conn.execute(text("""
+                    SELECT companyID, Name, NameFa
+                    FROM t_companies
+                    WHERE companyID = :cid
+                      AND (TenantID = :tid OR :tid = 0)
+                """), {'cid': current_customer_id, 'tid': opp_tenant}).first()
+                if crow:
+                    cm = crow._mapping
+                    customer_name = cm['Name'] or current_customer_id
+                    customer_name_fa = cm['NameFa'] or ''
+                    customers.insert(0, {
+                        'id': cm['companyID'],
+                        'name': customer_name,
+                        'name_fa': customer_name_fa,
+                    })
+
+            # Product lines preview
+            prows = conn.execute(text("""
+                SELECT op.ProductID, op.Quantity, op.Currency,
+                       op.EstimatedUnitPrice, op.OverridePrice,
+                       p.descEnglish, p.descFarsi, p.ProductNameLocal
+                FROM t_OpportunityProduct op
+                LEFT JOIN t_Product p ON op.ProductID = p.ProductId
+                WHERE op.OpportunityID = :opp
+                ORDER BY op.LinkID
+            """), {'opp': opportunity_id}).fetchall()
+            products = []
+            for pr in prows:
+                pm = pr._mapping
+                qty = float(pm['Quantity']) if pm['Quantity'] is not None else 0.0
+                est = float(pm['EstimatedUnitPrice']) if pm['EstimatedUnitPrice'] is not None else None
+                ovr = float(pm['OverridePrice']) if pm['OverridePrice'] is not None else None
+                unit = ovr if ovr is not None else (est or 0.0)
+                products.append({
+                    'product_id': pm['ProductID'],
+                    'name_en': pm['descEnglish'] or pm['ProductID'],
+                    'name_fa': pm['ProductNameLocal'] or pm['descFarsi'] or pm['descEnglish'] or pm['ProductID'],
+                    'quantity': qty,
+                    'currency': pm['Currency'] or m['CurrencyCode'] or 'USD',
+                    'unit_price': unit,
+                    'line_total': round(qty * unit, 4),
+                })
+
+            summary = {
+                'products': len(products),
+                'contacts': int(conn.execute(text(
+                    "SELECT COUNT(*) FROM t_OpportunityContact WHERE OpportunityID = :opp"
+                ), {'opp': opportunity_id}).scalar() or 0),
+                'documents': int(conn.execute(text(
+                    "SELECT COUNT(*) FROM t_ActivityDocument WHERE OpportunityID = :opp"
+                ), {'opp': opportunity_id}).scalar() or 0),
+                'tasks': int(conn.execute(text(
+                    "SELECT COUNT(*) FROM t_OpportunityTask WHERE OpportunityID = :opp"
+                ), {'opp': opportunity_id}).scalar() or 0),
+                'activities': int(conn.execute(text(
+                    "SELECT COUNT(*) FROM t_OpportunityActivity WHERE OpportunityID = :opp"
+                ), {'opp': opportunity_id}).scalar() or 0),
+            }
+
+            opp_name = m['OpportunityName'] or ''
+            opp_name_fa = (m['OpportunityNameFa'] or m['OpportunityNameLocal']
+                           or m['OpportunityName'] or '')
+            close_iso = _key_to_iso_date(m['ExpectedCloseDateKey'])
+            today_iso = datetime.now().strftime('%Y-%m-%d')
+
+            payload = {
+                'target': target,
+                'opportunity': {
+                    'id': m['OpportunityID'],
+                    'name': opp_name,
+                    'name_fa': opp_name_fa,
+                    'customer_id': current_customer_id,
+                    'customer_name': customer_name,
+                    'customer_name_fa': customer_name_fa,
+                    'value': display_value,
+                    'currency': display_currency,
+                    'expected_close_date': close_iso,
+                    'expected_close_date_key': m['ExpectedCloseDateKey'],
+                    'description': m['Notes'] or '',
+                    'description_fa': m['NotesFa'] or '',
+                    'status': m['Status'] or '',
+                    'stage': m['Stage'] or '',
+                },
+                'customers': customers,
+                'products': products,
+                'summary': summary,
+            }
+
+            if target == 'quote':
+                existing = conn.execute(text("""
+                    SELECT QuoteID, QuoteNumber
+                    FROM t_Quote
+                    WHERE OpportunityID = :opp
+                      AND TenantID = :tid
+                      AND Status = 'Draft'
+                    ORDER BY CreatedDateKey DESC, QuoteID DESC
+                """), {'opp': opportunity_id, 'tid': opp_tenant}).first()
+                existing_draft = None
+                if existing:
+                    em = existing._mapping
+                    line_count = int(conn.execute(text(
+                        "SELECT COUNT(*) FROM t_QuoteLine WHERE QuoteID = :qid"
+                    ), {'qid': em['QuoteID']}).scalar() or 0)
+                    existing_draft = {
+                        'quote_id': em['QuoteID'],
+                        'quote_number': em['QuoteNumber'],
+                        'lines_count': line_count,
+                    }
+                payload['existing_draft_quote'] = existing_draft
+                payload['defaults'] = {
+                    'customer_id': current_customer_id or '',
+                    'subject': opp_name,
+                    'subjectFa': opp_name_fa,
+                    'currency': m['CurrencyCode'] or 'USD',
+                    'valid_until': close_iso,
+                    'tax_rate': 0,
+                    'notes': m['Notes'] or '',
+                    'notesFa': m['NotesFa'] or '',
+                    'copy_opportunity_products': True,
+                }
+                return jsonify(payload)
+
+            # Project preview
+            existing_project = None
+            if m['ProjectID']:
+                ep = conn.execute(text("""
+                    SELECT ProjectID, CompanyProjectID, ProjectName
+                    FROM t_Project
+                    WHERE ProjectID = :pid
+                      AND (TenantID = :tid OR :tid = 0)
+                """), {'pid': m['ProjectID'], 'tid': opp_tenant}).first()
+                if ep:
+                    epm = ep._mapping
+                    existing_project = {
+                        'project_id': epm['ProjectID'],
+                        'company_project_id': epm['CompanyProjectID'],
+                        'project_name': epm['ProjectName'],
+                    }
+                    summary = _project_conversion_counts(
+                        conn, opportunity_id, epm['ProjectID']
+                    )
+
+            customer_project = None
+            if current_customer_id:
+                cprow = conn.execute(text("""
+                    SELECT TOP 1 CustomerProjectID, ProjectName
+                    FROM t_CustomerProject
+                    WHERE CompanyID = :cust
+                      AND (TenantID = :tid OR :tid = 0)
+                    ORDER BY CreatedAt DESC
+                """), {'cust': current_customer_id, 'tid': opp_tenant}).first()
+                if cprow:
+                    customer_project = {
+                        'customer_project_id': cprow[0],
+                        'project_name': cprow[1] or '',
+                    }
+
+            user_id = current_user.get_id()
+            default_pm = (getattr(current_user, 'fullname', None) or user_id or '')
+            payload['existing_project'] = existing_project
+            payload['customer_project'] = customer_project
+            payload['summary'] = summary
+            payload['defaults'] = {
+                'customer_id': current_customer_id or '',
+                'project_name': opp_name,
+                'project_name_local': opp_name_fa,
+                'description': m['Notes'] or '',
+                'description_local': m['NotesFa'] or '',
+                'project_number': f"CP-{datetime.now().year}-{_uuid.uuid4().hex[:8].upper()}",
+                'project_type': 'Project',
+                'status': 'Active',
+                'priority': '1',
+                'project_manager': default_pm,
+                'start_date': today_iso,
+                'end_date': close_iso,
+                'budget': display_value,
+                'currency': display_currency,
+            }
+            return jsonify(payload)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        return jsonify({'error': f'Conversion preview failed: {e}'}), 500
+
+
+@crm_api_bp.route('/opportunities/<string:opportunity_id>/convert-to-project', methods=['POST'])
+@login_required
+@require_module('crm')
+@require_permission('SALES_CREATE')
+def convert_opportunity_to_project(opportunity_id):
+    """Convert an opportunity into a linked Company Project + execution Project.
+
+    - Creates t_CompanyProject (sales/contract record) and t_Project (execution
+      project used by portfolio/dashboard), linked both ways.
+    - Copies opportunity products to t_ProjectProducts.
+    - Links existing contacts/tasks/activities/documents to the project via
+      their nullable ProjectID columns while preserving OpportunityID.
+    - Idempotent: returns the already-linked project if conversion happened.
+    """
+    tenant_id = _tenant_id()
+    data = request.get_json(silent=True) or {}
+    today_key = int(datetime.now().strftime('%Y%m%d'))
+    now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    engine = get_engine()
+    try:
+        with engine.begin() as conn:
+            row = conn.execute(text("""
+                SELECT OpportunityID, OpportunityName, OpportunityNameFa, OpportunityNameLocal,
+                       CustomerID, ProjectID, Value, Probability, Status, Stage,
+                       WinLossReason, WinLossReasonFa, ExpectedCloseDateKey,
+                       Notes, NotesFa, AssignedToUserID, TenantID,
+                       DemoIndustryCode, CurrencyCode, AmountForeign, ExchangeRate
+                FROM t_Opportunity
+                WHERE OpportunityID = :id
+                  AND (TenantID = :tenant_id OR :tenant_id = 0)
+                  AND (IsActive IS NULL OR IsActive = '1')
+            """), {'id': opportunity_id, 'tenant_id': tenant_id}).fetchone()
+            if not row:
+                return jsonify({'error': 'Opportunity not found'}), 404
+            m = row._mapping
+            if (m['Status'] or '') == 'Closed Lost' or (m['Stage'] or '') == 'Closed Lost':
+                return jsonify({'error': 'Cannot convert a Closed Lost opportunity'}), 400
+
+            opp_tenant = m['TenantID'] if m['TenantID'] is not None else tenant_id
+
+            # Idempotency — reuse existing linked project for this tenant.
+            if m['ProjectID']:
+                existing_proj = conn.execute(text("""
+                    SELECT ProjectID, CompanyProjectID, ProjectName
+                    FROM t_Project
+                    WHERE ProjectID = :pid
+                      AND (TenantID = :tid OR :tid = 0)
+                """), {'pid': m['ProjectID'], 'tid': opp_tenant}).first()
+                if existing_proj:
+                    pm = existing_proj._mapping
+                    counts = _project_conversion_counts(
+                        conn, opportunity_id, pm['ProjectID']
+                    )
+                    return jsonify({
+                        'message': 'Existing project returned',
+                        'project_id': pm['ProjectID'],
+                        'company_project_id': pm['CompanyProjectID'],
+                        'project_name': pm['ProjectName'],
+                        'already_exists': True,
+                        'redirect_url': f"/project/dashboard/{pm['ProjectID']}",
+                        **counts,
+                    }), 200
+
+            project_id = 'PRJ-' + _uuid.uuid4().hex[:12].upper()
+            company_project_id = 'CP-' + _uuid.uuid4().hex[:12].upper()
+            project_number = (
+                data.get('project_number')
+                or f"CP-{datetime.now().year}-{_uuid.uuid4().hex[:8].upper()}"
+            )
+
+            customer_id = data.get('customer_id') or m['CustomerID']
+            if customer_id:
+                cust_ok = conn.execute(text("""
+                    SELECT 1 FROM t_companies
+                    WHERE companyID = :cid
+                      AND (TenantID = :tid OR :tid = 0)
+                """), {'cid': customer_id, 'tid': opp_tenant}).first()
+                if not cust_ok:
+                    return jsonify({'error': 'Customer not found for this tenant'}), 400
+            customer_project_id = None
+            if customer_id:
+                cp_row = conn.execute(text("""
+                    SELECT TOP 1 CustomerProjectID
+                    FROM t_CustomerProject
+                    WHERE CompanyID = :cust
+                      AND (TenantID = :tid OR :tid = 0)
+                    ORDER BY CreatedAt DESC
+                """), {'cust': customer_id, 'tid': opp_tenant}).first()
+                if cp_row:
+                    customer_project_id = cp_row[0]
+
+            value, default_currency = _opportunity_project_value(
+                m['Value'], m['CurrencyCode'], m['ExchangeRate']
+            )
+            budget = _to_float_or_none(data.get('budget'))
+            if budget is None:
+                budget = value
+            currency = data.get('currency') or default_currency
+            project_name = (
+                data.get('project_name')
+                or m['OpportunityName']
+                or f'Opportunity {opportunity_id}'
+            )
+            project_name_local = (
+                data.get('project_name_local')
+                or m['OpportunityNameFa']
+                or m['OpportunityNameLocal']
+                or project_name
+            )
+            description = data.get('description')
+            if description is None:
+                description = m['Notes'] or ''
+            description_local = data.get('description_local')
+            if description_local is None:
+                description_local = m['NotesFa'] or ''
+            project_type = data.get('project_type') or 'Project'
+            status = data.get('status') or 'Active'
+            priority = data.get('priority') or '1'
+            user_id = current_user.get_id()
+            project_manager = (
+                data.get('project_manager')
+                or getattr(current_user, 'fullname', None)
+                or user_id
+            )
+            if data.get('start_date'):
+                start_key = str(date_to_key(data.get('start_date')))
+            else:
+                start_key = str(today_key)
+            if data.get('end_date'):
+                end_key = str(date_to_key(data.get('end_date')))
+            else:
+                close_key = _to_int_or_none(m['ExpectedCloseDateKey'])
+                end_key = str(close_key) if close_key else None
+            industry = m['DemoIndustryCode']
+            sales_user = m['AssignedToUserID'] or user_id
+            year_str = str(datetime.now().year)
+
+            # 1) Company project (sales/contract layer)
+            conn.execute(text("""
+                INSERT INTO t_CompanyProject (
+                    CompanyProjectID, ProjectNumber, CustomerProjectID,
+                    ProjectName, ProjectNameLocal, Description, DescriptionLocal,
+                    ProjectType, Status, SalesEngineerID, SalesEngineerCode,
+                    ProjectYear, ProjectSequence, ProjectStartDateKey,
+                    ProjectEndDateKey, CloseDateKey, IsUnsuccessful,
+                    PercentComplete, EngineeringComplete, ManufacturingComplete,
+                    QualityComplete, DeliveryComplete, Budget, ActualCost,
+                    Currency, ContractValue, RetentionPercent,
+                    CreatedBy, CreatedDateKey, ModifiedDateKey,
+                    DemoIndustryCode, TenantID
+                ) VALUES (
+                    :cpid, :pnum, :custproj,
+                    :pname, :pname_local, :descr, :descr_local,
+                    :ptype, :status, :sales_user, :sales_code,
+                    :pyear, :pseq, :start_key,
+                    :end_key, :close_key, '0',
+                    '0', NULL, NULL,
+                    NULL, NULL, :budget, '0',
+                    :currency, :contract, '0',
+                    :created_by, :today, :today,
+                    :industry, :tid
+                )
+            """), {
+                'cpid': company_project_id, 'pnum': project_number,
+                'custproj': customer_project_id,
+                'pname': project_name, 'pname_local': project_name_local,
+                'descr': description, 'descr_local': description_local,
+                'ptype': project_type, 'status': status,
+                'sales_user': sales_user, 'sales_code': data.get('sales_engineer_code'),
+                'pyear': year_str, 'pseq': None,
+                'start_key': start_key, 'end_key': end_key, 'close_key': None,
+                'budget': str(budget), 'currency': currency,
+                'contract': str(value), 'created_by': user_id,
+                'today': str(today_key), 'industry': industry, 'tid': opp_tenant,
+            })
+
+            # 2) Execution project (portfolio / dashboard)
+            conn.execute(text("""
+                INSERT INTO t_Project (
+                    ProjectID, CompanyID, ProjectName, ProjectCode, Description,
+                    StartDateKey, EndDateKey, Status, Priority, Budget, ActualCost,
+                    ProjectManager, ProjectManagerID, CreatedDate, ModifiedDate,
+                    CustomerProjectID, ProjectType, ClientCompanyID,
+                    CustomerCompanyID, CreatedByUserID, CreatedDateKey,
+                    AdditionalAttributes, WinLossReason, WinLossReasonLocal,
+                    PercentComplete, ContractValue, RetentionPercent, AdvancePayment,
+                    CompanyProjectID, ProjectNameLocal, DescriptionLocal,
+                    DemoIndustryCode, TenantID
+                ) VALUES (
+                    :pid, :company, :pname, :pcode, :descr,
+                    :start_key, :end_key, :status, :priority, :budget, '0',
+                    :pmgr, :pmgr_id, :created_dt, :modified_dt,
+                    :custproj, :ptype, :client,
+                    :cust_company, :created_by, :today,
+                    :attrs, :wlr, :wlr_local,
+                    '0', :contract, '0', '0',
+                    :cpid, :pname_local, :descr_local,
+                    :industry, :tid
+                )
+            """), {
+                'pid': project_id, 'company': customer_id,
+                'pname': project_name, 'pcode': project_number,
+                'descr': description, 'start_key': start_key,
+                'end_key': end_key, 'status': status, 'priority': priority,
+                'budget': str(budget), 'pmgr': project_manager,
+                'pmgr_id': user_id, 'created_dt': now_str,
+                'modified_dt': now_str, 'custproj': customer_project_id,
+                'ptype': project_type, 'client': customer_id,
+                'cust_company': customer_id, 'created_by': user_id,
+                'today': str(today_key),
+                'attrs': json.dumps({
+                    'source': 'crm_opportunity',
+                    'opportunity_id': opportunity_id,
+                }),
+                'wlr': m['WinLossReason'], 'wlr_local': m['WinLossReasonFa'],
+                'contract': str(value), 'cpid': company_project_id,
+                'pname_local': project_name_local,
+                'descr_local': description_local, 'industry': industry,
+                'tid': opp_tenant,
+            })
+
+            conn.execute(text("""
+                INSERT INTO t_ProjectFinancials (
+                    FinancialID, ProjectID, Budget, ActualCost, CommittedCost,
+                    Currency, LastUpdatedDateKey, Value
+                ) VALUES (
+                    :fid, :pid, :budget, '0', '0',
+                    :currency, :today, :value
+                )
+            """), {
+                'fid': str(_uuid.uuid4()).upper(), 'pid': project_id,
+                'budget': str(budget), 'currency': currency,
+                'today': str(today_key), 'value': str(value),
+            })
+
+            # 3) Link opportunity to project and mark won (transactional)
+            conn.execute(text("""
+                UPDATE t_Opportunity
+                SET ProjectID = :pid,
+                    Status = 'Closed Won',
+                    Stage = 'Closed Won',
+                    Probability = '100',
+                    ModifiedDateKey = :today,
+                    ModifiedBy = :user_id
+                WHERE OpportunityID = :opp
+                  AND (TenantID = :tid OR :tid = 0)
+            """), {
+                'pid': project_id, 'today': str(today_key),
+                'user_id': user_id, 'opp': opportunity_id,
+                'tid': tenant_id,
+            })
+
+            # 4) Copy products to project product lines
+            product_count = _copy_opportunity_products_to_project(
+                conn, opportunity_id, project_id, opp_tenant, industry
+            )
+
+            # 5) Link existing related entities without breaking source link
+            conn.execute(text("""
+                UPDATE t_OpportunityContact SET ProjectID = :pid
+                WHERE OpportunityID = :opp
+            """), {'pid': project_id, 'opp': opportunity_id})
+            conn.execute(text("""
+                UPDATE t_OpportunityTask SET ProjectID = :pid
+                WHERE OpportunityID = :opp
+            """), {'pid': project_id, 'opp': opportunity_id})
+            conn.execute(text("""
+                UPDATE t_OpportunityActivity SET ProjectID = :pid
+                WHERE OpportunityID = :opp
+            """), {'pid': project_id, 'opp': opportunity_id})
+            conn.execute(text("""
+                UPDATE t_ActivityDocument
+                SET ProjectID = :pid,
+                    TenantID = COALESCE(TenantID, :tid)
+                WHERE OpportunityID = :opp
+            """), {'pid': project_id, 'tid': opp_tenant, 'opp': opportunity_id})
+
+            counts = _project_conversion_counts(conn, opportunity_id, project_id)
+            counts['products'] = product_count
+            return jsonify({
+                'message': 'Project created',
+                'project_id': project_id,
+                'company_project_id': company_project_id,
+                'project_name': project_name,
+                'already_exists': False,
+                'redirect_url': f'/project/dashboard/{project_id}',
+                **counts,
+            }), 201
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        return jsonify({'error': f'Convert to project failed: {e}'}), 500
 
 
 @crm_api_bp.route('/quotes/<string:quote_id>', methods=['PUT'])

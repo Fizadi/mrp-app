@@ -125,6 +125,11 @@ def sync_translations(module, file_path, replace, add_fa_placeholders):
                         click.echo(f"Added Persian placeholder: {key}")
 
             conn.commit()
+            try:
+                from app.core.translation import clear_translation_cache
+                clear_translation_cache()
+            except Exception:
+                pass
             click.echo("Sync completed.")
         except Exception as e:
             conn.rollback()

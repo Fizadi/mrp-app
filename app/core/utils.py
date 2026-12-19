@@ -71,7 +71,7 @@ def safe_format_time_ago(dt):
 def get_products():
     """Get all products from database"""
     from app.core.database import get_db_connection
-    conn = get_db_connection()
+    conn = get_db_connection(use_teardown=False)
     if conn:
         try:
             products = conn.execute("""
@@ -79,17 +79,18 @@ def get_products():
                 FROM t_Product 
                 ORDER BY descEnglish
             """).fetchall()
-            # REMOVED: conn.close()
             return [dict(product) for product in products]
         except Exception as e:
             print(f"Error fetching products: {e}")
             return []
+        finally:
+            conn.close()
     return []
 
 def get_work_centers():
     """Get all work centers from database"""
     from app.core.database import get_db_connection
-    conn = get_db_connection()
+    conn = get_db_connection(use_teardown=False)
     if conn:
         try:
             work_centers = conn.execute("""
@@ -97,11 +98,12 @@ def get_work_centers():
                 FROM t_WorkCenter 
                 ORDER BY Name
             """).fetchall()
-            # REMOVED: conn.close()
             return [dict(wc) for wc in work_centers]
         except Exception as e:
             print(f"Error fetching work centers: {e}")
             return []
+        finally:
+            conn.close()
     return []
 
 
@@ -132,7 +134,7 @@ def format_date(date_key, date_format=None, lang=None):
     if date_format is None:
         date_format = session.get('calendar', 'gregorian')
     
-    conn = get_db_connection()
+    conn = get_db_connection(use_teardown=False)
     if not conn:
         return str(date_key)
     
@@ -180,7 +182,7 @@ def get_user_language_and_calendar(user_id):
     Used when loading user session.
     """
     from app.core.database import get_db_connection
-    conn = get_db_connection()
+    conn = get_db_connection(use_teardown=False)
     if not conn:
         return 'en', 'gregorian'
     

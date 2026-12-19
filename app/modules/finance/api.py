@@ -53,326 +53,514 @@ def _int(v, default=0):
 
 
 # ============================================================================
-# SALES FORECAST
+# FORECAST SCENARIOS (Option A — pipeline-based)
 # ============================================================================
+import uuid as _fc_uuid
 
-@finance_api_bp.route('/sales-forecast/stats', methods=['GET'])
+def _fc_tenant():
+    return session.get('tenant_id', 1)
+
+
+@finance_api_bp.route('/forecast-scenarios', methods=['GET'])
 @login_required
-@permission_required('FINANCE_FORECAST_VIEW')
-def get_sales_forecast_stats():
-    industry = get_current_industry()
+def list_forecast_scenarios():
+    """List forecast scenarios with KPIs computed from matched opportunities."""
+    tenant_id = _fc_tenant()
     engine = get_engine()
     try:
         with engine.connect() as conn:
-            total = conn.execute(
-                text(f"SELECT COUNT(*) FROM t_SalesForecastHeader WHERE {_industry_filter()}"),
-                {'industry': industry}
-            ).scalar() or 0
+            scenarios = conn.execute(text("""
+                SELECT ScenarioID, ScenarioName, ScenarioNameLocal, Description,
+                       ScenarioType, StageFilter, MinProbability, ProbabilityMode,
+                       UniformProbability, Status, IsDefault, TenantID, CreatedAt
+                FROM dbo.t_ForecastScenarios
+                WHERE (TenantID = :tid OR :tid = 0)
+                ORDER BY IsDefault DESC, ScenarioName
+            """), {'tid': tenant_id}).mappings().all()
 
-            approved = conn.execute(
-                text(f"SELECT COUNT(*) FROM t_SalesForecastHeader WHERE {_industry_filter()} AND Status = 'Approved'"),
-                {'industry': industry}
-            ).scalar() or 0
-
-            draft = conn.execute(
-                text(f"SELECT COUNT(*) FROM t_SalesForecastHeader WHERE {_industry_filter()} AND Status = 'Draft'"),
-                {'industry': industry}
-            ).scalar() or 0
-
-            total_value = conn.execute(
-                text(f"""
-                    SELECT COALESCE(SUM(CAST(sfl.TotalAmount AS DECIMAL(18,4))), 0)
-                    FROM t_SalesForecastHeader sfh
-                    JOIN t_SalesForecastLine sfl ON sfh.ForecastID = sfl.ForecastID
-                    WHERE {_industry_filter('sfh.DemoIndustryCode')}
-                      AND sfh.Status = 'Approved'
-                """),
-                {'industry': industry}
-            ).scalar() or 0
-
-            return jsonify({
-                'success': True,
-                'stats': {
-                    'total': total,
-                    'approved': approved,
-                    'draft': draft,
-                    'total_value': _float(total_value)
-                }
+        out = []
+        for s in scenarios:
+            kpi = _fc_scenario_kpi(engine, s, tenant_id)
+            out.append({
+                'ScenarioID': s['ScenarioID'],
+                'ScenarioName': s['ScenarioName'],
+                'ScenarioNameLocal': s['ScenarioNameLocal'],
+                'Description': s['Description'],
+                'ScenarioType': s['ScenarioType'],
+                'StageFilter': s['StageFilter'],
+                'MinProbability': s['MinProbability'],
+                'ProbabilityMode': s['ProbabilityMode'],
+                'UniformProbability': s['UniformProbability'],
+                'Status': s['Status'],
+                'IsDefault': bool(s['IsDefault']),
+                'kpi': kpi,
             })
+        return jsonify({'success': True, 'scenarios': out})
     except Exception as e:
-        logging.error(f"Error getting sales forecast stats: {e}")
-        import traceback
-        traceback.print_exc()
+        logging.error(f'list_forecast_scenarios: {e}')
+        import traceback; traceback.print_exc()
         return jsonify({'success': False, 'error': str(e)}), 500
 
 
-@finance_api_bp.route('/sales-forecast', methods=['GET'])
-@login_required
-@permission_required('FINANCE_FORECAST_VIEW')
-def get_sales_forecasts():
-    industry = get_current_industry()
-    lang = session.get('lang', 'en')
-    year = request.args.get('year')
-    season = request.args.get('season')
-    status_filter = request.args.get('status')
-
-    engine = get_engine()
-    try:
-        query = f"""
-            SELECT 
-                sfh.ForecastID,
-                sfh.ForecastCode,
-                sfh.ForecastName,
-                sfh.ForecastNameLocal,
-                sfh.PeriodStartDateKey,
-                sfh.PeriodEndDateKey,
-                sfh.PeriodPersianYear,
-                sfh.PeriodPersianSeason,
-                sfh.Status,
-                sfh.CreatedBy,
-                sfh.CreatedDateKey,
-                sfh.DemoIndustryCode,
-                sfh.CurrencyCode,
-                u.FullName AS CreatedByName,
-                COALESCE(
-                    (SELECT SUM(CAST(TotalAmount AS DECIMAL(18,4))) FROM t_SalesForecastLine WHERE ForecastID = sfh.ForecastID),
-                    0
-                ) AS TotalAmount,
-                COALESCE(
-                    (SELECT SUM(CAST(TotalQuantity AS DECIMAL(18,4))) FROM t_SalesForecastLine WHERE ForecastID = sfh.ForecastID),
-                    0
-                ) AS TotalQuantity
-            FROM t_SalesForecastHeader sfh
-            LEFT JOIN t_Users u ON sfh.CreatedBy = u.UserID
-            WHERE {_industry_filter('sfh.DemoIndustryCode')}
-        """
-        params = {'industry': industry}
-
-        if year:
-            query += " AND sfh.PeriodPersianYear = :year"
-            params['year'] = str(year)
-        if season:
-            query += " AND sfh.PeriodPersianSeason = :season"
-            params['season'] = season
-        if status_filter:
-            query += " AND sfh.Status = :status"
-            params['status'] = status_filter
-
-        query += " ORDER BY sfh.PeriodStartDateKey DESC, sfh.CreatedDateKey DESC"
-
-        with engine.connect() as conn:
-            rows = conn.execute(text(query), params).fetchall()
-
-        result = []
-        for r in rows:
-            m = r._mapping
-            forecast_name = m['ForecastName']
-            if lang == 'fa' and m['ForecastNameLocal'] and str(m['ForecastNameLocal']).strip():
-                forecast_name = m['ForecastNameLocal']
-
-            result.append({
-                'ForecastID': m['ForecastID'],
-                'ForecastCode': m['ForecastCode'],
-                'ForecastName': forecast_name,
-                'ForecastNameLocal': m['ForecastNameLocal'],
-                'PeriodStartDateKey': m['PeriodStartDateKey'],
-                'PeriodEndDateKey': m['PeriodEndDateKey'],
-                'PeriodPersianYear': m['PeriodPersianYear'],
-                'PeriodPersianSeason': m['PeriodPersianSeason'],
-                'Status': m['Status'],
-                'TotalAmount': _float(m['TotalAmount']),
-                'TotalQuantity': _float(m['TotalQuantity']),
-                'CreatedByName': m['CreatedByName'] or 'Unknown',
-                'CurrencyCode': m['CurrencyCode'] or 'IRR',
-                'DemoIndustryCode': m['DemoIndustryCode']
-            })
-
-        return jsonify({'success': True, 'forecasts': result})
-    except Exception as e:
-        logging.error(f"Error getting sales forecasts: {e}")
-        import traceback
-        traceback.print_exc()
-        return jsonify({'success': False, 'error': str(e)}), 500
-
-
-@finance_api_bp.route('/sales-forecast/<string:forecast_id>', methods=['GET'])
-@login_required
-@permission_required('FINANCE_FORECAST_VIEW')
-def get_sales_forecast(forecast_id):
-    industry = get_current_industry()
-    lang = session.get('lang', 'en')
-
-    engine = get_engine()
+def _fc_scenario_kpi(engine, scenario, tenant_id):
+    """Compute KPIs for a scenario (used by list + preview)."""
     try:
         with engine.connect() as conn:
-            header_row = conn.execute(
-                text(f"SELECT * FROM t_SalesForecastHeader WHERE ForecastID = :fid AND {_industry_filter()}"),
-                {'fid': forecast_id, 'industry': industry}
-            ).fetchone()
+            # Build the same opportunity-match filter as preview
+            where = ["(o.TenantID = :tid OR :tid = 0)"]
+            params = {'tid': tenant_id, 'sid': scenario['ScenarioID']}
 
-            if not header_row:
-                return jsonify({'success': False, 'error': 'Forecast not found'}), 404
+            if scenario['ScenarioType'] in ('Pipeline', 'Conservative') and scenario['StageFilter']:
+                stages = [s.strip() for s in str(scenario['StageFilter']).split(',') if s.strip()]
+                ph = ', '.join([f':st{i}' for i in range(len(stages))])
+                for i, sv in enumerate(stages):
+                    params[f'st{i}'] = sv
+                where.append(f"o.Stage IN ({ph})")
 
-            header_dict = dict(header_row._mapping)
+            if scenario['ScenarioType'] in ('Pipeline', 'Conservative') and scenario['MinProbability']:
+                where.append("ISNULL(TRY_CAST(o.Probability AS INT), 0) >= :minp")
+                params['minp'] = int(scenario['MinProbability'])
 
-            lines = conn.execute(
-                text("""
-                    SELECT 
-                        sfl.LineID, sfl.LineNumber, sfl.ProductCategoryID,
-                        sfl.Month1Quantity, sfl.Month1Price, sfl.Month1Amount,
-                        sfl.Month2Quantity, sfl.Month2Price, sfl.Month2Amount,
-                        sfl.Month3Quantity, sfl.Month3Price, sfl.Month3Amount,
-                        sfl.TotalQuantity, sfl.TotalAmount,
-                        sfl.CashPct, sfl.Days30Pct, sfl.Days60Pct,
-                        sfl.Days90Pct, sfl.Days120Pct, sfl.Days150Pct,
-                        pc.CategoryName, pc.CategoryNameLocal
-                    FROM t_SalesForecastLine sfl
-                    LEFT JOIN t_ProductCategory pc ON sfl.ProductCategoryID = pc.CategoryID
-                    WHERE sfl.ForecastID = :fid
-                    ORDER BY TRY_CAST(sfl.LineNumber AS INT)
-                """),
-                {'fid': forecast_id}
-            ).fetchall()
-
-        lines_result = []
-        for line in lines:
-            m = line._mapping
-            category_name = m['CategoryName'] or ''
-            category_name_local = m['CategoryNameLocal'] or ''
-            if lang == 'fa' and category_name_local.strip():
-                category_name = category_name_local
-
-            lines_result.append({
-                'LineID': m['LineID'],
-                'LineNumber': m['LineNumber'],
-                'ProductCategoryID': m['ProductCategoryID'],
-                'CategoryName': category_name,
-                'CategoryNameLocal': category_name_local,
-                'Month1Quantity': _float(m['Month1Quantity']),
-                'Month1Price': _float(m['Month1Price']),
-                'Month1Amount': _float(m['Month1Amount']),
-                'Month2Quantity': _float(m['Month2Quantity']),
-                'Month2Price': _float(m['Month2Price']),
-                'Month2Amount': _float(m['Month2Amount']),
-                'Month3Quantity': _float(m['Month3Quantity']),
-                'Month3Price': _float(m['Month3Price']),
-                'Month3Amount': _float(m['Month3Amount']),
-                'TotalQuantity': _float(m['TotalQuantity']),
-                'TotalAmount': _float(m['TotalAmount']),
-                'CashPct': _float(m['CashPct']),
-                'Days30Pct': _float(m['Days30Pct']),
-                'Days60Pct': _float(m['Days60Pct']),
-                'Days90Pct': _float(m['Days90Pct']),
-                'Days120Pct': _float(m['Days120Pct']),
-                'Days150Pct': _float(m['Days150Pct'])
-            })
-
-        return jsonify({'success': True, 'header': header_dict, 'lines': lines_result})
-    except Exception as e:
-        logging.error(f"Error getting sales forecast: {e}")
-        return jsonify({'success': False, 'error': str(e)}), 500
-
-
-@finance_api_bp.route('/sales-forecast', methods=['POST'])
-@login_required
-@permission_required('FINANCE_FORECAST_CREATE')
-def create_sales_forecast():
-    data = request.get_json() or {}
-    user_id = session.get('user_id')
-    industry = session.get('demo_industry')
-    if not industry:
-        return jsonify({'success': False, 'error': 'No industry selected. Please select an industry first.'}), 400
-
-    for field in ['ForecastName', 'PeriodPersianYear', 'PeriodPersianSeason']:
-        if field not in data:
-            return jsonify({'success': False, 'error': f'Missing field: {field}'}), 400
-
-    engine = get_engine()
-    try:
-        year = data['PeriodPersianYear']
-        season = data['PeriodPersianSeason']
-        season_code = {
-            'بهار': 1, 'تابستان': 2, 'پاییز': 3, 'زمستان': 4,
-            'Spring': 1, 'Summer': 2, 'Autumn': 3, 'Fall': 3, 'Winter': 4,
-        }.get(season, 1)
-
-        with engine.begin() as conn:
-            seq = conn.execute(
-                text("""
-                    SELECT COUNT(*) + 1 FROM t_SalesForecastHeader 
-                    WHERE PeriodPersianYear = :year AND PeriodPersianSeason = :season
-                """),
-                {'year': str(year), 'season': season}
-            ).scalar() or 1
-
-            forecast_code = f"SALES-{year}-{season_code:02d}-{seq:03d}"
-            new_id = _new_id()
-
-            conn.execute(text("""
-                INSERT INTO t_SalesForecastHeader (
-                    ForecastID, ForecastCode, ForecastName, PeriodPersianYear, PeriodPersianSeason,
-                    PeriodPersianSeasonCode, Status, CreatedBy, CreatedDateKey,
-                    DemoIndustryCode, CurrencyCode, Description
-                ) VALUES (
-                    :fid, :code, :name, :year, :season,
-                    :scode, 'Draft', :user, :datekey,
-                    :industry, :currency, :desc
+            where.append("""
+                NOT EXISTS (
+                    SELECT 1 FROM dbo.t_ForecastScenarioOpportunities fso
+                    WHERE fso.ScenarioID = :sid
+                      AND fso.OpportunityID = o.OpportunityID
+                      AND fso.Included = 0
                 )
-            """), {
-                'fid': new_id,
-                'code': forecast_code,
-                'name': data['ForecastName'],
-                'year': str(year),
-                'season': season,
-                'scode': str(season_code),
-                'user': user_id,
-                'datekey': str(_today_key()),
-                'industry': industry,
-                'currency': data.get('CurrencyCode', 'IRR'),
-                'desc': data.get('Description', '')
-            })
+            """)
+            where_sql = " AND ".join(where)
 
-        return jsonify({'success': True, 'ForecastID': new_id, 'ForecastCode': forecast_code})
+            # Opportunities matching (count)
+            opp_count = conn.execute(text(f"""
+                SELECT COUNT(DISTINCT o.OpportunityID)
+                FROM dbo.t_Opportunity o
+                WHERE {where_sql}
+            """), params).scalar() or 0
+
+            opp_with_products = conn.execute(text(f"""
+                SELECT COUNT(DISTINCT o.OpportunityID)
+                FROM dbo.t_Opportunity o
+                JOIN dbo.t_OpportunityProduct op ON op.OpportunityID = o.OpportunityID
+                WHERE {where_sql}
+            """), params).scalar() or 0
+
+            missing_date = conn.execute(text(f"""
+                SELECT COUNT(DISTINCT o.OpportunityID)
+                FROM dbo.t_Opportunity o
+                WHERE {where_sql} AND o.ExpectedCloseDateKey IS NULL
+            """), params).scalar() or 0
+
+            # Products + value, split material vs service
+            rows = conn.execute(text(f"""
+                SELECT o.OpportunityID, TRY_CAST(o.Probability AS INT) AS Prob,
+                       op.ProductID, op.Quantity AS Qty,
+                       p.ProcurementType, p.StandardCost
+                FROM dbo.t_Opportunity o
+                JOIN dbo.t_OpportunityProduct op ON op.OpportunityID = o.OpportunityID
+                LEFT JOIN dbo.t_Product p ON p.ProductId = op.ProductID
+                WHERE {where_sql}
+            """), params).mappings().all()
+
+            unweighted_total = 0.0
+            weighted_total = 0.0
+            material_unweighted = 0.0
+            material_weighted = 0.0
+            service_unweighted = 0.0
+            service_weighted = 0.0
+            product_ids = set()
+
+            for r in rows:
+                prob = int(r['Prob'] or 0)
+                if scenario['ProbabilityMode'] == 'Uniform' and scenario['UniformProbability'] is not None:
+                    prob = int(scenario['UniformProbability'])
+                qty = float(r['Qty'] or 0)
+                cost = float(r['StandardCost'] or 0)
+                raw_val = qty * cost
+                wgt_val = raw_val * prob / 100.0
+
+                unweighted_total += raw_val
+                weighted_total += wgt_val
+                product_ids.add(r['ProductID'])
+
+                # Classify material vs service
+                ptype = (r['ProcurementType'] or '').strip().lower()
+                if ptype in ('purchased', 'buy', 'buyed', 'external'):
+                    material_unweighted += raw_val
+                    material_weighted += wgt_val
+                else:
+                    # Manufacturing + service both 'Make' — services are those with ProcurementType=None or 'Make'
+                    # For solar: SOL-SVC-* are services, SOL-STR-* are manufactured
+                    service_unweighted += raw_val
+                    service_weighted += wgt_val
+
+            return {
+                'opportunity_count': int(opp_count),
+                'opportunity_with_products_count': int(opp_with_products),
+                'missing_date_count': int(missing_date),
+                'product_count': len(product_ids),
+                'unweighted_value': round(unweighted_total, 2),
+                'weighted_value': round(weighted_total, 2),
+                'material_unweighted': round(material_unweighted, 2),
+                'material_weighted': round(material_weighted, 2),
+                'service_unweighted': round(service_unweighted, 2),
+                'service_weighted': round(service_weighted, 2),
+            }
     except Exception as e:
-        logging.error(f"Error creating sales forecast: {e}")
+        logging.error(f'_fc_scenario_kpi: {e}')
+        return {}
+
+@finance_api_bp.route('/forecast-scenarios/<string:scenario_id>/opportunities', methods=['GET'])
+@login_required
+def list_scenario_opportunities(scenario_id):
+    """List all opportunities matching the scenario definition.
+    Returns each with an `included` flag from t_ForecastScenarioOpportunities
+    (default true = matches definition)."""
+    from app.core.date_helpers import format_date
+
+    tenant_id = _fc_tenant()
+    engine = get_engine()
+    try:
+        with engine.connect() as conn:
+            scen = conn.execute(text("""
+                SELECT * FROM dbo.t_ForecastScenarios
+                WHERE ScenarioID = :sid AND (TenantID = :tid OR :tid = 0)
+            """), {'sid': scenario_id, 'tid': tenant_id}).mappings().first()
+            if not scen:
+                return jsonify({'success': False, 'error': 'Scenario not found'}), 404
+
+            # Determine "matches definition" list
+            where = ["(o.TenantID = :tid OR :tid = 0)"]
+            params = {'tid': tenant_id, 'sid': scenario_id}
+            if scen['ScenarioType'] in ('Pipeline', 'Conservative') and scen['StageFilter']:
+                stages = [s.strip() for s in str(scen['StageFilter']).split(',') if s.strip()]
+                ph = ', '.join([f':st{i}' for i in range(len(stages))])
+                for i, sv in enumerate(stages):
+                    params[f'st{i}'] = sv
+                where.append(f"o.Stage IN ({ph})")
+            if scen['ScenarioType'] in ('Pipeline', 'Conservative') and scen['MinProbability']:
+                where.append("ISNULL(TRY_CAST(o.Probability AS INT), 0) >= :minp")
+                params['minp'] = int(scen['MinProbability'])
+            where_sql = " AND ".join(where)
+
+            rows = conn.execute(text(f"""
+                SELECT o.OpportunityID, o.OpportunityName, o.Stage,
+                       TRY_CAST(o.Probability AS INT) AS Probability,
+                       o.ExpectedCloseDateKey,
+                       fso.Included, fso.ProbabilityOverride,
+                       (SELECT COUNT(*) FROM dbo.t_OpportunityProduct op
+                        WHERE op.OpportunityID = o.OpportunityID) AS ProductCount
+                FROM dbo.t_Opportunity o
+                LEFT JOIN dbo.t_ForecastScenarioOpportunities fso
+                       ON fso.ScenarioID = :sid AND fso.OpportunityID = o.OpportunityID
+                WHERE {where_sql}
+                ORDER BY o.ExpectedCloseDateKey, o.OpportunityID
+            """), params).mappings().all()
+
+        return jsonify({
+            'success': True,
+            'scenario': dict(scen),
+            'opportunities': [{
+                'OpportunityID': r['OpportunityID'],
+                'OpportunityName': r['OpportunityName'],
+                'Stage': r['Stage'],
+                'Probability': r['Probability'],
+                'ExpectedCloseDateKey': r['ExpectedCloseDateKey'],
+                'ExpectedCloseDateFormatted': format_date(r['ExpectedCloseDateKey']) if r['ExpectedCloseDateKey'] else '',
+                'HasCloseDate': r['ExpectedCloseDateKey'] is not None,
+                'ProductCount': int(r['ProductCount'] or 0),
+                'included': True if r['Included'] is None else bool(r['Included']),
+                'probability_override': r['ProbabilityOverride'],
+            } for r in rows]
+        })
+    except Exception as e:
+        logging.error(f'list_scenario_opportunities: {e}')
         return jsonify({'success': False, 'error': str(e)}), 500
 
 
-@finance_api_bp.route('/sales-forecast/<string:forecast_id>/approve', methods=['POST'])
+
+@finance_api_bp.route('/forecast-scenarios/<string:scenario_id>/opportunities', methods=['PUT'])
 @login_required
-@permission_required('FINANCE_FORECAST_APPROVE')
-def approve_sales_forecast(forecast_id):
-    industry = get_current_industry()
+def save_scenario_opportunities(scenario_id):
+    """Save Included/probability_override overrides for a scenario.
+    Body: {"overrides": [{"opportunity_id": "...", "included": true, "probability_override": null}]}"""
+    data = request.get_json() or {}
+    tenant_id = _fc_tenant()
+    if tenant_id == 0:
+        return jsonify({'success': False, 'error': 'Super Admin cannot edit scenarios.'}), 400
+
+    overrides = data.get('overrides') or []
     engine = get_engine()
     try:
         with engine.begin() as conn:
-            status = conn.execute(
-                text(f"SELECT Status FROM t_SalesForecastHeader WHERE ForecastID = :fid AND {_industry_filter()}"),
-                {'fid': forecast_id, 'industry': industry}
-            ).scalar()
+            for ov in overrides:
+                oid = ov.get('opportunity_id')
+                included = 1 if ov.get('included', True) else 0
+                prob = ov.get('probability_override')
 
-            if status is None:
-                return jsonify({'success': False, 'error': 'Forecast not found'}), 404
-            if status != 'Draft':
-                return jsonify({'success': False, 'error': 'Only Draft forecasts can be approved'}), 400
+                existing = conn.execute(text("""
+                    SELECT ID FROM dbo.t_ForecastScenarioOpportunities
+                    WHERE ScenarioID = :sid AND OpportunityID = :oid
+                """), {'sid': scenario_id, 'oid': oid}).first()
 
-            conn.execute(text("""
-                UPDATE t_SalesForecastHeader 
-                SET Status = 'Approved',
-                    ApprovedBy = :user,
-                    ApprovedDateKey = :datekey
-                WHERE ForecastID = :fid
-            """), {
-                'user': session.get('user_id'),
-                'datekey': str(_today_key()),
-                'fid': forecast_id
-            })
-
-        return jsonify({'success': True, 'message': 'Forecast approved successfully'})
+                if existing:
+                    conn.execute(text("""
+                        UPDATE dbo.t_ForecastScenarioOpportunities
+                        SET Included = :inc, ProbabilityOverride = :p
+                        WHERE ID = :id
+                    """), {'inc': included, 'p': prob, 'id': existing[0]})
+                else:
+                    conn.execute(text("""
+                        INSERT INTO dbo.t_ForecastScenarioOpportunities
+                        (ScenarioID, OpportunityID, ProbabilityOverride, Included, TenantID)
+                        VALUES (:sid, :oid, :p, :inc, :tid)
+                    """), {'sid': scenario_id, 'oid': oid, 'p': prob,
+                           'inc': included, 'tid': tenant_id})
+        return jsonify({'success': True})
     except Exception as e:
-        logging.error(f"Error approving sales forecast: {e}")
+        logging.error(f'save_scenario_opportunities: {e}')
         return jsonify({'success': False, 'error': str(e)}), 500
 
+@finance_api_bp.route('/forecast-scenarios', methods=['POST'])
+@login_required
+def create_forecast_scenario():
+    """Create a new forecast scenario."""
+    data = request.get_json() or {}
+    tenant_id = _fc_tenant()
+    if tenant_id == 0:
+        return jsonify({'success': False, 'error': 'Super Admin cannot create scenarios. Switch to a tenant first.'}), 400
+
+    name = (data.get('ScenarioName') or '').strip()
+    if not name:
+        return jsonify({'success': False, 'error': 'ScenarioName is required'}), 400
+
+    scenario_id = data.get('ScenarioID') or ('FC-' + str(_fc_uuid.uuid4())[:8].upper())
+    stype = data.get('ScenarioType', 'Pipeline')
+    if stype not in ('Pipeline', 'Conservative', 'Custom'):
+        return jsonify({'success': False, 'error': 'ScenarioType must be Pipeline/Conservative/Custom'}), 400
+
+    engine = get_engine()
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("""
+                INSERT INTO dbo.t_ForecastScenarios
+                    (ScenarioID, ScenarioName, ScenarioNameLocal, Description,
+                     ScenarioType, StageFilter, MinProbability, ProbabilityMode,
+                     UniformProbability, Status, IsDefault, TenantID, CreatedBy)
+                VALUES
+                    (:sid, :sn, :snl, :desc,
+                     :stype, :sf, :mp, :pm,
+                     :up, :status, :def, :tid, :user)
+            """), {
+                'sid': scenario_id,
+                'sn': name,
+                'snl': data.get('ScenarioNameLocal'),
+                'desc': data.get('Description', ''),
+                'stype': stype,
+                'sf': data.get('StageFilter'),
+                'mp': int(data.get('MinProbability') or 0),
+                'pm': data.get('ProbabilityMode', 'Opportunity'),
+                'up': data.get('UniformProbability'),
+                'status': data.get('Status', 'Draft'),
+                'def': 1 if data.get('IsDefault') else 0,
+                'tid': tenant_id,
+                'user': session.get('user_id') or current_user.get_id(),
+            })
+        return jsonify({'success': True, 'ScenarioID': scenario_id}), 201
+    except Exception as e:
+        logging.error(f'create_forecast_scenario: {e}')
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+
+@finance_api_bp.route('/forecast-scenarios/<string:scenario_id>', methods=['PUT'])
+@login_required
+def update_forecast_scenario(scenario_id):
+    """Update an existing forecast scenario."""
+    data = request.get_json() or {}
+    tenant_id = _fc_tenant()
+    if tenant_id == 0:
+        return jsonify({'success': False, 'error': 'Super Admin cannot edit scenarios.'}), 400
+
+    engine = get_engine()
+    try:
+        with engine.begin() as conn:
+            # IsDefault exclusivity — at most one default scenario per tenant.
+            # Runs first so the "clear all" and the "set this one" happen in the
+            # same transaction; if either fails, both roll back.
+            if data.get('IsDefault'):
+                conn.execute(text("""
+                    UPDATE dbo.t_ForecastScenarios SET IsDefault = 0
+                    WHERE TenantID = :tid AND ScenarioID != :sid
+                """), {'tid': tenant_id, 'sid': scenario_id})
+
+            exists = conn.execute(text("""
+                SELECT 1 FROM dbo.t_ForecastScenarios
+                WHERE ScenarioID = :sid AND (TenantID = :tid OR :tid = 0)
+            """), {'sid': scenario_id, 'tid': tenant_id}).first()
+            if not exists:
+                return jsonify({'success': False, 'error': 'Scenario not found'}), 404
+
+            conn.execute(text("""
+                UPDATE dbo.t_ForecastScenarios
+                SET ScenarioName = COALESCE(:sn, ScenarioName),
+                    ScenarioNameLocal = COALESCE(:snl, ScenarioNameLocal),
+                    Description = COALESCE(:desc, Description),
+                    StageFilter = COALESCE(:sf, StageFilter),
+                    MinProbability = COALESCE(:mp, MinProbability),
+                    ProbabilityMode = COALESCE(:pm, ProbabilityMode),
+                    UniformProbability = COALESCE(:up, UniformProbability),
+                    Status = COALESCE(:status, Status),
+                    IsDefault = COALESCE(:def, IsDefault),
+                    UpdatedAt = SYSDATETIME()
+                WHERE ScenarioID = :sid
+            """), {
+                'sn': data.get('ScenarioName'),
+                'snl': data.get('ScenarioNameLocal'),
+                'desc': data.get('Description'),
+                'sf': data.get('StageFilter'),
+                'mp': data.get('MinProbability'),
+                'pm': data.get('ProbabilityMode'),
+                'up': data.get('UniformProbability'),
+                'status': data.get('Status'),
+                'def': (1 if data.get('IsDefault') else 0) if 'IsDefault' in data else None,
+                'sid': scenario_id,
+            })
+        return jsonify({'success': True})
+    except Exception as e:
+        logging.error(f'update_forecast_scenario: {e}')
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@finance_api_bp.route('/forecast-scenarios/<string:scenario_id>', methods=['DELETE'])
+@login_required
+def delete_forecast_scenario(scenario_id):
+    """Delete a scenario (soft: sets Status=Archived). Refuses to delete IsDefault."""
+    tenant_id = _fc_tenant()
+    engine = get_engine()
+    try:
+        with engine.begin() as conn:
+            row = conn.execute(text("""
+                SELECT IsDefault FROM dbo.t_ForecastScenarios
+                WHERE ScenarioID = :sid AND (TenantID = :tid OR :tid = 0)
+            """), {'sid': scenario_id, 'tid': tenant_id}).first()
+            if not row:
+                return jsonify({'success': False, 'error': 'Scenario not found'}), 404
+            if row[0]:
+                return jsonify({'success': False, 'error': 'Cannot delete the default scenario'}), 400
+
+            conn.execute(text("""
+                UPDATE dbo.t_ForecastScenarios SET Status = 'Archived', IsDefault = 0, UpdatedAt = SYSDATETIME()
+                WHERE ScenarioID = :sid
+            """), {'sid': scenario_id})
+        return jsonify({'success': True})
+    except Exception as e:
+        logging.error(f'delete_forecast_scenario: {e}')
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@finance_api_bp.route('/forecast-scenarios/<string:scenario_id>/preview', methods=['GET'])
+@login_required
+def preview_forecast_scenario(scenario_id):
+    """Preview: which opportunities match the scenario, with weighted quantities.
+    Useful in the scenario editor to see the demand that would be generated."""
+    tenant_id = _fc_tenant()
+    engine = get_engine()
+    try:
+        with engine.connect() as conn:
+            scen = conn.execute(text("""
+                SELECT ScenarioID, ScenarioName, ScenarioType, StageFilter,
+                       MinProbability, ProbabilityMode, UniformProbability
+                FROM dbo.t_ForecastScenarios
+                WHERE ScenarioID = :sid AND (TenantID = :tid OR :tid = 0)
+            """), {'sid': scenario_id, 'tid': tenant_id}).mappings().first()
+            if not scen:
+                return jsonify({'success': False, 'error': 'Scenario not found'}), 404
+
+            # Build the opportunity match condition
+            where = ["(o.TenantID = :tid OR :tid = 0)"]
+            params = {'tid': tenant_id}
+
+            if scen['ScenarioType'] in ('Pipeline', 'Conservative') and scen['StageFilter']:
+                stages = [s.strip() for s in str(scen['StageFilter']).split(',') if s.strip()]
+                placeholders = ', '.join([f':st{i}' for i in range(len(stages))])
+                for i, s in enumerate(stages):
+                    params[f'st{i}'] = s
+                where.append(f"o.Stage IN ({placeholders})")
+
+            if scen['ScenarioType'] in ('Pipeline', 'Conservative') and scen['MinProbability']:
+                where.append("ISNULL(TRY_CAST(o.Probability AS INT), 0) >= :minp")
+                params['minp'] = int(scen['MinProbability'])
+
+            # Explicit membership from t_ForecastScenarioOpportunities (if any)
+            where.append("""
+                NOT EXISTS (
+                    SELECT 1 FROM dbo.t_ForecastScenarioOpportunities fso
+                    WHERE fso.ScenarioID = :sid
+                      AND fso.OpportunityID = o.OpportunityID
+                      AND fso.Included = 0
+                )
+            """)
+            params['sid'] = scenario_id
+
+            where_sql = " AND ".join(where)
+
+            # Opportunities matching the scenario, with products expanded
+            rows = conn.execute(text(f"""
+                SELECT o.OpportunityID, o.OpportunityName, o.Stage,
+                       TRY_CAST(o.Probability AS INT) AS OpportunityProbability,
+                       o.ExpectedCloseDateKey,
+                       op.ProductID, op.Quantity AS ProductQuantity,
+                       fso.ProbabilityOverride,
+                       p.descEnglish AS ProductName,
+                       p.descFarsi AS ProductNameLocal,
+                       p.StandardCost
+                FROM dbo.t_Opportunity o
+                JOIN dbo.t_OpportunityProduct op ON op.OpportunityID = o.OpportunityID
+                LEFT JOIN dbo.t_ForecastScenarioOpportunities fso
+                       ON fso.ScenarioID = :sid AND fso.OpportunityID = o.OpportunityID
+                LEFT JOIN dbo.t_Product p ON p.ProductId = op.ProductID
+                WHERE {where_sql}
+                ORDER BY o.ExpectedCloseDateKey, o.OpportunityID, op.ProductID
+            """), params).mappings().all()
+
+        # Apply probability mode
+        out = []
+        for r in rows:
+            if scen['ProbabilityMode'] == 'Scenario' and r['ProbabilityOverride'] is not None:
+                prob = int(r['ProbabilityOverride'])
+            elif scen['ProbabilityMode'] == 'Uniform' and scen['UniformProbability'] is not None:
+                prob = int(scen['UniformProbability'])
+            else:
+                prob = int(r['OpportunityProbability'] or 0)
+
+            qty = float(r['ProductQuantity'] or 0)
+            weighted = qty * prob / 100.0
+
+            out.append({
+                'OpportunityID': r['OpportunityID'],
+                'OpportunityName': r['OpportunityName'],
+                'Stage': r['Stage'],
+                'Probability': prob,
+                'ExpectedCloseDateKey': r['ExpectedCloseDateKey'],
+                'ProductID': r['ProductID'],
+                'ProductName': r['ProductName'],
+                'ProductNameLocal': r['ProductNameLocal'],
+                'StandardCost': float(r['StandardCost']) if r['StandardCost'] is not None else 0,
+                'RawQuantity': qty,
+                'WeightedQuantity': weighted,
+                'HasCloseDate': r['ExpectedCloseDateKey'] is not None,
+            })
+
+        return jsonify({
+            'success': True,
+            'scenario': dict(scen),
+            'opportunity_lines': out,
+            'opportunity_count': len(set(x['OpportunityID'] for x in out)),
+            'product_count': len(set(x['ProductID'] for x in out)),
+        })
+    except Exception as e:
+        logging.error(f'preview_forecast_scenario: {e}')
+        return jsonify({'success': False, 'error': str(e)}), 500
 
 # ============================================================================
 # PURCHASE FORECAST

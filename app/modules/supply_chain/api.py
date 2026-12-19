@@ -478,7 +478,7 @@ def get_rfq_suppliers(rfq_id):
 @api_bp.route('/supply-chain/purchase-orders/list')
 @login_required
 def list_purchase_orders():
-    """List purchase orders (Hamkaran + MRP merged) — tenant-scoped."""
+    """List purchase orders (Hamkaran + MRP merged) — tenant-scoped, dynamic KPI."""
     from app.core.date_helpers import format_date
 
     tenant_id = session.get('tenant_id', 1)
@@ -487,43 +487,43 @@ def list_purchase_orders():
     date_from = request.args.get('date_from', '').strip()
     date_to = request.args.get('date_to', '').strip()
     project = request.args.get('project', '').strip()
-    source = request.args.get('source', '').strip()  # 'Hamkaran' | 'MRP' | ''
+    source = request.args.get('source', '').strip()
 
-    where = ["(v.TenantID = :tid OR :tid = 0)"]
+    where = ["(h.TenantID = :tid OR :tid = 0)"]
     params = {'tid': tenant_id}
 
     if supplier:
-        where.append("(v.SupplierID LIKE :supplier OR s.SupplierName LIKE :supplier)")
-        params['supplier'] = f'%{supplier}%'
+        where.append("h.SupplierID = :supplier")
+        params['supplier'] = supplier
     if status:
-        where.append("v.Status = :status")
+        where.append("h.Status = :status")
         params['status'] = status
     if date_from:
-        where.append("v.OrderDateKey >= :df")
+        where.append("h.OrderDateKey >= :df")
         params['df'] = int(date_from.replace('-', ''))
     if date_to:
-        where.append("v.OrderDateKey <= :dt")
+        where.append("h.OrderDateKey <= :dt")
         params['dt'] = int(date_to.replace('-', ''))
     if project:
-        where.append("v.ProjectID = :project")
+        where.append("h.ProjectID = :project")
         params['project'] = project
     if source:
-        where.append("v.SourceSystem = :source")
+        where.append("h.SourceSystem = :source")
         params['source'] = source
 
     where_sql = " AND ".join(where)
 
     query = f"""
         SELECT
-            v.UnifiedID, v.PONumber, v.SupplierID,
-            ISNULL(s.SupplierName, v.SupplierID) AS SupplierName,
-            v.OrderDateKey, v.Status, v.ProjectID, v.WorkflowStatus,
-            v.SourceSystem, v.IsExternal, v.ExternalRef,
-            v.Products, v.TotalAmount, v.EarliestDelivery, v.Currency
-        FROM dbo.v_PurchaseOrdersUnified v
-        LEFT JOIN t_Suppliers s ON s.SupplierID = v.SupplierID
+            h.UnifiedID, h.PONumber, h.SupplierID,
+            ISNULL(h.SupplierName, h.SupplierID) AS SupplierName,
+            h.SupplierNameLocal,
+            h.OrderDateKey, h.Status, h.ProjectID, h.WorkflowStatus,
+            h.SourceSystem, h.IsExternal, h.ExternalRef,
+            h.Products, h.LineCount, h.TotalAmount, h.EarliestDelivery, h.Currency
+        FROM dbo.v_PurchaseOrdersUnified h
         WHERE {where_sql}
-        ORDER BY v.OrderDateKey DESC, v.PONumber DESC
+        ORDER BY h.OrderDateKey DESC, h.PONumber DESC
     """
 
     engine = get_engine()
@@ -546,40 +546,29 @@ def list_purchase_orders():
             'isExternal': bool(m['IsExternal']),
             'supplierId': m['SupplierID'],
             'supplierName': m['SupplierName'],
+            'supplierNameLocal': m['SupplierNameLocal'],
             'orderDateKey': order_key,
             'orderDateFormatted': format_date(order_key) if order_key else '',
             'status': m['Status'] or 'Draft',
             'projectId': m['ProjectID'],
             'workflowStatus': m['WorkflowStatus'],
             'products': (m['Products'] or ''),
+            'lineCount': int(m['LineCount'] or 0),
             'totalAmount': float(m['TotalAmount']) if m['TotalAmount'] else 0.0,
             'expectedDeliveryDateKey': delivery_key,
             'expectedDeliveryFormatted': format_date(delivery_key) if delivery_key else '',
             'currency': m['Currency'],
         })
 
-    # KPI counts (tenant-scoped) — try the view first; fall back to legacy helper
-    try:
-        with engine.connect() as conn:
-            kpi_rows = conn.execute(text("""
-                SELECT
-                    SUM(CASE WHEN Status = 'Draft' THEN 1 ELSE 0 END)              AS Draft,
-                    SUM(CASE WHEN Status = 'Sent' THEN 1 ELSE 0 END)               AS Sent,
-                    SUM(CASE WHEN Status = 'Partially Received' THEN 1 ELSE 0 END) AS Partial,
-                    SUM(CASE WHEN Status = 'Closed' THEN 1 ELSE 0 END)             AS Closed,
-                    SUM(CASE WHEN Status = 'Overdue' THEN 1 ELSE 0 END)            AS Overdue
-                FROM dbo.v_PurchaseOrdersUnified v
-                WHERE (v.TenantID = :tid OR :tid = 0)
-            """), {'tid': tenant_id}).mappings().first()
-        kpi = {
-            'Draft': int(kpi_rows['Draft'] or 0),
-            'Sent': int(kpi_rows['Sent'] or 0),
-            'Partially Received': int(kpi_rows['Partial'] or 0),
-            'Closed': int(kpi_rows['Closed'] or 0),
-            'Overdue': int(kpi_rows['Overdue'] or 0),
-        }
-    except Exception:
-        kpi = get_po_status_counts()
+    # Dynamic KPI
+    with engine.connect() as conn:
+        kpi_rows = conn.execute(text(f"""
+            SELECT ISNULL(h.Status, 'Draft') AS Status, COUNT(*) AS Cnt
+            FROM dbo.v_PurchaseOrdersUnified h
+            WHERE (h.TenantID = :tid OR :tid = 0)
+            GROUP BY ISNULL(h.Status, 'Draft')
+        """), {'tid': tenant_id}).fetchall()
+    kpi = {row._mapping['Status']: row._mapping['Cnt'] for row in kpi_rows}
 
     return jsonify({'kpi': kpi, 'items': items})
 
@@ -645,28 +634,30 @@ def create_purchase_order():
     }), 201
 
 
+
 @api_bp.route('/supply-chain/purchase-orders/<string:po_number>')
 @login_required
 def get_purchase_order_detail(po_number):
     """Detail: header + lines. Works for both MRP and Hamkaran POs."""
+    from app.core.date_helpers import format_date
+
     tenant_id = session.get('tenant_id', 1)
     engine = get_engine()
 
     with engine.connect() as conn:
-        # Look up header (either source)
+        # Header from view
         header = conn.execute(text("""
             SELECT TOP 1
-                v.PONumber, v.SupplierID, v.OrderDateKey, v.Status,
-                v.ProjectID, v.SourceSystem, v.IsExternal, v.ExternalRef,
-                v.TenantID
-            FROM dbo.v_PurchaseOrdersUnified v
-            WHERE v.PONumber = :pn AND (v.TenantID = :tid OR :tid = 0)
+                h.PONumber, h.SupplierID, h.SupplierName, h.SupplierNameLocal,
+                h.OrderDateKey, h.Status, h.ProjectID, h.SourceSystem, h.IsExternal,
+                h.ExternalRef, h.TenantID, h.Currency
+            FROM dbo.v_PurchaseOrdersUnified h
+            WHERE h.PONumber = :pn AND (h.TenantID = :tid OR :tid = 0)
         """), {'pn': po_number, 'tid': tenant_id}).mappings().first()
 
         if not header:
             return jsonify({'error': 'PO not found'}), 404
 
-        # Lines — from correct source
         if header['IsExternal']:
             lines = conn.execute(text("""
                 SELECT POLineRef AS LineID, PartRef AS ProductID,
@@ -685,24 +676,166 @@ def get_purchase_order_detail(po_number):
                 WHERE h.PONumber = :pn AND h.TenantID = :tid
             """), {'pn': po_number, 'tid': tenant_id}).mappings().all()
 
+    def _fk(k):
+        try:
+            return int(k) if k is not None else None
+        except (TypeError, ValueError):
+            return None
+
+    order_dk = _fk(header['OrderDateKey'])
+
     return jsonify({
         'id': header['PONumber'],
         'sourceSystem': header['SourceSystem'],
         'isExternal': bool(header['IsExternal']),
         'externalRef': header['ExternalRef'],
         'supplierId': header['SupplierID'],
-        'orderDateKey': header['OrderDateKey'],
+        'supplierName': header['SupplierName'],
+        'supplierNameLocal': header['SupplierNameLocal'],
+        'orderDateKey': order_dk,
+        'orderDateFormatted': format_date(order_dk) if order_dk else '',
         'status': header['Status'],
         'projectId': header['ProjectID'],
+        'currency': header['Currency'],
         'lines': [{
             'lineId': l['LineID'],
             'productId': l['ProductID'],
             'quantity': float(l['Quantity']),
             'unitPrice': float(l['UnitPrice']),
             'receivedQuantity': float(l['ReceivedQuantity']),
-            'expectedDeliveryDateKey': l['ExpectedDeliveryDateKey'],
+            'expectedDeliveryDateKey': _fk(l['ExpectedDeliveryDateKey']),
+            'expectedDeliveryDateFormatted': format_date(_fk(l['ExpectedDeliveryDateKey'])) if _fk(l['ExpectedDeliveryDateKey']) else '',
         } for l in lines],
     })
+
+@api_bp.route('/supply-chain/purchase-orders/kpi-values')
+@login_required
+def purchase_orders_kpi_values():
+    """PO value in IRR — committed (historical FX) + current exposure (today's FX).
+    Respects the same filters as the list endpoint."""
+    tenant_id = session.get('tenant_id', 1)
+    today_key = int(datetime.now().strftime('%Y%m%d'))
+
+    # Same filter extraction as list_purchase_orders
+    supplier = request.args.get('supplier', '').strip()
+    status = request.args.get('status', '').strip()
+    date_from = request.args.get('date_from', '').strip()
+    date_to = request.args.get('date_to', '').strip()
+    project = request.args.get('project', '').strip()
+    source = request.args.get('source', '').strip()
+
+    where = ["(h.TenantID = :tid OR :tid = 0)"]
+    params = {'tid': tenant_id, 'today': today_key}
+
+    if supplier:
+        where.append("h.SupplierID = :supplier")
+        params['supplier'] = supplier
+    if status:
+        where.append("h.Status = :status")
+        params['status'] = status
+    if date_from:
+        where.append("h.OrderDateKey >= :df")
+        params['df'] = int(date_from.replace('-', ''))
+    if date_to:
+        where.append("h.OrderDateKey <= :dt")
+        params['dt'] = int(date_to.replace('-', ''))
+    if project:
+        where.append("h.ProjectID = :project")
+        params['project'] = project
+    if source:
+        where.append("h.SourceSystem = :source")
+        params['source'] = source
+
+    where_sql = " AND ".join(where)
+
+    engine = get_engine()
+    with engine.connect() as conn:
+        row = conn.execute(text(f"""
+            SELECT
+                SUM(CASE WHEN h.Status NOT IN ('Closed','Canceled','Cancelled')
+                         THEN fx_order.ConvertedAmount ELSE 0 END) AS committed_open_irr,
+                SUM(CASE WHEN h.Status NOT IN ('Closed','Canceled','Cancelled')
+                         THEN fx_today.ConvertedAmount ELSE 0 END) AS current_open_irr,
+                SUM(fx_order.ConvertedAmount) AS committed_all_irr,
+                COUNT(*) AS total_po_count,
+                SUM(CASE WHEN h.Status NOT IN ('Closed','Canceled','Cancelled')
+                         THEN 1 ELSE 0 END) AS open_po_count
+            FROM dbo.v_PurchaseOrdersUnified h
+            OUTER APPLY (
+                SELECT
+                    CASE WHEN h.Currency = 'IRR' OR h.Currency IS NULL
+                         THEN ISNULL(CAST(h.TotalAmount AS DECIMAL(38,4)), 0)
+                         ELSE ISNULL(CAST(h.TotalAmount AS DECIMAL(38,4)), 0) *
+                              ISNULL(CAST((SELECT TOP 1 RateToIRR
+                                           FROM dbo.stg_Rahkaran_CurrencyRate
+                                           WHERE CurrencyRef = h.Currency
+                                             AND RateDateKey <= ISNULL(h.OrderDateKey, :today)
+                                             AND TenantID = h.TenantID
+                                           ORDER BY RateDateKey DESC) AS DECIMAL(38,6)), 1)
+                    END AS ConvertedAmount
+            ) fx_order
+            OUTER APPLY (
+                SELECT
+                    CASE WHEN h.Currency = 'IRR' OR h.Currency IS NULL
+                         THEN ISNULL(CAST(h.TotalAmount AS DECIMAL(38,4)), 0)
+                         ELSE ISNULL(CAST(h.TotalAmount AS DECIMAL(38,4)), 0) *
+                              ISNULL(CAST((SELECT TOP 1 RateToIRR
+                                           FROM dbo.stg_Rahkaran_CurrencyRate
+                                           WHERE CurrencyRef = h.Currency
+                                             AND RateDateKey <= :today
+                                             AND TenantID = h.TenantID
+                                           ORDER BY RateDateKey DESC) AS DECIMAL(38,6)), 1)
+                    END AS ConvertedAmount
+            ) fx_today
+            WHERE {where_sql}
+        """), params).mappings().first()
+
+    committed_open = float(row['committed_open_irr'] or 0)
+    current_open = float(row['current_open_irr'] or 0)
+    committed_all = float(row['committed_all_irr'] or 0)
+
+    return jsonify({
+        'committed_irr': committed_all,
+        'current_exposure_irr': current_open,
+        'fx_variance_irr': current_open - committed_open,
+        'open_po_count': int(row['open_po_count'] or 0),
+        'total_po_count': int(row['total_po_count'] or 0),
+        'as_of_date_key': today_key,
+    })
+
+
+@api_bp.route('/supply-chain/purchase-orders/suppliers-dropdown')
+@login_required
+def po_suppliers_dropdown():
+    tenant_id = session.get('tenant_id', 1)
+    engine = get_engine()
+    with engine.connect() as conn:
+        rows = conn.execute(text("""
+            SELECT DISTINCT SupplierID, SupplierName
+            FROM dbo.v_PurchaseOrdersUnified
+            WHERE (TenantID = :tid OR :tid = 0)
+              AND SupplierID IS NOT NULL
+            ORDER BY SupplierName
+        """), {'tid': tenant_id}).fetchall()
+    return jsonify([{'id': r[0], 'name': r[1] or r[0]} for r in rows])
+
+
+@api_bp.route('/supply-chain/purchase-orders/projects-dropdown')
+@login_required
+def po_projects_dropdown():
+    tenant_id = session.get('tenant_id', 1)
+    engine = get_engine()
+    with engine.connect() as conn:
+        rows = conn.execute(text("""
+            SELECT DISTINCT h.ProjectID, p.ProjectName
+            FROM dbo.v_PurchaseOrdersUnified h
+            LEFT JOIN dbo.t_Project p ON p.ProjectID = h.ProjectID
+            WHERE (h.TenantID = :tid OR :tid = 0)
+              AND h.ProjectID IS NOT NULL
+            ORDER BY p.ProjectName
+        """), {'tid': tenant_id}).fetchall()
+    return jsonify([{'id': r[0], 'name': r[1] or r[0]} for r in rows])
+
 
 
 # =============================================================================

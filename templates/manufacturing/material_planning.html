@@ -4,7 +4,6 @@
 
 {% block content %}
 <div class="container-fluid mt-4">
-    <!-- Breadcrumb -->
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="{{ url_for('manufacturing.production_orders') }}">{{ get_translation('nav.manufacturing', 'Manufacturing') }}</a></li>
@@ -21,7 +20,6 @@
         </div>
     </div>
 
-    <!-- KPI Cards -->
     <div class="row mb-4 g-3">
         <div class="col-md-3">
             <div class="card text-white bg-primary"><div class="card-body"><h6>{{ get_translation('manufacturing.material_planning.kpi.requirements', 'Requirements') }}</h6><h3 id="kpiRequirements">0</h3></div></div>
@@ -37,7 +35,6 @@
         </div>
     </div>
 
-    <!-- Filters -->
     <div class="card mb-3">
         <div class="card-body row g-2 align-items-end">
             <div class="col-md-3">
@@ -68,7 +65,6 @@
         </div>
     </div>
 
-    <!-- Results Table -->
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center">
             <span>{{ get_translation('manufacturing.material_planning.table.title', 'Planned Orders') }}</span>
@@ -79,10 +75,12 @@
                 <thead class="table-light">
                     <tr>
                         <th>{{ get_translation('manufacturing.material_planning.table.product', 'Product') }}</th>
+                        <th>{{ get_translation('manufacturing.material_planning.table.project', 'Project') }}</th>
                         <th>{{ get_translation('manufacturing.material_planning.table.date', 'Receipt Date') }}</th>
                         <th>{{ get_translation('manufacturing.material_planning.table.gross', 'Gross Req') }}</th>
                         <th>{{ get_translation('manufacturing.material_planning.table.release', 'Release Date') }}</th>
                         <th>{{ get_translation('manufacturing.material_planning.table.net', 'Net / Shortage') }}</th>
+                        <th>{{ get_translation('manufacturing.material_planning.table.projected_on_hand', 'Projected On Hand') }}</th>
                         <th>{{ get_translation('manufacturing.material_planning.table.planned', 'Planned') }}</th>
                         <th>{{ get_translation('manufacturing.material_planning.table.type', 'Type') }}</th>
                         <th>{{ get_translation('manufacturing.material_planning.table.status', 'Status') }}</th>
@@ -90,7 +88,7 @@
                     </tr>
                 </thead>
                 <tbody id="resultsBody">
-                    <tr><td colspan="9" class="text-center">{{ get_translation('global.loading', 'Loading...') }}</td></tr>
+                    <tr><td colspan="11" class="text-center">{{ get_translation('global.loading', 'Loading...') }}</td></tr>
                 </tbody>
             </table>
         </div>
@@ -113,6 +111,13 @@
                 <div class="mb-2">
                     <label>{{ get_translation('manufacturing.material_planning.description', 'Description') }}</label>
                     <input type="text" class="form-control" id="mrpDescription" placeholder="MRP Run">
+                </div>
+                <div class="mb-2">
+                    <label>{{ get_translation('manufacturing.material_planning.forecast_scenario', 'Forecast Scenario (optional)') }}</label>
+                    <select class="form-select" id="mrpForecastScenario">
+                        <option value="">{{ get_translation('global.none', '— None —') }}</option>
+                    </select>
+                    <small class="text-muted">{{ get_translation('manufacturing.material_planning.forecast_scenario_hint', 'Opportunities from CRM pipeline — weighted by probability unless the scenario says otherwise') }}</small>
                 </div>
                 <div class="form-check">
                     <input type="checkbox" class="form-check-input" id="mrpSimulation">
@@ -150,6 +155,80 @@
     </div>
 </div>
 
+<!-- Override Planning Suggestion Modal -->
+<div class="modal fade" id="overrideModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-pencil-alt me-2"></i>
+                    {{ get_translation('manufacturing.material_planning.override.title', 'Override Planning Suggestion') }}
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="ovrRowId">
+                <div class="alert alert-light border small" id="ovrInfoBox">Loading...</div>
+
+                <div class="mb-2">
+                    <label class="form-label">{{ get_translation('manufacturing.material_planning.override.new_qty', 'New Qty') }}</label>
+                    <input type="number" class="form-control" id="ovrQty" step="any">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label">{{ get_translation('manufacturing.material_planning.override.receipt_date', 'Receipt Date') }}</label>
+                    <input type="date" class="form-control" id="ovrReceiptDate">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label">{{ get_translation('manufacturing.material_planning.override.release_date', 'Release Date') }}</label>
+                    <input type="date" class="form-control" id="ovrReleaseDate">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label">{{ get_translation('manufacturing.material_planning.override.unit_price', 'Unit Price') }}</label>
+                    <input type="number" class="form-control" id="ovrUnitPrice" step="any">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label">{{ get_translation('manufacturing.material_planning.override.reason', 'Override Reason') }}</label>
+                    <textarea class="form-control" id="ovrReason" rows="2" placeholder="e.g. Buy more to hit MOQ"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-bs-dismiss="modal">
+                    {{ get_translation('global.cancel', 'Cancel') }}
+                </button>
+                <button class="btn btn-primary" id="saveOverrideBtn">
+                    {{ get_translation('manufacturing.material_planning.override.save', 'Save Override') }}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Drill-Down ("Why") Modal -->
+<div class="modal fade" id="whyModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-search me-2"></i>
+                    <span id="whyTitle">Why this order?</span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="whyBody">
+                <div class="text-center text-muted py-4">
+                    <div class="spinner-border mb-2"></div>
+                    <div>{{ get_translation('global.loading', 'Loading...') }}</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    {{ get_translation('global.close', 'Close') }}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
 // ============================================================================
 // MATERIAL PLANNING - JAVASCRIPT
@@ -158,12 +237,10 @@
 document.addEventListener('DOMContentLoaded', function() {
     console.log('Material Planning page loaded');
 
-    // Translation function - uses global translations if available
     function t(key, fallback) {
         if (typeof window.t === 'function') {
             return window.t(key, fallback);
         }
-        // Fallback: try to get from trans object
         if (typeof trans !== 'undefined' && trans[key]) {
             return trans[key];
         }
@@ -191,7 +268,6 @@ document.addEventListener('DOMContentLoaded', function() {
         return s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8);
     }
 
-    // Updated getStatusBadge function with translations
     function getStatusBadge(status) {
         var colors = {
             'On Track': 'success',
@@ -200,8 +276,6 @@ document.addEventListener('DOMContentLoaded', function() {
             'Firmed': 'primary'
         };
         var color = colors[status] || 'secondary';
-        
-        // Translate the status
         var statusMap = {
             'On Track': t('manufacturing.material_planning.status.on_track', 'On Track'),
             'Shortage': t('manufacturing.material_planning.status.shortage', 'Shortage'),
@@ -209,11 +283,9 @@ document.addEventListener('DOMContentLoaded', function() {
             'Firmed': t('global.firmed', 'Firmed')
         };
         var displayText = statusMap[status] || status;
-        
         return '<span class="badge bg-' + color + '">' + displayText + '</span>';
     }
 
-    // Load runs dropdown
     function loadRuns() {
         fetch('/api/manufacturing/material-planning/runs')
             .then(function(r) { return r.json(); })
@@ -230,12 +302,34 @@ document.addEventListener('DOMContentLoaded', function() {
             .catch(function(err) { console.error('Runs error:', err); });
     }
 
-    // Load KPIs
+    function loadForecastScenariosDropdown() {
+        fetch('/api/finance/forecast-scenarios', {credentials: 'same-origin'})
+            .then(function(r) { return r.json(); })
+            .then(function(d) {
+                var sel = getEl('mrpForecastScenario');
+                if (!sel) return;
+                var lang = (window.i18n && window.i18n.currentLang) || '{{ session.get("lang", "en") }}';
+                var html = '<option value="">' + t('global.none', '— None —') + '</option>';
+                (d.scenarios || []).forEach(function(s) {
+                    var nm = (lang === 'fa' && s.ScenarioNameLocal) ? s.ScenarioNameLocal : s.ScenarioName;
+                    var safeId = String(s.ScenarioID).replace(/[&<>"']/g, function(c) {
+                        return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+                    });
+                    var safeName = String(nm || s.ScenarioID).replace(/[&<>"']/g, function(c) {
+                        return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+                    });
+                    html += '<option value="' + safeId + '">' + safeName + '</option>';
+                });
+                sel.innerHTML = html;
+            })
+            .catch(function(err) { console.warn('Forecast scenarios dropdown failed:', err); });
+    }
+
     function loadKPIs() {
         var params = new URLSearchParams();
         var run = getEl('filterRun');
         if (run && run.value) params.set('run_id', run.value);
-        
+
         fetch('/api/manufacturing/material-planning/stats?' + params.toString())
             .then(function(r) { return r.json(); })
             .then(function(res) {
@@ -247,32 +341,31 @@ document.addEventListener('DOMContentLoaded', function() {
             .catch(function(err) { console.error('KPI error:', err); });
     }
 
-    // Load results
     function loadResults() {
         var tbody = getEl('resultsBody');
         if (!tbody) return;
-        
-        tbody.innerHTML = '<tr><td colspan="9" class="text-center">' + t('global.loading', 'Loading...') + '</td></tr>';
-        
+
+        tbody.innerHTML = '<tr><td colspan="11" class="text-center">' + t('global.loading', 'Loading...') + '</td></tr>';
+
         var params = new URLSearchParams();
         var run = getEl('filterRun');
         var status = getEl('filterStatus');
         var product = getEl('filterProduct');
-        
+
         if (run && run.value) params.set('run_id', run.value);
         if (status && status.value) params.set('status', status.value);
         if (product && product.value) params.set('product', product.value);
-        
+
         if (!run || !run.value) {
-            tbody.innerHTML = '<tr><td colspan="9" class="text-center">' + t('manufacturing.material_planning.select_run', 'Please select an MRP run') + '</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="11" class="text-center">' + t('manufacturing.material_planning.select_run', 'Please select an MRP run') + '</td></tr>';
             return;
         }
-        
+
         fetch('/api/manufacturing/material-planning/results?' + params.toString())
             .then(function(r) { return r.json(); })
             .then(function(data) {
                 if (data.error) {
-                    tbody.innerHTML = '<tr><td colspan="9" class="text-center text-danger">' + data.error + '</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="11" class="text-center text-danger">' + data.error + '</td></tr>';
                     return;
                 }
                 renderResults(data);
@@ -280,43 +373,52 @@ document.addEventListener('DOMContentLoaded', function() {
             })
             .catch(function(err) {
                 console.error('Error:', err);
-                tbody.innerHTML = '<tr><td colspan="9" class="text-center text-danger">' + t('global.error', 'Error loading results') + '</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="11" class="text-center text-danger">' + t('global.error', 'Error loading results') + '</td></tr>';
             });
     }
 
-    // Render results
     function renderResults(data) {
         var tbody = getEl('resultsBody');
         if (!tbody) return;
-        
+
         var results = data.results || [];
         if (results.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="9" class="text-center">' + t('global.no_results', 'No results found') + '</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="11" class="text-center">' + t('global.no_results', 'No results found') + '</td></tr>';
             return;
         }
-        
+
         var html = '';
         results.forEach(function(r) {
             var statusBadge = getStatusBadge(r.status);
             var firmBadge = r.isFirm ? '<span class="badge bg-primary">' + t('global.firmed', 'Firmed') + '</span>' : '';
-            
-            // Use translated type
-            var typeDisplay = r.orderType === 'Manufacturing' ? 
-                t('manufacturing.material_planning.type.manufacturing', 'Manufacturing') : 
+            var poBadge = (r.poActionCount > 0)
+                ? ' <span class="badge bg-info" title="' + escapeHtml(t('manufacturing.material_planning.why.po_actions_title', 'Recommended PO Actions')) + '">📌 ' + r.poActionCount + ' PO</span>'
+                : '';
+
+            var typeDisplay = r.orderType === 'Manufacturing' ?
+                t('manufacturing.material_planning.type.manufacturing', 'Manufacturing') :
                 t('manufacturing.material_planning.type.purchase', 'Purchase');
-            
+
             html += '<tr>' +
                 '<td>' + window.productIdentity((window.i18n && window.i18n.currentLang === 'fa' && r.productNameLocal) ? r.productNameLocal : r.productName, r.productId) + '</td>' +
+                '<td>' + escapeHtml(r.projectName || r.projectId || '—') + '</td>' +
                 '<td>' + (r.dateFormatted || keyToDate(r.dateKey)) + '</td>' +
                 '<td>' + (r.grossRequirement || 0) + '</td>' +
                 '<td>' + (r.releaseDateFormatted || keyToDate(r.releaseDateKey)) + '</td>' +
                 '<td class="' + ((r.grossRequirement || 0) > 0 ? 'text-danger fw-bold' : '') + '">' + (r.grossRequirement || 0) + '</td>' +
-                '<td>' + (r.plannedOrderReceipts || 0) + '</td>' +
+                '<td>' + (r.projectedOnHand != null ? r.projectedOnHand : 0) + '</td>' +
+                '<td>' + (r.plannedOrderReceipts || 0) + (r.isOverridden ? ' <span class="badge bg-warning text-dark" title="' + escapeHtml(r.overrideReason || '') + '">✎ override</span>' : '') + '</td>' +
                 '<td>' + typeDisplay + '</td>' +
-                '<td>' + statusBadge + ' ' + firmBadge + '</td>' +
-                '<td>' +
-                    (r.netRequirements > 0 && !r.isFirm ? 
-                        '<button class="btn btn-sm btn-primary firm-order" data-result-id="' + r.rowid + '"><i class="fas fa-thumbtack"></i> ' + t('manufacturing.material_planning.firm.title', 'Firm') + '</button>' : 
+                '<td>' + statusBadge + ' ' + firmBadge + poBadge + '</td>' +
+                '<td class="text-nowrap">' +
+                    '<button class="btn btn-sm btn-outline-secondary edit-override-btn me-1" data-rowid="' + r.rowid + '" title="Override qty/date">' +
+                        '<i class="fas fa-pencil-alt"></i>' +
+                    '</button>' +
+                    '<button class="btn btn-sm btn-outline-info why-btn me-1" data-rowid="' + r.rowid + '" title="Why this order?">' +
+                        '<i class="fas fa-search"></i>' +
+                    '</button>' +
+                    (r.netRequirements > 0 && !r.isFirm ?
+                        '<button class="btn btn-sm btn-primary firm-order" data-result-id="' + r.rowid + '"><i class="fas fa-thumbtack"></i> ' + t('manufacturing.material_planning.firm.title', 'Firm') + '</button>' :
                         '<button class="btn btn-sm btn-secondary" disabled>' + t('manufacturing.material_planning.firmed', 'Firmed') + '</button>'
                     ) +
                 '</td>' +
@@ -325,12 +427,11 @@ document.addEventListener('DOMContentLoaded', function() {
         tbody.innerHTML = html;
     }
 
-    // Load exceptions
     function loadExceptions() {
         var params = new URLSearchParams();
         var run = getEl('filterRun');
         if (run && run.value) params.set('run_id', run.value);
-        
+
         fetch('/api/manufacturing/material-planning/exceptions?' + params.toString())
             .then(function(r) { return r.json(); })
             .then(function(data) {
@@ -339,23 +440,25 @@ document.addEventListener('DOMContentLoaded', function() {
             .catch(function(err) { console.error('Exceptions error:', err); });
     }
 
-    // Run MRP
     function runMRP() {
         var horizon = parseInt(getEl('mrpHorizon').value) || 90;
         var description = getEl('mrpDescription').value || 'MRP Run';
         var isSimulation = getEl('mrpSimulation').checked;
-        
+        var forecastScenarioEl = getEl('mrpForecastScenario');
+        var forecastScenarioId = (forecastScenarioEl && forecastScenarioEl.value) ? forecastScenarioEl.value : null;
+
         var btn = getEl('confirmRunBtn');
         btn.disabled = true;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> ' + t('manufacturing.material_planning.running', 'Running...');
-        
+
         fetch('/api/manufacturing/material-planning/run', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 planningHorizonDays: horizon,
                 description: description,
-                isSimulation: isSimulation
+                isSimulation: isSimulation,
+                forecast_scenario_id: forecastScenarioId
             })
         })
         .then(function(r) { return r.json(); })
@@ -379,7 +482,6 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Firm order
     function firmOrder(resultId) {
         getEl('firmResultId').value = resultId;
         var modal = new bootstrap.Modal(getEl('firmModal'));
@@ -389,11 +491,11 @@ document.addEventListener('DOMContentLoaded', function() {
     function confirmFirm() {
         var resultId = getEl('firmResultId').value;
         if (!resultId) return;
-        
+
         var btn = getEl('confirmFirmBtn');
         btn.disabled = true;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> ' + t('manufacturing.material_planning.firming', 'Firming...');
-        
+
         fetch('/api/manufacturing/material-planning/firm/' + resultId, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' }
@@ -419,14 +521,12 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Refresh all
     function refreshAll() {
         loadKPIs();
         loadResults();
         loadExceptions();
     }
 
-    // Event binding
     var applyBtn = getEl('applyFiltersBtn');
     if (applyBtn) applyBtn.addEventListener('click', refreshAll);
 
@@ -439,11 +539,9 @@ document.addEventListener('DOMContentLoaded', function() {
     var firmBtn = getEl('confirmFirmBtn');
     if (firmBtn) firmBtn.addEventListener('click', confirmFirm);
 
-    // Run filter change
     var runFilter = getEl('filterRun');
     if (runFilter) runFilter.addEventListener('change', refreshAll);
 
-    // Enter key on product search
     var productInput = getEl('filterProduct');
     if (productInput) {
         productInput.addEventListener('keypress', function(e) {
@@ -451,7 +549,6 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Event delegation for firm buttons
     document.addEventListener('click', function(e) {
         var btn = e.target.closest('button');
         if (!btn) return;
@@ -461,15 +558,772 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
-    // Initial load
+    document.addEventListener('click', function(e) {
+        var btn = e.target.closest('.why-btn');
+        if (btn) {
+            openWhyModal(btn.getAttribute('data-rowid'));
+        }
+    });
+
+    document.addEventListener('click', function(e) {
+        var btn = e.target.closest('.edit-override-btn');
+        if (btn) {
+            window.openOverrideModal(btn.getAttribute('data-rowid'));
+        }
+    });
+
+    var saveOvrBtn = getEl('saveOverrideBtn');
+    if (saveOvrBtn) saveOvrBtn.addEventListener('click', window.saveOverride);
+
     loadRuns();
+    loadForecastScenariosDropdown();
     refreshAll();
     setInterval(refreshAll, 30000);
 });
 
-// Translations object for use in JavaScript
+// ============================================================================
+// DRILL-DOWN ("WHY") MODAL — TOP-LEVEL FUNCTIONS
+// ============================================================================
+
+function openWhyModal(rowid) {
+    if (!rowid || rowid === 'null' || rowid === 'undefined') {
+        alert(window.t('manufacturing.material_planning.why.no_id', 'This row has no ID — please refresh and try again.'));
+        return;
+    }
+    var body = document.getElementById('whyBody');
+    body.innerHTML = '<div class="text-center text-muted py-4"><div class="spinner-border mb-2"></div>' + window.t('global.loading', 'Loading...') + '</div>';
+    document.getElementById('whyTitle').textContent = window.t('manufacturing.material_planning.why.title', 'Why this order?');
+    var modal = new bootstrap.Modal(document.getElementById('whyModal'));
+    modal.show();
+
+    fetch('/api/manufacturing/material-planning/planned-order/' + rowid + '/why', {credentials: 'same-origin'})
+        .then(r => {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+        })
+        .then(d => {
+            renderWhyModal(d);
+        })
+        .catch(err => {
+            body.innerHTML = '<div class="alert alert-danger">' + escapeHtml(err.message) + '</div>';
+        });
+}
+
+function exceptionTypeLabel(type) {
+    if (!type) return '';
+    var slug = String(type).replace(/([A-Z])/g, '_$1').toLowerCase().replace(/^_/, '');
+    if (slug === 'frozen_stock_conflict') slug = 'frozen_stock';
+    return window.t('manufacturing.material_planning.why.exc.' + slug, type);
+}
+
+function supplyStatusLabel(status) {
+    if (!status) return '';
+    var slug = String(status)
+        .replace(/([A-Z])/g, '_$1')
+        .toLowerCase()
+        .replace(/^_+/, '')
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/_+$/, '');
+    var key = 'global.status.' + slug;
+    var v = window.t(key, null);
+    if (v && v !== key) return v;
+    var fallbackKey = 'global.' + slug;
+    var fv = window.t(fallbackKey, null);
+    if (fv && fv !== fallbackKey) return fv;
+    return status;
+}
+
+function renderWhyModal(d) {
+    var po = d.planned_order || {};
+    var lang = (window.i18n && window.i18n.currentLang) || '{{ session.get("lang", "en") }}';
+    var productName = (lang === 'fa' && po.product_name_local) ? po.product_name_local : (po.product_name || po.product_id);
+
+    document.getElementById('whyTitle').textContent =
+        productName + ' × ' + fmtQty(po.planned_order_receipts) + ' ' +
+        window.t('manufacturing.material_planning.why.on', 'on') + ' ' +
+        (po.receipt_date_formatted || fmtDateKey(po.receipt_date_key));
+
+    var html = '';
+
+    // ---- AI Explain button ----
+    html += '<div class="mb-3">' +
+        '<button class="btn btn-success btn-sm" id="aiExplainBtn" type="button">' +
+            '<i class="fas fa-magic me-1"></i>' +
+            window.t('manufacturing.material_planning.ai.explain_btn', 'AI Explain') +
+        '</button>' +
+        '<div id="aiExplainResult" class="mt-2"></div>' +
+    '</div>';
+
+    // ---- Summary card ----
+    html += '<div class="alert alert-light border mb-3">' +
+        '<div class="row g-2 small">' +
+            '<div class="col-md-3"><strong>' + escapeHtml(window.t('manufacturing.material_planning.why.product', 'Product')) + ':</strong> ' + escapeHtml(productName) + '</div>' +
+            '<div class="col-md-3"><strong>' + escapeHtml(window.t('manufacturing.material_planning.why.order_qty', 'Order Qty')) + ':</strong> ' + fmtQty(po.planned_order_receipts) + '</div>' +
+            '<div class="col-md-3"><strong>' + escapeHtml(window.t('manufacturing.material_planning.why.order_type', 'Order Type')) + ':</strong> ' +
+                escapeHtml(window.t('manufacturing.material_planning.why.type.' + String(po.order_type || '').toLowerCase(), po.order_type)) + '</div>' +
+            '<div class="col-md-3"><strong>' + escapeHtml(window.t('manufacturing.material_planning.why.run', 'Run')) + ':</strong> <small>' + escapeHtml(po.run_id) + '</small></div>' +
+        '</div>' +
+    '</div>';
+
+    // ---- Override banner ----
+    if (po.is_overridden) {
+        html += '<div class="alert alert-warning small mb-3">' +
+            '<i class="fas fa-pencil-alt me-1"></i>' +
+            '<strong>' + window.t('manufacturing.material_planning.override.overridden_banner', 'Overridden') + '</strong>' +
+            (po.override_reason ? ' — ' + escapeHtml(po.override_reason) : '') +
+            (po.overridden_by ? ' (' + escapeHtml(po.overridden_by) + ')' : '') +
+            '</div>';
+    }
+
+    // ---- Projected On-Hand timeline chart ----
+    var pohTitle = window.t('manufacturing.material_planning.why.poh_title',
+        lang === 'fa' ? 'روند موجودی پیش‌بینی‌شده' : 'Projected On-Hand Timeline');
+    html += '<div class="card mb-3">' +
+        '<div class="card-header small"><strong>' + escapeHtml(pohTitle) + '</strong></div>' +
+        '<div class="card-body p-2">' +
+            '<svg id="pohChart" width="100%" height="160"></svg>' +
+        '</div>' +
+    '</div>';
+
+    // ---- Demand Sources ----
+    html += '<h6 class="mt-3"><i class="fas fa-arrow-down me-1 text-primary"></i>' +
+        escapeHtml(window.t('manufacturing.material_planning.why.demand_title', 'Demand (what drives this requirement)')) +
+        '</h6>';
+    if (!d.demand_sources || !d.demand_sources.length) {
+        html += '<div class="alert alert-warning small">' +
+            escapeHtml(window.t('manufacturing.material_planning.why.no_demand_sources', 'No demand sources recorded (BOM-derived or manual).')) +
+            '</div>';
+    } else {
+        html += '<table class="table table-sm table-bordered mb-3">' +
+            '<thead class="table-light"><tr>' +
+                '<th>' + window.t('manufacturing.material_planning.why.col.source', 'Source') + '</th>' +
+                '<th>' + window.t('manufacturing.material_planning.why.col.detail', 'Detail') + '</th>' +
+                '<th class="text-end">' + window.t('manufacturing.material_planning.why.col.qty', 'Qty') + '</th>' +
+                '<th class="text-end">' + window.t('manufacturing.material_planning.why.col.bom_level', 'BOM Level') + '</th>' +
+            '</tr></thead><tbody>';
+        d.demand_sources.forEach(function(src) {
+            var isSalesOrder = !!src.source_so_id;
+            var isOpportunity = !isSalesOrder && !!src.source_project_id;
+            var typeLabel, badgeCls;
+            if (isSalesOrder) {
+                typeLabel = window.t('manufacturing.material_planning.why.src_sales_order', 'Sales Order');
+                badgeCls = 'bg-primary';
+            } else if (isOpportunity) {
+                typeLabel = window.t('manufacturing.material_planning.why.src_opportunity', 'Opportunity (Forecast)');
+                badgeCls = 'bg-info';
+            } else {
+                typeLabel = window.t('manufacturing.material_planning.why.src_other', 'Other');
+                badgeCls = 'bg-secondary';
+            }
+            var detail = '';
+            if (src.so) {
+                detail = escapeHtml(src.so.SONumber || '') +
+                    (src.so.CustomerRef ? ' · ' + escapeHtml(src.so.CustomerRef) : '') +
+                    (src.so.PriorityRating ? ' · P' + src.so.PriorityRating : '');
+            } else if (src.opportunity) {
+                detail = escapeHtml(src.opportunity.OpportunityName || src.source_project_id) +
+                    (src.opportunity.Stage ? ' · ' + escapeHtml(src.opportunity.Stage) : '') +
+                    (src.opportunity.Probability != null ? ' · ' + src.opportunity.Probability + '%' : '');
+            } else {
+                detail = escapeHtml(src.source_so_id || src.source_project_id || '—');
+            }
+            html += '<tr>' +
+                '<td><span class="badge ' + badgeCls + '">' + escapeHtml(typeLabel) + '</span></td>' +
+                '<td>' + detail + '</td>' +
+                '<td class="text-end">' + fmtQty(src.quantity) + '</td>' +
+                '<td class="text-end">' + (src.bom_level || 0) + '</td>' +
+            '</tr>';
+        });
+        html += '</tbody></table>';
+    }
+
+    // ---- Supply Breakdown ----
+    html += '<h6 class="mt-3"><i class="fas fa-arrow-up me-1 text-success"></i>' +
+        escapeHtml(window.t('manufacturing.material_planning.why.supply_title', 'Supply (what nets it away)')) +
+        '</h6>';
+    var supply = d.supply || {};
+    var hasSupply = (supply.on_hand && supply.on_hand.length) ||
+                    (supply.open_pos && supply.open_pos.length) ||
+                    (supply.production_orders && supply.production_orders.length);
+    if (!hasSupply) {
+        html += '<div class="alert alert-secondary small">' +
+            escapeHtml(window.t('manufacturing.material_planning.why.no_supply', 'No supply on record — all demand becomes net requirement.')) +
+            '</div>';
+    } else {
+        html += '<table class="table table-sm table-bordered mb-3">' +
+            '<thead class="table-light"><tr>' +
+                '<th>' + window.t('manufacturing.material_planning.why.col.type', 'Type') + '</th>' +
+                '<th>' + window.t('manufacturing.material_planning.why.col.detail', 'Detail') + '</th>' +
+                '<th class="text-end">' + window.t('manufacturing.material_planning.why.col.qty', 'Qty') + '</th>' +
+                '<th>' + window.t('manufacturing.material_planning.why.col.date', 'Date') + '</th>' +
+            '</tr></thead><tbody>';
+        (supply.on_hand || []).forEach(function(h) {
+            var whParts = [];
+            if (h.warehouse_id) whParts.push(escapeHtml(h.warehouse_id));
+            if (h.warehouse_name) whParts.push(escapeHtml(h.warehouse_name));
+            var warehouseDetail = whParts.length ? whParts.join(' · ') : '—';
+            html += '<tr>' +
+                '<td><span class="badge bg-success">' + escapeHtml(window.t('manufacturing.material_planning.why.src_on_hand', 'On Hand')) + '</span></td>' +
+                '<td>' + warehouseDetail + '</td>' +
+                '<td class="text-end">' + fmtQty(h.qty) + '</td>' +
+                '<td>—</td>' +
+            '</tr>';
+        });
+        (supply.open_pos || []).forEach(function(p) {
+            var poDetail = escapeHtml(p.po_number) + ' — ' + escapeHtml(p.supplier_name || p.supplier_id);
+            if (p.status) poDetail += ' · ' + escapeHtml(supplyStatusLabel(p.status));
+            if (p.order_date_key) poDetail += ' · ' + escapeHtml(window.t('global.status.ordered', 'Ordered')) + ' ' + (p.order_date_formatted || fmtDateKey(p.order_date_key));
+            html += '<tr>' +
+                '<td><span class="badge bg-primary">' + escapeHtml(window.t('manufacturing.material_planning.why.src_open_po', 'Open PO')) + '</span></td>' +
+                '<td>' + poDetail + '</td>' +
+                '<td class="text-end">' + fmtQty(p.qty) + '</td>' +
+                '<td>' + (p.expected_date_formatted || fmtDateKey(p.expected_date_key)) + '</td>' +
+            '</tr>';
+        });
+        (supply.production_orders || []).forEach(function(m) {
+            var moDetail = escapeHtml(m.production_order_id);
+            if (m.status) moDetail += ' — ' + escapeHtml(supplyStatusLabel(m.status));
+            if (m.start_date_key) moDetail += ' · ' + escapeHtml(window.t('global.start', 'Start')) + ' ' + (m.start_date_formatted || fmtDateKey(m.start_date_key));
+            html += '<tr>' +
+                '<td><span class="badge bg-warning text-dark">' + escapeHtml(window.t('manufacturing.material_planning.why.src_production', 'Production')) + '</span></td>' +
+                '<td>' + moDetail + '</td>' +
+                '<td class="text-end">' + fmtQty(m.qty) + '</td>' +
+                '<td>' + (m.end_date_formatted || fmtDateKey(m.end_date_key)) + '</td>' +
+            '</tr>';
+        });
+        html += '</tbody></table>';
+    }
+
+    // ---- Netting Walk-through ----
+    var n = d.netting || {};
+    var grossFromPegging = (d.demand_sources || []).reduce(function(a, x) {
+        return a + (Number(x.quantity) || 0);
+    }, 0);
+    var netRequirement = Number(po.gross_requirement || n.planned_order_receipts || 0);
+
+    html += '<h6 class="mt-3"><i class="fas fa-calculator me-1 text-warning"></i>' +
+        window.t('manufacturing.material_planning.why.netting_title', 'Netting Math') +
+        '</h6>' +
+        '<table class="table table-sm table-bordered mb-3">' +
+        '<tbody>' +
+            '<tr><td>' + window.t('manufacturing.material_planning.why.demand_from_pegging', 'Demand (from pegging)') + '</td>' +
+                '<td class="text-end">' + fmtQty(grossFromPegging) + '</td></tr>' +
+            '<tr><td>− ' + window.t('manufacturing.material_planning.why.on_hand', 'On-Hand') + '</td>' +
+                '<td class="text-end">− ' + fmtQty(n.on_hand) + '</td></tr>' +
+            '<tr><td>− ' + window.t('manufacturing.material_planning.why.open_pos', 'Scheduled Receipts (Open POs)') + '</td>' +
+                '<td class="text-end">− ' + fmtQty(n.scheduled_receipts_po) + '</td></tr>' +
+            '<tr><td>− ' + window.t('manufacturing.material_planning.why.production', 'Scheduled Receipts (Production)') + '</td>' +
+                '<td class="text-end">− ' + fmtQty(n.scheduled_receipts_mo) + '</td></tr>' +
+            '<tr><td>+ ' + window.t('manufacturing.material_planning.why.safety_stock', 'Safety Stock Target') + '</td>' +
+                '<td class="text-end">+ ' + fmtQty(n.safety_stock) + '</td></tr>' +
+            '<tr class="fw-bold"><td>' + window.t('manufacturing.material_planning.why.net_requirement', 'Net Requirement (rounded)') + '</td>' +
+                '<td class="text-end">' + fmtQty(netRequirement) + '</td></tr>' +
+        '</tbody></table>';
+
+    // ---- Timing ----
+    html += '<h6 class="mt-3"><i class="fas fa-clock me-1 text-info"></i>' +
+        window.t('manufacturing.material_planning.why.timing_title', 'Timing') +
+        '</h6>' +
+        '<table class="table table-sm table-bordered mb-3"><tbody>' +
+            '<tr><td>' + window.t('manufacturing.material_planning.why.lead_time', 'Lead Time') + '</td>' +
+                '<td class="text-end">' + (po.lead_days || 0) + ' ' + window.t('global.days', 'days') + '</td></tr>' +
+            '<tr><td>' + window.t('manufacturing.material_planning.why.release_date', 'Release Date') + '</td>' +
+                '<td class="text-end">' + (po.release_date_formatted || fmtDateKey(po.release_date_key)) + '</td></tr>' +
+            '<tr><td>' + window.t('manufacturing.material_planning.why.receipt_date', 'Receipt Date') + '</td>' +
+                '<td class="text-end">' + (po.receipt_date_formatted || fmtDateKey(po.receipt_date_key)) + '</td></tr>' +
+            (po.min_order_qty ? '<tr><td>' + window.t('manufacturing.material_planning.why.moq', 'MOQ') + '</td>' +
+                '<td class="text-end">' + fmtQty(po.min_order_qty) + '</td></tr>' : '') +
+            (po.batch_size ? '<tr><td>' + window.t('manufacturing.material_planning.why.batch_size', 'Batch Size') + '</td>' +
+                '<td class="text-end">' + fmtQty(po.batch_size) + '</td></tr>' : '') +
+        '</tbody></table>';
+
+    // ---- Exceptions ----
+    // ---- Recommended PO Actions ----
+    var poActionTypes = ['RescheduleIn', 'RescheduleOut', 'CancelSuggested', 'ExpediteSuggested'];
+    var poActions = (d.exceptions || []).filter(function(e) {
+        return poActionTypes.indexOf(e.type) >= 0;
+    });
+    var regularExceptions = (d.exceptions || []).filter(function(e) {
+        return poActionTypes.indexOf(e.type) < 0;
+    });
+
+    if (poActions.length > 0) {
+        var poSectionTitle = window.t('manufacturing.material_planning.why.po_actions_title',
+            lang === 'fa' ? 'اقدامات پیشنهادی PO' : 'Recommended PO Actions');
+        html += '<h6 class="mt-3"><i class="fas fa-paper-plane me-1 text-primary"></i>' +
+            escapeHtml(poSectionTitle) + '</h6>';
+
+        var poTypeConfig = {
+            'RescheduleIn': { color: 'danger', icon: 'fa-arrow-up', fa: 'جابجایی زودتر', en: 'RESCHEDULE IN' },
+            'RescheduleOut': { color: 'info', icon: 'fa-arrow-down', fa: 'جابجایی دیرتر', en: 'RESCHEDULE OUT' },
+            'CancelSuggested': { color: 'warning', icon: 'fa-times', fa: 'لغو پیشنهادی', en: 'CANCEL SUGGESTED' },
+            'ExpediteSuggested': { color: 'danger', icon: 'fa-bolt', fa: 'تسریع', en: 'EXPEDITE' }
+        };
+        var poUnitsWord = window.t('global.units', lang === 'fa' ? 'واحد' : 'units');
+        var priorityWord = window.t('global.priority', lang === 'fa' ? 'اولویت' : 'Priority');
+
+        poActions.forEach(function(act) {
+            var cfg = poTypeConfig[act.type] || { color: 'secondary', icon: 'fa-info', fa: act.type, en: act.type };
+            var meta = act.meta || {};
+            var label = (lang === 'fa') ? cfg.fa : cfg.en;
+            var poNumber = meta.po_number || '';
+            var supplier = meta.po_supplier || '';
+            var qty = Number(meta.po_qty_open || meta.excess_qty || 0);
+            var actionText = meta.action || act.details || '';
+            var reasonText = meta.reason || '';
+            var poLink = poNumber
+                ? '<a href="/supply-chain/purchase-orders/' + encodeURIComponent(poNumber) + '" target="_blank" rel="noopener">' + escapeHtml(poNumber) + '</a>'
+                : '—';
+
+            html += '<div class="card border-' + cfg.color + ' mb-2"' + (lang === 'fa' ? ' dir="rtl"' : '') + '>' +
+                '<div class="card-body p-2 small">' +
+                    '<div class="d-flex justify-content-between align-items-start">' +
+                        '<div>' +
+                            '<span class="badge bg-' + cfg.color + '"><i class="fas ' + cfg.icon + ' me-1"></i>' + escapeHtml(label) + '</span> ' +
+                            '<strong>' + poLink + '</strong>' +
+                            (supplier ? ' — ' + escapeHtml(supplier) : '') +
+                        '</div>' +
+                        '<span class="text-muted small">' + escapeHtml(priorityWord + ' ' + (act.priority || 3)) + '</span>' +
+                    '</div>' +
+                    (qty > 0 ? '<div class="mt-1">' + escapeHtml(qty.toLocaleString('en-US')) + ' ' + escapeHtml(poUnitsWord) + '</div>' : '') +
+                    '<div class="mt-1">' + escapeHtml(actionText) + '</div>' +
+                    (reasonText ? '<div class="text-muted small mt-1"><i class="fas fa-info-circle me-1"></i>' + escapeHtml(reasonText) + '</div>' : '') +
+                '</div>' +
+            '</div>';
+        });
+    }
+
+    // ---- Related Exceptions (PO actions are rendered separately above) ----
+    if (regularExceptions.length) {
+        html += '<h6 class="mt-3"><i class="fas fa-exclamation-triangle me-1 text-danger"></i>' +
+            escapeHtml(window.t('manufacturing.material_planning.why.exceptions_title', 'Related Exceptions')) +
+            '</h6>' +
+            '<ul class="list-group mb-3">';
+        var unitsWord = window.t('global.units', lang === 'fa' ? 'واحد' : 'units');
+        regularExceptions.forEach(function(e) {
+            var cls = e.priority === 1 ? 'list-group-item-danger' : (e.priority === 2 ? 'list-group-item-warning' : 'list-group-item-light');
+            var excLabel = exceptionTypeLabel(e.type);
+            var dateTxt = e.date_formatted || (e.date_key ? fmtDateKey(e.date_key) : '');
+            var qtyTxt = (e.quantity != null && isFinite(Number(e.quantity))) ? fmtQty(e.quantity) : '';
+
+            if (lang === 'fa') {
+                var parts = [];
+                parts.push('<span dir="rtl" style="font-weight:600;">' + escapeHtml(excLabel) + '</span>');
+                if (qtyTxt) parts.push(escapeHtml(qtyTxt + ' ' + unitsWord));
+                if (dateTxt) parts.push(escapeHtml(dateTxt));
+                html += '<li class="list-group-item ' + cls + '" dir="rtl">' + parts.join(' — ') + '</li>';
+            } else {
+                html += '<li class="list-group-item ' + cls + '">' +
+                    '<span style="font-weight:600;">' + escapeHtml(excLabel) + '</span> — ' + escapeHtml(e.details || '') +
+                '</li>';
+            }
+        });
+        html += '</ul>';
+    }
+
+    // ---- BOM Cascade ----
+    html += '<h6 class="mt-3"><i class="fas fa-sitemap me-1 text-info"></i>' +
+        window.t('manufacturing.material_planning.why.bom_title', 'BOM Cascade') + '</h6>' +
+        '<div id="whyBomTree" class="p-2 border rounded">' +
+        '<div class="text-muted small">Loading BOM tree...</div>' +
+        '</div>';
+
+    document.getElementById('whyBody').innerHTML = html;
+    renderPohChart(d.poh_timeline || [], po.receipt_date_key);
+
+    // Wire the AI Explain button
+    var aiBtn = document.getElementById('aiExplainBtn');
+    if (aiBtn && po.rowid) {
+        aiBtn.addEventListener('click', function() {
+            window.explainShortageWithAI(po.rowid);
+        });
+    }
+
+    // Fetch BOM tree async — note the endpoint returns tree.root nested inside
+    // tree.tree (i.e. response.tree.root), not at the top level.
+    if (po.rowid) {
+        fetch('/api/manufacturing/material-planning/planned-order/' + po.rowid + '/bom-tree', {credentials: 'same-origin'})
+            .then(r => r.ok ? r.json() : null)
+            .then(tree => {
+                if (tree && tree.success && tree.tree && tree.tree.root) {
+                    window._renderBomTree(tree.tree.root, 'whyBomTree');
+                } else {
+                    var el = document.getElementById('whyBomTree');
+                    if (el) el.innerHTML = '<div class="text-muted small">'
+                        + window.t('manufacturing.material_planning.why.no_bom_data', 'BOM data unavailable') + '</div>';
+                }
+            })
+            .catch(() => {
+                var el = document.getElementById('whyBomTree');
+                if (el) el.innerHTML = '<div class="text-muted small">BOM tree unavailable</div>';
+            });
+    }
+}
+
+// ---- AI Explain — shortage explanation + recommended actions ----
+window.explainShortageWithAI = function(rowid) {
+    var btn = document.getElementById('aiExplainBtn');
+    var resultBox = document.getElementById('aiExplainResult');
+    if (!btn || !resultBox) return;
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>' +
+                    window.t('manufacturing.material_planning.ai.thinking', 'Thinking...');
+    resultBox.innerHTML = '';
+
+    fetch('/api/manufacturing/material-planning/planned-order/' + rowid + '/ai-explain', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        credentials: 'same-origin',
+        body: JSON.stringify({})
+    })
+    .then(r => r.ok ? r.json() : r.json().then(e => { throw new Error(e.error || 'AI failed'); }))
+    .then(d => {
+        if (d.success) {
+            var html = '<div class="alert alert-success mb-0">';
+            html += '<div class="mb-2"><i class="fas fa-magic me-1"></i>' +
+                    '<strong>' + window.t('manufacturing.material_planning.ai.analysis',
+                                          'AI Analysis') + '</strong></div>';
+            html += '<p class="mb-2">' + escapeHtml(d.explanation || '') + '</p>';
+            if (d.actions && d.actions.length) {
+                html += '<div class="mt-2"><strong>' +
+                        window.t('manufacturing.material_planning.ai.actions', 'Recommended Actions') +
+                        ':</strong><ul class="mb-0 mt-1">';
+                d.actions.forEach(function(a) {
+                    html += '<li>' + escapeHtml(a) + '</li>';
+                });
+                html += '</ul></div>';
+            }
+            html += '</div>';
+            resultBox.innerHTML = html;
+        } else {
+            resultBox.innerHTML = '<div class="alert alert-danger small mb-0">' +
+                escapeHtml(d.error || 'AI failed') + '</div>';
+        }
+    })
+    .catch(err => {
+        resultBox.innerHTML = '<div class="alert alert-danger small mb-0">' +
+            escapeHtml(err.message) + '</div>';
+    })
+    .finally(() => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-magic me-1"></i>' +
+            window.t('manufacturing.material_planning.ai.explain_btn', 'AI Explain');
+    });
+};
+
+// ---- Projected On-Hand Timeline Chart ----
+// Renders the POH timeline into the <svg id="pohChart"> element created by
+// renderWhyModal. Replaces the svg via outerHTML — the replacement keeps
+// id="pohChart" so the invariant (there's always an element with that id)
+// holds for subsequent renders / window.resize / etc.
+function renderPohChart(timeline, currentDateKey) {
+    var svg = document.getElementById('pohChart');
+    if (!svg) return;
+
+    if (!timeline || timeline.length === 0) {
+        svg.outerHTML = '<div id="pohChart" class="text-muted small py-3 text-center">' +
+            window.t('manufacturing.material_planning.why.poh_empty', 'No projected on-hand data') +
+            '</div>';
+        return;
+    }
+
+    var W = svg.clientWidth || 800;
+    var H = 160;
+    var padL = 45, padR = 15, padB = 30, padT = 15;
+    var chartW = W - padL - padR;
+    var chartH = H - padT - padB;
+
+    // Determine min/max for Y axis
+    var minV = 0, maxV = 0;
+    timeline.forEach(function(pt) {
+        var v = Number(pt.poh || 0);
+        if (v < minV) minV = v;
+        if (v > maxV) maxV = v;
+    });
+    if (minV === maxV) { minV -= 1; maxV += 1; }
+    if (minV > 0) minV = 0;
+    if (maxV < 0) maxV = 0;
+
+    // Scale helpers
+    var scaleX = function(i) {
+        if (timeline.length === 1) return padL + chartW / 2;
+        return padL + (i / (timeline.length - 1)) * chartW;
+    };
+    var scaleY = function(v) {
+        return padT + chartH * (1 - (v - minV) / (maxV - minV));
+    };
+
+    var lang = (window.currentCalendar === 'persian') ? 'fa' : 'en';
+
+    var parts = [];
+    parts.push('<svg id="pohChart" width="' + W + '" height="' + H + '" style="overflow:visible">');
+
+    // Grid lines — 4 evenly spaced
+    var steps = 4;
+    for (var g = 0; g <= steps; g++) {
+        var val = minV + (maxV - minV) * g / steps;
+        var y = scaleY(val);
+        parts.push('<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + y + '" y2="' + y +
+                   '" stroke="#e9ecef" stroke-width="1"/>');
+        parts.push('<text x="' + (padL - 5) + '" y="' + (y + 3) + '" text-anchor="end" font-size="10" fill="#6c757d">' +
+                   Number(val).toLocaleString('en-US', {maximumFractionDigits: 1}) + '</text>');
+    }
+
+    // Zero line — red dashed (if 0 is in range)
+    if (minV <= 0 && maxV >= 0) {
+        var zeroY = scaleY(0);
+        parts.push('<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + zeroY + '" y2="' + zeroY +
+                   '" stroke="#e74c3c" stroke-width="1" stroke-dasharray="4,2"/>');
+    }
+
+    // Polyline for POH
+    var points = timeline.map(function(pt, i) {
+        return scaleX(i) + ',' + scaleY(Number(pt.poh || 0));
+    }).join(' ');
+    parts.push('<polyline points="' + points + '" fill="none" stroke="#3498db" stroke-width="2"/>');
+
+    // Data point circles + title tooltip
+    timeline.forEach(function(pt, i) {
+        var v = Number(pt.poh || 0);
+        var cx = scaleX(i);
+        var cy = scaleY(v);
+        parts.push('<circle cx="' + cx + '" cy="' + cy + '" r="3" fill="#3498db"/>');
+
+        var dateLabel = (lang === 'fa' && pt.date_label_fa) ? pt.date_label_fa
+                       : (pt.date_label_en || pt.date_label || String(pt.date_key || ''));
+        parts.push('<title>' + escapeHtml(dateLabel) + ' — POH: ' +
+                   Number(v).toLocaleString('en-US', {maximumFractionDigits: 2}) + '</title>');
+    });
+
+    // X-axis labels — up to 8, spread evenly
+    var labelStep = Math.max(1, Math.ceil(timeline.length / 8));
+    timeline.forEach(function(pt, i) {
+        if (i % labelStep !== 0 && i !== timeline.length - 1) return;
+        var cx = scaleX(i);
+        var dateLabel = (lang === 'fa' && pt.date_label_fa) ? pt.date_label_fa
+                       : (pt.date_label_en || pt.date_label || '');
+        var shortLabel = String(dateLabel);
+        if (shortLabel.length > 10) shortLabel = shortLabel.slice(5);
+        parts.push('<text x="' + cx + '" y="' + (H - padB + 15) + '" text-anchor="middle" font-size="9" fill="#495057">' +
+                   escapeHtml(shortLabel) + '</text>');
+    });
+
+    // Current date marker — dashed line
+    if (currentDateKey) {
+        var curIdx = -1;
+        for (var i = 0; i < timeline.length; i++) {
+            if (Number(timeline[i].date_key) === Number(currentDateKey)) {
+                curIdx = i;
+                break;
+            }
+        }
+        if (curIdx >= 0) {
+            var mx = scaleX(curIdx);
+            parts.push('<line x1="' + mx + '" x2="' + mx + '" y1="' + padT + '" y2="' + (H - padB) +
+                       '" stroke="#f39c12" stroke-width="1" stroke-dasharray="3,3"/>');
+            parts.push('<text x="' + mx + '" y="' + (padT - 5) + '" text-anchor="middle" font-size="9" fill="#f39c12">' +
+                       escapeHtml(window.t('manufacturing.material_planning.why.this_order', 'this order')) +
+                       '</text>');
+        }
+    }
+
+    parts.push('</svg>');
+    svg.outerHTML = parts.join('');
+}
+
+// ---- BOM Tree Renderer (Part 2D) ----
+window._renderBomTree = function(root, containerId) {
+    var container = document.getElementById(containerId);
+    if (!container) return;
+    container.innerHTML = '';
+
+    var lang = (window.currentCalendar === 'persian') ? 'fa' : 'en';
+
+    function renderNode(node, parentEl, level) {
+        var li = document.createElement('li');
+        li.className = 'mt-1';
+        var hasChildren = node.children && node.children.length > 0;
+
+        var iconClass = hasChildren ? 'fa-folder' : 'fa-file-alt';
+        var toggleIcon = hasChildren
+            ? '<i class="fas ' + iconClass + ' bom-toggle-icon me-1" style="cursor:pointer;"></i>'
+            : '<i class="fas fa-file-alt me-1 text-muted"></i>';
+
+        var name = (lang === 'fa' && node.product_name_local) ? node.product_name_local : node.product_name;
+        var qty = Number(node.planned_quantity || 0).toLocaleString('en-US', {maximumFractionDigits: 2});
+
+        var typeBadge = node.order_type === 'Purchase'
+            ? '<span class="badge bg-info ms-1">' + (lang === 'fa' ? 'خرید' : 'Purchase') + '</span>'
+            : '<span class="badge bg-success ms-1">' + (lang === 'fa' ? 'تولید' : 'Manufacturing') + '</span>';
+
+        var dateStr = (lang === 'fa' ? node.receipt_date_formatted_fa : node.receipt_date_formatted_en) || '';
+        var shortageBadge = node.shortage_flag
+            ? ' <span class="badge bg-danger">' + (lang === 'fa' ? 'کمبود' : 'Shortage') + '</span>'
+            : '';
+        var estBadge = node.estimated ? ' <span class="badge bg-secondary">est</span>' : '';
+
+        var nameHtml = (window.productInline) ? window.productInline(name, node.product_id) : escapeHtml(name);
+
+        li.innerHTML = toggleIcon
+            + '<strong>' + nameHtml + '</strong>'
+            + ' <span class="text-muted">(' + qty + ')</span>'
+            + typeBadge
+            + (dateStr ? ' <span class="text-muted small">📅 ' + dateStr + '</span>' : '')
+            + shortageBadge
+            + estBadge;
+
+        if (hasChildren) {
+            var childUl = document.createElement('ul');
+            childUl.className = 'list-unstyled ms-4';
+            childUl.style.display = 'none';
+
+            node.children.forEach(function(child) {
+                renderNode(child, childUl, level + 1);
+            });
+
+            li.appendChild(childUl);
+
+            var toggle = li.querySelector('.bom-toggle-icon');
+            if (toggle) {
+                toggle.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    var visible = childUl.style.display !== 'none';
+                    childUl.style.display = visible ? 'none' : 'block';
+                    toggle.classList.toggle('fa-folder', visible);
+                    toggle.classList.toggle('fa-folder-open', !visible);
+                });
+            }
+        }
+        parentEl.appendChild(li);
+    }
+
+    var rootUl = document.createElement('ul');
+    rootUl.className = 'list-unstyled';
+    renderNode(root, rootUl, 0);
+    container.appendChild(rootUl);
+
+    if (!root.children || root.children.length === 0) {
+        var note = document.createElement('div');
+        note.className = 'text-muted small mt-2';
+        note.textContent = (lang === 'fa') ? 'بدون BOM' : 'No BOM';
+        container.appendChild(note);
+    }
+};
+
+// ---- Override Modal (Part 2D) ----
+window.openOverrideModal = function(rowid) {
+    document.getElementById('ovrRowId').value = rowid;
+    document.getElementById('ovrInfoBox').innerHTML = '<div class="spinner-border spinner-border-sm me-2"></div>Loading...';
+    ['ovrQty', 'ovrUnitPrice', 'ovrReason'].forEach(function(id) { document.getElementById(id).value = ''; });
+    document.getElementById('ovrReceiptDate').value = '';
+    document.getElementById('ovrReleaseDate').value = '';
+
+    var modal = new bootstrap.Modal(document.getElementById('overrideModal'));
+    modal.show();
+
+    fetch('/api/manufacturing/material-planning/planned-order/' + rowid + '/why', {credentials: 'same-origin'})
+        .then(r => r.ok ? r.json() : null)
+        .then(d => {
+            if (!d || !d.planned_order) {
+                document.getElementById('ovrInfoBox').innerHTML = '<span class="text-danger">Could not load order</span>';
+                return;
+            }
+            var po = d.planned_order;
+            document.getElementById('ovrInfoBox').innerHTML =
+                '<strong>' + escapeHtml(po.product_name || po.product_id) + '</strong><br>' +
+                'Original Qty: <strong>' + (po.planned_order_receipts || 0) + '</strong><br>' +
+                'Receipt: ' + (po.receipt_date_key ? fmtDateKey(po.receipt_date_key) : '—') +
+                ' · Release: ' + (po.release_date_key ? fmtDateKey(po.release_date_key) : '—');
+            document.getElementById('ovrQty').value = po.planned_order_receipts || '';
+            document.getElementById('ovrUnitPrice').value = po.unit_price || '';
+            if (po.receipt_date_key) {
+                var s = String(po.receipt_date_key);
+                document.getElementById('ovrReceiptDate').value = s.slice(0,4) + '-' + s.slice(4,6) + '-' + s.slice(6,8);
+            }
+            if (po.release_date_key) {
+                var s2 = String(po.release_date_key);
+                document.getElementById('ovrReleaseDate').value = s2.slice(0,4) + '-' + s2.slice(4,6) + '-' + s2.slice(6,8);
+            }
+        })
+        .catch(() => {
+            document.getElementById('ovrInfoBox').innerHTML = '<span class="text-danger">Failed to load</span>';
+        });
+};
+
+window.saveOverride = function() {
+    var rowid = document.getElementById('ovrRowId').value;
+    if (!rowid) return;
+
+    var payload = {};
+
+    var qty = parseFloat(document.getElementById('ovrQty').value);
+    if (!isNaN(qty)) payload.planned_order_receipts = qty;
+
+    var rd = document.getElementById('ovrReceiptDate').value;
+    if (rd) payload.receipt_date_key = parseInt(rd.replace(/-/g, ''), 10);
+
+    var rl = document.getElementById('ovrReleaseDate').value;
+    if (rl) payload.release_date_key = parseInt(rl.replace(/-/g, ''), 10);
+
+    var up = parseFloat(document.getElementById('ovrUnitPrice').value);
+    if (!isNaN(up)) payload.unit_price = up;
+
+    var reason = document.getElementById('ovrReason').value.trim();
+    if (reason) payload.override_reason = reason;
+
+    if (Object.keys(payload).length === 0) {
+        alert('No changes to save');
+        return;
+    }
+
+    var btn = document.getElementById('saveOverrideBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving...';
+
+    fetch('/api/manufacturing/material-planning/planned-order/' + rowid + '/override', {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json'},
+        credentials: 'same-origin',
+        body: JSON.stringify(payload)
+    })
+    .then(r => r.ok ? r.json() : r.json().then(e => { throw new Error(e.error || 'Save failed'); }))
+    .then(d => {
+        if (d.success) {
+            bootstrap.Modal.getInstance(document.getElementById('overrideModal')).hide();
+            if (typeof refreshAll === 'function') {
+                refreshAll();
+            } else {
+                location.reload();
+            }
+        } else {
+            alert('Save failed: ' + (d.error || 'unknown'));
+        }
+    })
+    .catch(err => alert('Error: ' + err.message))
+    .finally(() => {
+        btn.disabled = false;
+        btn.innerHTML = 'Save Override';
+    });
+};
+
+function fmtQty(v) {
+    var n = Number(v || 0);
+    if (!isFinite(n)) return '0';
+    return n.toLocaleString('en-US', {minimumFractionDigits: 0, maximumFractionDigits: 2});
+}
+function fmtDateKey(dk) {
+    if (!dk) return '—';
+    var s = String(dk);
+    return s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8);
+}
+function escapeHtml(s) {
+    if (s == null) return '';
+    return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
 var trans = {
-    // Material Planning specific
+    'manufacturing.material_planning.why.product': {{ get_translation('manufacturing.material_planning.why.product', 'Product')|tojson }},
     'manufacturing.material_planning.title': {{ get_translation('manufacturing.material_planning.title', 'Material Planning')|tojson }},
     'manufacturing.material_planning.run_mrp': {{ get_translation('manufacturing.material_planning.run_mrp', 'Run MRP')|tojson }},
     'manufacturing.material_planning.kpi.requirements': {{ get_translation('manufacturing.material_planning.kpi.requirements', 'Requirements')|tojson }},
@@ -483,17 +1337,21 @@ var trans = {
     'manufacturing.material_planning.status.shortage': {{ get_translation('manufacturing.material_planning.status.shortage', 'Shortage')|tojson }},
     'manufacturing.material_planning.status.planned': {{ get_translation('manufacturing.material_planning.status.planned', 'Planned')|tojson }},
     'manufacturing.material_planning.table.product': {{ get_translation('manufacturing.material_planning.table.product', 'Product')|tojson }},
+    'manufacturing.material_planning.table.project': {{ get_translation('manufacturing.material_planning.table.project', 'Project')|tojson }},
     'manufacturing.material_planning.table.date': {{ get_translation('manufacturing.material_planning.table.date', 'Date')|tojson }},
     'manufacturing.material_planning.table.gross': {{ get_translation('manufacturing.material_planning.table.gross', 'Gross')|tojson }},
     'manufacturing.material_planning.table.receipts': {{ get_translation('manufacturing.material_planning.table.receipts', 'Receipts')|tojson }},
     'manufacturing.material_planning.table.on_hand': {{ get_translation('manufacturing.material_planning.table.on_hand', 'On Hand')|tojson }},
     'manufacturing.material_planning.table.release': {{ get_translation('manufacturing.material_planning.table.release', 'Release Date')|tojson }},
     'manufacturing.material_planning.table.net': {{ get_translation('manufacturing.material_planning.table.net', 'Net')|tojson }},
+    'manufacturing.material_planning.table.projected_on_hand': {{ get_translation('manufacturing.material_planning.table.projected_on_hand', 'Projected On Hand')|tojson }},
     'manufacturing.material_planning.table.planned': {{ get_translation('manufacturing.material_planning.table.planned', 'Planned')|tojson }},
     'manufacturing.material_planning.table.type': {{ get_translation('manufacturing.material_planning.table.type', 'Type')|tojson }},
     'manufacturing.material_planning.table.status': {{ get_translation('manufacturing.material_planning.table.status', 'Status')|tojson }},
     'manufacturing.material_planning.table.title': {{ get_translation('manufacturing.material_planning.table.title', 'Planned Orders')|tojson }},
     'manufacturing.material_planning.horizon': {{ get_translation('manufacturing.material_planning.horizon', 'Planning Horizon (days)')|tojson }},
+    'manufacturing.material_planning.forecast_scenario': {{ get_translation('manufacturing.material_planning.forecast_scenario', 'Forecast Scenario (optional)')|tojson }},
+    'manufacturing.material_planning.forecast_scenario_hint': {{ get_translation('manufacturing.material_planning.forecast_scenario_hint', 'Opportunities from CRM pipeline — weighted by probability unless the scenario says otherwise')|tojson }},
     'manufacturing.material_planning.description': {{ get_translation('manufacturing.material_planning.description', 'Description')|tojson }},
     'manufacturing.material_planning.simulation': {{ get_translation('manufacturing.material_planning.simulation', 'Simulation (What-If)')|tojson }},
     'manufacturing.material_planning.run': {{ get_translation('manufacturing.material_planning.run', 'Run')|tojson }},
@@ -501,7 +1359,15 @@ var trans = {
     'manufacturing.material_planning.firm.confirm': {{ get_translation('manufacturing.material_planning.firm.confirm', 'This will create an actual order (Production Order or Purchase Order) from this planned order.')|tojson }},
     'manufacturing.material_planning.firm.warning': {{ get_translation('manufacturing.material_planning.firm.warning', 'This action cannot be undone.')|tojson }},
     'manufacturing.material_planning.firm.confirm_btn': {{ get_translation('manufacturing.material_planning.firm.confirm_btn', 'Firm Order')|tojson }},
+    'manufacturing.material_planning.override.overridden_banner': {{ get_translation('manufacturing.material_planning.override.overridden_banner', 'Overridden')|tojson }},
+    'manufacturing.material_planning.why.bom_title': {{ get_translation('manufacturing.material_planning.why.bom_title', 'BOM Cascade')|tojson }},
+    'manufacturing.material_planning.why.no_bom_data': {{ get_translation('manufacturing.material_planning.why.no_bom_data', 'BOM data unavailable')|tojson }},
+    'manufacturing.material_planning.ai.explain_btn': {{ get_translation('manufacturing.material_planning.ai.explain_btn', 'AI Explain')|tojson }},
+    'manufacturing.material_planning.ai.thinking': {{ get_translation('manufacturing.material_planning.ai.thinking', 'Thinking...')|tojson }},
+    'manufacturing.material_planning.ai.analysis': {{ get_translation('manufacturing.material_planning.ai.analysis', 'AI Analysis')|tojson }},
+    'manufacturing.material_planning.ai.actions': {{ get_translation('manufacturing.material_planning.ai.actions', 'Recommended Actions')|tojson }},
     'global.firmed': {{ get_translation('global.firmed', 'Firmed')|tojson }},
+    'global.none': {{ get_translation('global.none', '— None —')|tojson }},
     'global.all': {{ get_translation('global.all', 'All')|tojson }},
     'global.apply': {{ get_translation('global.apply', 'Apply')|tojson }},
     'global.refresh': {{ get_translation('global.refresh', 'Refresh')|tojson }},
@@ -511,6 +1377,8 @@ var trans = {
     'global.error': {{ get_translation('global.error', 'Error')|tojson }},
     'global.no_results': {{ get_translation('global.no_results', 'No results found')|tojson }},
     'global.actions': {{ get_translation('global.actions', 'Actions')|tojson }},
+    'global.close': {{ get_translation('global.close', 'Close')|tojson }},
+    'global.days': {{ get_translation('global.days', 'days')|tojson }},
     'manufacturing.material_planning.select_run': {{ get_translation('manufacturing.material_planning.select_run', 'Please select an MRP run')|tojson }},
     'manufacturing.material_planning.type.manufacturing': {{ get_translation('manufacturing.material_planning.type.manufacturing', 'Manufacturing')|tojson }},
     'manufacturing.material_planning.type.purchase': {{ get_translation('manufacturing.material_planning.type.purchase', 'Purchase')|tojson }},
@@ -523,10 +1391,13 @@ var trans = {
     'manufacturing.material_planning.firmed': {{ get_translation('manufacturing.material_planning.firmed', 'Firmed')|tojson }}
 };
 
-// Set up t() function for use in JavaScript
 window.t = function(key, fallback) {
     if (typeof trans !== 'undefined' && trans[key]) {
         return trans[key];
+    }
+    if (window.i18n && typeof window.i18n.t === 'function') {
+        var v = window.i18n.t(key, null);
+        if (v && v !== key) return v;
     }
     return fallback || key;
 };

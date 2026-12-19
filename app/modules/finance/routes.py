@@ -4,40 +4,43 @@ from . import finance_bp
 from app.core.auth import login_required, permission_required
 import logging
 
+
 # ============================================================================
-# SALES FORECAST PAGES
+# SALES FORECAST PAGES (Option A — Pipeline scenarios over CRM opportunities)
 # ============================================================================
 
 @finance_bp.route('/sales-forecast')
 @login_required
 @permission_required('FINANCE_FORECAST_VIEW')
 def sales_forecast_list():
-    """Sales Forecast List page."""
-    logging.info("=== sales_forecast_list route called ===")
+    """Landing page: forecast scenarios list (pipeline-based)."""
     lang = session.get('lang', 'en')
-    return render_template('finance/sales_forecast_list.html', lang=lang)
+    return render_template('finance/forecast_scenarios_list.html', lang=lang)
+
+
+@finance_bp.route('/sales-forecast/<string:scenario_id>/edit')
+@login_required
+@permission_required('FINANCE_FORECAST_EDIT')
+def forecast_scenario_edit(scenario_id):
+    """Scenario editor: definition + opportunities + demand preview."""
+    lang = session.get('lang', 'en')
+    return render_template('finance/forecast_scenario_edit.html', lang=lang, scenario_id=scenario_id)
+
 
 @finance_bp.route('/sales-forecast/create')
 @login_required
 @permission_required('FINANCE_FORECAST_CREATE')
 def sales_forecast_create():
-    """Sales Forecast Create page."""
+    """Legacy: create a grid-based forecast (paint-company model) — kept for compatibility only."""
     lang = session.get('lang', 'en')
     return render_template('finance/sales_forecast_edit.html', lang=lang, forecast_id=None)
 
-@finance_bp.route('/sales-forecast/<string:forecast_id>/edit')
-@login_required
-@permission_required('FINANCE_FORECAST_EDIT')
-def sales_forecast_edit(forecast_id):
-    """Sales Forecast Edit page."""
-    lang = session.get('lang', 'en')
-    return render_template('finance/sales_forecast_edit.html', lang=lang, forecast_id=forecast_id)
 
 @finance_bp.route('/sales-forecast/<string:forecast_id>/view')
 @login_required
 @permission_required('FINANCE_FORECAST_VIEW')
 def sales_forecast_view(forecast_id):
-    """Sales Forecast View page."""
+    """Legacy: view a grid-based forecast — kept for compatibility only."""
     lang = session.get('lang', 'en')
     return render_template('finance/sales_forecast_edit.html', lang=lang, forecast_id=forecast_id, view_mode=True)
 

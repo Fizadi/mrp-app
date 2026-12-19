@@ -188,6 +188,7 @@
           <li><a class="nav-link {% if request.path == '/manufacturing/shop-floor' %}active{% endif %}" href="/manufacturing/shop-floor">{{ get_translation('sidebar.manufacturing.shop_floor', 'Shop Floor Control') }}</a></li>
           <li><a class="nav-link {% if request.path == '/manufacturing/load-board' %}active{% endif %}" href="/manufacturing/load-board">{{ get_translation('sidebar.manufacturing.load_board', 'Load Board') }}</a></li>
           <li><a class="nav-link {% if request.path == '/manufacturing/material-planning' %}active{% endif %}" href="/manufacturing/material-planning">{{ get_translation('sidebar.manufacturing.material_planning', 'Material Planning') }}</a></li>
+          <li><a class="nav-link {% if request.path == '/manufacturing/scenario-analysis' %}active{% endif %}" href="{{ url_for('manufacturing.scenario_analysis') }}"><i class="fas fa-flask me-2"></i>{{ get_translation('manufacturing.scenario_analysis.title', 'Scenario Analysis') }}</a></li>
           <li><a class="nav-link {% if request.path == '/manufacturing/subcontractors' %}active{% endif %}" href="/manufacturing/subcontractors">{{ get_translation('sidebar.manufacturing.subcontractors', 'Subcontractor Management') }}</a></li>
           <li><a class="nav-link {% if request.path == '/manufacturing/maintenance' %}active{% endif %}" href="/manufacturing/maintenance">{{ get_translation('sidebar.manufacturing.maintenance', 'Maintenance Management') }}</a></li>
         </ul>
