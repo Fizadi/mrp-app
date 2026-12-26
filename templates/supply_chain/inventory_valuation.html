@@ -1,13 +1,13 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('supply_chain.inventory_valuation', 'Inventory Valuation') }}{% endblock %}
 {% block content %}
 <div class="container-fluid mt-4">
-<nav aria-label="breadcrumb">
-<ol class="breadcrumb">
-<li class="breadcrumb-item"><a href="#">{{ get_translation('supply_chain.supply_chain', 'Supply Chain') }}</a></li>
-<li class="breadcrumb-item active">{{ get_translation('supply_chain.inventory_valuation', 'Inventory Valuation') }}</li>
-</ol>
-</nav>
+{{ breadcrumb([
+        (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+        (get_translation('supply_chain.supply_chain', 'Supply Chain'), None),
+        (get_translation('supply_chain.inventory_valuation', 'Inventory Valuation'), None)
+    ]) }}
 <h2 class="page-title mb-0"><i class="fas fa-calculator me-2"></i>{{ get_translation('supply_chain.inventory_valuation', 'Inventory Valuation') }}</h2>
 <!-- Filters and Valuation Method -->
 <div class="row mb-3">
@@ -34,9 +34,9 @@
 </div>
 <!-- KPI Cards -->
 <div class="row mb-4">
-<div class="col-md-4"><div class="card text-white bg-primary"><div class="card-body"><h6>{{ get_translation('supply_chain.total_inventory_value', 'Total Inventory Value') }}</h6><h3 id="totalValue">0</h3></div></div></div>
-<div class="col-md-4"><div class="card text-white bg-success"><div class="card-body"><h6>{{ get_translation('supply_chain.value_by_warehouse', 'Value by Warehouse') }}</h6><div id="warehouseBreakdown"></div></div></div></div>
-<div class="col-md-4"><div class="card text-white bg-info"><div class="card-body"><h6>{{ get_translation('supply_chain.top_categories', 'Top Categories') }}</h6><div id="categoryBreakdown"></div></div></div></div>
+<div class="col-md-4"><div class="card border-primary h-100"><div class="card-body text-center"><h5 class="card-title text-primary">{{ get_translation('supply_chain.total_inventory_value', 'Total Inventory Value') }}</h5><p class="card-text display-6" id="totalValue">0</p></div></div></div>
+<div class="col-md-4"><div class="card border-success h-100"><div class="card-body text-center"><h5 class="card-title text-success">{{ get_translation('supply_chain.value_by_warehouse', 'Value by Warehouse') }}</h5><div id="warehouseBreakdown"></div></div></div></div>
+<div class="col-md-4"><div class="card border-info h-100"><div class="card-body text-center"><h5 class="card-title text-info">{{ get_translation('supply_chain.top_categories', 'Top Categories') }}</h5><div id="categoryBreakdown"></div></div></div></div>
 </div>
 <!-- Valuation Report Table -->
 <div class="card">

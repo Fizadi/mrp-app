@@ -1,13 +1,13 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('supply_chain.subcontract_orders.title', 'Subcontract Purchase Orders') }}{% endblock %}
 {% block content %}
 <div class="container-fluid mt-4">
-<nav aria-label="breadcrumb">
-<ol class="breadcrumb">
-<li class="breadcrumb-item"><a href="#">{{ get_translation('auto.12b9f4a2', 'Supply Chain') }}</a></li>
-<li class="breadcrumb-item active">{{ get_translation('auto.bb031aa9', 'Subcontract Orders') }}</li>
-</ol>
-</nav>
+{{ breadcrumb([
+        (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+        (get_translation('supply_chain.supply_chain', 'Supply Chain'), None),
+        (get_translation('auto.bb031aa9', 'Subcontract Orders'), None)
+    ]) }}
 <h2 class="page-title mb-0"><i class="fas fa-file-contract me-2"></i>{{ get_translation('auto.b3012ce1', 'Subcontract Purchase Orders') }}</h2>
 <!-- Filters -->
 <div class="row mb-3">
@@ -43,11 +43,11 @@
 </div>
 <!-- KPI Cards (same as purchase orders) -->
 <div class="row mb-4">
-<div class="col-md-2"><div class="card text-white bg-secondary"><div class="card-body"><h6>{{ get_translation('auto.85304408', 'Draft') }}</h6><h3 id="kpiDraft">{{ get_translation('auto.67935b0b', '0') }}</h3></div></div></div>
-<div class="col-md-2"><div class="card text-white bg-info"><div class="card-body"><h6>{{ get_translation('auto.2002d66d', 'Sent') }}</h6><h3 id="kpiSent">{{ get_translation('auto.53f415ee', '0') }}</h3></div></div></div>
-<div class="col-md-2"><div class="card text-white bg-warning"><div class="card-body"><h6>{{ get_translation('auto.48b47ad2', 'Partially Received') }}</h6><h3 id="kpiPartial">{{ get_translation('auto.28e45758', '0') }}</h3></div></div></div>
-<div class="col-md-2"><div class="card text-white bg-success"><div class="card-body"><h6>{{ get_translation('auto.f1563d8f', 'Closed') }}</h6><h3 id="kpiClosed">{{ get_translation('auto.9b661c12', '0') }}</h3></div></div></div>
-<div class="col-md-2"><div class="card text-white bg-danger"><div class="card-body"><h6>{{ get_translation('auto.39aae1d3', 'Overdue') }}</h6><h3 id="kpiOverdue">{{ get_translation('auto.77590fc4', '0') }}</h3></div></div></div>
+<div class="col-md-2"><div class="card border-secondary h-100"><div class="card-body text-center"><h5 class="card-title text-secondary">{{ get_translation('auto.85304408', 'Draft') }}</h5><p class="card-text display-6" id="kpiDraft">{{ get_translation('auto.67935b0b', '0') }}</p></div></div></div>
+<div class="col-md-2"><div class="card border-info h-100"><div class="card-body text-center"><h5 class="card-title text-info">{{ get_translation('auto.2002d66d', 'Sent') }}</h5><p class="card-text display-6" id="kpiSent">{{ get_translation('auto.53f415ee', '0') }}</p></div></div></div>
+<div class="col-md-2"><div class="card border-warning h-100"><div class="card-body text-center"><h5 class="card-title text-warning">{{ get_translation('auto.48b47ad2', 'Partially Received') }}</h5><p class="card-text display-6" id="kpiPartial">{{ get_translation('auto.28e45758', '0') }}</p></div></div></div>
+<div class="col-md-2"><div class="card border-success h-100"><div class="card-body text-center"><h5 class="card-title text-success">{{ get_translation('auto.f1563d8f', 'Closed') }}</h5><p class="card-text display-6" id="kpiClosed">{{ get_translation('auto.9b661c12', '0') }}</p></div></div></div>
+<div class="col-md-2"><div class="card border-danger h-100"><div class="card-body text-center"><h5 class="card-title text-danger">{{ get_translation('auto.39aae1d3', 'Overdue') }}</h5><p class="card-text display-6" id="kpiOverdue">{{ get_translation('auto.77590fc4', '0') }}</p></div></div></div>
 </div>
 <!-- Main Card -->
 <div class="card">

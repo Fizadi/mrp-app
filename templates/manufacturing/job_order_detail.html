@@ -1,17 +1,17 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 
 {% block title %}{{ get_translation('manufacturing.job_order.detail_title', 'Job Order Detail') }} - {{ order_id }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid mt-4">
     <!-- Breadcrumb -->
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ url_for('manufacturing.production_orders') }}">{{ get_translation('nav.manufacturing', 'Manufacturing') }}</a></li>
-            <li class="breadcrumb-item"><a href="{{ url_for('manufacturing.job_orders') }}">{{ get_translation('manufacturing.job_orders.breadcrumb', 'Job Orders') }}</a></li>
-            <li class="breadcrumb-item active">{{ order_id }}</li>
-        </ol>
-    </nav>
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('nav.manufacturing', 'Manufacturing'), url_for('manufacturing.production_orders')),
+            (get_translation('manufacturing.job_orders.breadcrumb', 'Job Orders'), url_for('manufacturing.job_orders')),
+            (order_id, None)
+        ]) }}
 
     <!-- Loading State -->
     <div id="loadingState" class="text-center py-5">
@@ -100,22 +100,22 @@
         <!-- Summary Stats Cards -->
         <div class="row mb-4 g-3">
             <div class="col-md-2 col-sm-6">
-                <div class="card text-white bg-primary"><div class="card-body text-center"><h6>{{ get_translation('manufacturing.job_order_detail.stats.planned_qty', 'Planned Qty') }}</h6><h3 id="statPlannedQty">0</h3></div></div>
+                <div class="card border-primary h-100"><div class="card-body text-center"><h5 class="card-title text-primary">{{ get_translation('manufacturing.job_order_detail.stats.planned_qty', 'Planned Qty') }}</h5><p class="card-text display-6" id="statPlannedQty">0</p></div></div>
             </div>
             <div class="col-md-2 col-sm-6">
-                <div class="card text-white bg-success"><div class="card-body text-center"><h6>{{ get_translation('manufacturing.job_order_detail.stats.completed', 'Completed') }}</h6><h3 id="statCompletedQty">0</h3></div></div>
+                <div class="card border-success h-100"><div class="card-body text-center"><h5 class="card-title text-success">{{ get_translation('manufacturing.job_order_detail.stats.completed', 'Completed') }}</h5><p class="card-text display-6" id="statCompletedQty">0</p></div></div>
             </div>
             <div class="col-md-2 col-sm-6">
-                <div class="card text-white bg-warning"><div class="card-body text-center"><h6>{{ get_translation('manufacturing.job_order_detail.stats.routing_progress', 'Routing Progress') }}</h6><h3 id="statRoutingProgress">0%</h3></div></div>
+                <div class="card border-warning h-100"><div class="card-body text-center"><h5 class="card-title text-warning">{{ get_translation('manufacturing.job_order_detail.stats.routing_progress', 'Routing Progress') }}</h5><p class="card-text display-6" id="statRoutingProgress">0%</p></div></div>
             </div>
             <div class="col-md-2 col-sm-6">
-                <div class="card text-white bg-info"><div class="card-body text-center"><h6>{{ get_translation('manufacturing.job_order_detail.stats.quality_status', 'Quality Status') }}</h6><h3 id="statQualityStatus">-</h3></div></div>
+                <div class="card border-info h-100"><div class="card-body text-center"><h5 class="card-title text-info">{{ get_translation('manufacturing.job_order_detail.stats.quality_status', 'Quality Status') }}</h5><p class="card-text display-6" id="statQualityStatus">-</p></div></div>
             </div>
             <div class="col-md-2 col-sm-6">
-                <div class="card text-white bg-secondary"><div class="card-body text-center"><h6>{{ get_translation('manufacturing.job_order_detail.stats.components', 'Components') }}</h6><h3 id="statComponents">0/0</h3></div></div>
+                <div class="card border-secondary h-100"><div class="card-body text-center"><h5 class="card-title text-secondary">{{ get_translation('manufacturing.job_order_detail.stats.components', 'Components') }}</h5><p class="card-text display-6" id="statComponents">0/0</p></div></div>
             </div>
             <div class="col-md-2 col-sm-6">
-                <div class="card text-white bg-dark"><div class="card-body text-center"><h6>{{ get_translation('manufacturing.job_order_detail.stats.serials', 'Serials') }}</h6><h3 id="statSerials">0/0</h3></div></div>
+                <div class="card border-dark h-100"><div class="card-body text-center"><h5 class="card-title text-dark">{{ get_translation('manufacturing.job_order_detail.stats.serials', 'Serials') }}</h5><p class="card-text display-6" id="statSerials">0/0</p></div></div>
             </div>
         </div>
 

@@ -1,13 +1,13 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('supply_chain.purchase_orders.title', 'Purchase Orders') }}{% endblock %}
 {% block content %}
 <div class="container-fluid mt-4">
-<nav aria-label="breadcrumb">
-<ol class="breadcrumb">
-<li class="breadcrumb-item"><a href="#">{{ get_translation('supply_chain.supply_chain', 'Supply Chain') }}</a></li>
-<li class="breadcrumb-item active">{{ get_translation('supply_chain.purchase_orders.title', 'Purchase Orders') }}</li>
-</ol>
-</nav>
+{{ breadcrumb([
+        (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+        (get_translation('supply_chain.supply_chain', 'Supply Chain'), None),
+        (get_translation('supply_chain.purchase_orders.title', 'Purchase Orders'), None)
+    ]) }}
 <h2 class="page-title mb-0"><i class="fas fa-shopping-cart me-2"></i>{{ get_translation('supply_chain.purchase_orders.title', 'Purchase Orders') }}</h2>
 
 <!-- Filters -->
@@ -66,10 +66,10 @@
 <div class="row mb-3 g-3">
     <div class="col-md-6">
         <div class="card border-primary h-100">
-            <div class="card-body">
+            <div class="card-body text-center">
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
-                        <h6 class="text-primary mb-1">
+                        <h5 class="card-title text-primary">
                             <i class="fas fa-file-invoice-dollar me-1"></i>
                             {{ get_translation('supply_chain.purchase_orders.kpi.committed', 'Committed Value') }}
                             <i class="fas fa-circle-info text-muted ms-1"
@@ -77,8 +77,8 @@
                                data-bs-toggle="tooltip"
                                data-bs-placement="top"
                                title="{{ get_translation('supply_chain.purchase_orders.kpi.committed_help', 'Book value of all POs, each converted using the exchange rate on the day it was placed. This is your contractual commitment.') }}"></i>
-                        </h6>
-                        <h3 class="mb-0" id="kpiCommitted">—</h3>
+                        </h5>
+                        <p class="card-text display-6" id="kpiCommitted">—</p>
                         <small class="text-muted">{{ get_translation('supply_chain.purchase_orders.kpi.committed_sub', 'at FX rate when each PO was placed') }}</small>
                     </div>
                     <div class="text-end">
@@ -91,10 +91,10 @@
     </div>
     <div class="col-md-6">
         <div class="card border-warning h-100">
-            <div class="card-body">
+            <div class="card-body text-center">
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
-                        <h6 class="text-warning mb-1">
+                        <h5 class="card-title text-warning">
                             <i class="fas fa-chart-line me-1"></i>
                             {{ get_translation('supply_chain.purchase_orders.kpi.current', 'Current Exposure') }}
                             <i class="fas fa-circle-info text-muted ms-1"
@@ -102,8 +102,8 @@
                                data-bs-toggle="tooltip"
                                data-bs-placement="top"
                                title="{{ get_translation('supply_chain.purchase_orders.kpi.current_help', 'Only open POs (not yet closed or cancelled), valued at today\'s exchange rate. This is what the unfilled orders would cost if bought now.') }}"></i>
-                        </h6>
-                        <h3 class="mb-0" id="kpiCurrent">—</h3>
+                        </h5>
+                        <p class="card-text display-6" id="kpiCurrent">—</p>
                         <small class="text-muted">{{ get_translation('supply_chain.purchase_orders.kpi.current_sub', "open POs valued at today's FX rate") }}</small>
                     </div>
                     <div class="text-end">
@@ -310,10 +310,7 @@ function dateToKey(dateStr) {
 function formatIrr(v) {
     var n = Number(v || 0);
     if (!isFinite(n)) return '0 IRR';
-    if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B IRR';
-    if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M IRR';
-    if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K IRR';
-    return n.toLocaleString('en-US') + ' IRR';
+    return Math.trunc(n).toLocaleString('en-US') + ' IRR';
 }
 
 // Extracted from the old inline if/else chain in loadPurchaseOrders —
@@ -412,7 +409,7 @@ function renderStatusKpis(kpi) {
     var html = '';
     Object.keys(kpi || {}).forEach(function(status) {
         var cnt = kpi[status] || 0;
-        html += '<div class="col-md-2"><div class="card text-white bg-' + badgeColor(status) + '"><div class="card-body py-2"><small>' + escapeHtml(statusLabel(status)) + '</small><h4 class="mb-0">' + cnt + '</h4></div></div></div>';
+        html += '<div class="col-md-2"><div class="card border-' + badgeColor(status) + ' h-100"><div class="card-body text-center"><h5 class="card-title text-' + badgeColor(status) + '">' + escapeHtml(statusLabel(status)) + '</h5><p class="card-text display-6">' + cnt + '</p></div></div></div>';
     });
     kpiRow.innerHTML = html || '<div class="col-12 text-muted text-center">No POs</div>';
 }
@@ -474,7 +471,7 @@ function loadPurchaseOrders() {
             var kpiHtml = '';
             Object.keys(resp.kpi || {}).forEach(function(status) {
                 var cnt = resp.kpi[status] || 0;
-                kpiHtml += '<div class="col-md-2"><div class="card text-white bg-' + badgeColor(status) + '"><div class="card-body py-2"><small>' + escapeHtml(statusLabel(status)) + '</small><h4 class="mb-0">' + cnt + '</h4></div></div></div>';
+                kpiHtml += '<div class="col-md-2"><div class="card border-' + badgeColor(status) + ' h-100"><div class="card-body text-center"><h5 class="card-title text-' + badgeColor(status) + '">' + escapeHtml(statusLabel(status)) + '</h5><p class="card-text display-6">' + cnt + '</p></div></div></div>';
             });
             kpiRow.innerHTML = kpiHtml || '<div class="col-12 text-muted text-center">No POs</div>';
 

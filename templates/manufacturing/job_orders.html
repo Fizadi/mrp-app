@@ -1,15 +1,15 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 
 {% block title %}{{ get_translation('manufacturing.job_orders.title', 'Job Orders') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid mt-4">
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ url_for('manufacturing.production_orders') }}">{{ get_translation('nav.manufacturing', 'Manufacturing') }}</a></li>
-            <li class="breadcrumb-item active">{{ get_translation('manufacturing.job_orders.breadcrumb', 'Job Orders') }}</li>
-        </ol>
-    </nav>
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('nav.manufacturing', 'Manufacturing'), url_for('manufacturing.production_orders')),
+            (get_translation('manufacturing.job_orders.breadcrumb', 'Job Orders'), None)
+        ]) }}
 
     <!-- HEADER -->
     <div class="d-flex justify-content-between align-items-center mb-3">
@@ -30,22 +30,22 @@
     <!-- KPI CARDS -->
     <div class="row mb-4 g-3">
         <div class="col-md-2 col-sm-6">
-            <div class="card text-white bg-secondary"><div class="card-body"><h6>{{ get_translation('manufacturing.job_orders.kpi.draft', 'Draft') }}</h6><h3 id="kpiDraft">0</h3></div></div>
+            <div class="card border-secondary h-100"><div class="card-body text-center"><h5 class="card-title text-secondary">{{ get_translation('manufacturing.job_orders.kpi.draft', 'Draft') }}</h5><p class="card-text display-6" id="kpiDraft">0</p></div></div>
         </div>
         <div class="col-md-2 col-sm-6">
-            <div class="card text-white bg-primary"><div class="card-body"><h6>{{ get_translation('manufacturing.job_orders.kpi.released', 'Released') }}</h6><h3 id="kpiReleased">0</h3></div></div>
+            <div class="card border-primary h-100"><div class="card-body text-center"><h5 class="card-title text-primary">{{ get_translation('manufacturing.job_orders.kpi.released', 'Released') }}</h5><p class="card-text display-6" id="kpiReleased">0</p></div></div>
         </div>
         <div class="col-md-2 col-sm-6">
-            <div class="card text-white bg-info"><div class="card-body"><h6>{{ get_translation('manufacturing.job_orders.kpi.in_progress', 'In Progress') }}</h6><h3 id="kpiInProgress">0</h3></div></div>
+            <div class="card border-info h-100"><div class="card-body text-center"><h5 class="card-title text-info">{{ get_translation('manufacturing.job_orders.kpi.in_progress', 'In Progress') }}</h5><p class="card-text display-6" id="kpiInProgress">0</p></div></div>
         </div>
         <div class="col-md-2 col-sm-6">
-            <div class="card text-white bg-success"><div class="card-body"><h6>{{ get_translation('manufacturing.job_orders.kpi.completed', 'Completed') }}</h6><h3 id="kpiCompleted">0</h3></div></div>
+            <div class="card border-success h-100"><div class="card-body text-center"><h5 class="card-title text-success">{{ get_translation('manufacturing.job_orders.kpi.completed', 'Completed') }}</h5><p class="card-text display-6" id="kpiCompleted">0</p></div></div>
         </div>
         <div class="col-md-2 col-sm-6">
-            <div class="card text-white bg-dark"><div class="card-body"><h6>{{ get_translation('manufacturing.job_orders.kpi.closed', 'Closed') }}</h6><h3 id="kpiClosed">0</h3></div></div>
+            <div class="card border-dark h-100"><div class="card-body text-center"><h5 class="card-title text-dark">{{ get_translation('manufacturing.job_orders.kpi.closed', 'Closed') }}</h5><p class="card-text display-6" id="kpiClosed">0</p></div></div>
         </div>
         <div class="col-md-2 col-sm-6">
-            <div class="card text-white bg-warning"><div class="card-body"><h6>{{ get_translation('manufacturing.job_orders.kpi.hold', 'Hold') }}</h6><h3 id="kpiHold">0</h3></div></div>
+            <div class="card border-warning h-100"><div class="card-body text-center"><h5 class="card-title text-warning">{{ get_translation('manufacturing.job_orders.kpi.hold', 'Hold') }}</h5><p class="card-text display-6" id="kpiHold">0</p></div></div>
         </div>
     </div>
 

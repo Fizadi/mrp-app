@@ -1,15 +1,15 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 
 {% block title %}{{ get_translation('delivery.title', 'Delivery Management') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid mt-4">
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ url_for('workflow.workflow_tasks') }}">{{ get_translation('nav.workflow', 'Workflow') }}</a></li>
-            <li class="breadcrumb-item active">{{ get_translation('delivery.title', 'Delivery Management') }}</li>
-        </ol>
-    </nav>
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('nav.workflow', 'Workflow'), url_for('workflow.workflow_tasks')),
+            (get_translation('delivery.title', 'Delivery Management'), None)
+        ]) }}
 
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h2 class="page-title mb-0"><i class="fas fa-truck me-2"></i>{{ get_translation('delivery.title', 'Delivery Management') }}</h2>
@@ -26,34 +26,34 @@
     <!-- KPI Cards -->
     <div class="row mb-4 g-3">
         <div class="col-md-3 col-sm-6">
-            <div class="card text-white bg-secondary">
-                <div class="card-body">
-                    <h6>{{ get_translation('delivery.preparing', 'Preparing') }}</h6>
-                    <h3 id="kpiPreparing">0</h3>
+            <div class="card border-secondary h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-secondary">{{ get_translation('delivery.preparing', 'Preparing') }}</h5>
+                    <p class="card-text display-6" id="kpiPreparing">0</p>
                 </div>
             </div>
         </div>
         <div class="col-md-3 col-sm-6">
-            <div class="card text-white bg-primary">
-                <div class="card-body">
-                    <h6>{{ get_translation('delivery.shipped', 'Shipped') }}</h6>
-                    <h3 id="kpiShipped">0</h3>
+            <div class="card border-primary h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-primary">{{ get_translation('delivery.shipped', 'Shipped') }}</h5>
+                    <p class="card-text display-6" id="kpiShipped">0</p>
                 </div>
             </div>
         </div>
         <div class="col-md-3 col-sm-6">
-            <div class="card text-white bg-info">
-                <div class="card-body">
-                    <h6>{{ get_translation('delivery.delivered', 'Delivered') }}</h6>
-                    <h3 id="kpiDelivered">0</h3>
+            <div class="card border-info h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-info">{{ get_translation('delivery.delivered', 'Delivered') }}</h5>
+                    <p class="card-text display-6" id="kpiDelivered">0</p>
                 </div>
             </div>
         </div>
         <div class="col-md-3 col-sm-6">
-            <div class="card text-white bg-success">
-                <div class="card-body">
-                    <h6>{{ get_translation('delivery.accepted', 'Accepted') }}</h6>
-                    <h3 id="kpiAccepted">0</h3>
+            <div class="card border-success h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-success">{{ get_translation('delivery.accepted', 'Accepted') }}</h5>
+                    <p class="card-text display-6" id="kpiAccepted">0</p>
                 </div>
             </div>
         </div>

@@ -1,17 +1,16 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('project.deliverables.title', 'Project Deliverables') }}{% endblock %}
 {% block content %}
 <div class="container-fluid px-3 py-3">
-<nav aria-label="breadcrumb">
-<ol class="breadcrumb">
-<li class="breadcrumb-item"><a href="{{ url_for('dashboard.dashboard') }}">{{ get_translation('auto.58916454', 'Home') }}</a></li>
-<li class="breadcrumb-item"><a href="/project/project_portfolio">{{ get_translation('auto.e28e952e', 'Projects') }}</a></li>
-<li class="breadcrumb-item"><a href="/project/dashboard/{{ project_id }}">{{ project_id }}</a></li>
-<li class="breadcrumb-item active">{{ get_translation('auto.f2863a12', 'Deliverables') }}</li>
-</ol>
-</nav>
+{{ breadcrumb([
+        (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+        (get_translation('project.projects', 'Projects'), '/project/project_portfolio'),
+        (project_id, '/project/dashboard/' ~ project_id),
+        (get_translation('auto.f2863a12', 'Deliverables'), None)
+    ]) }}
 <div class="d-flex justify-content-between align-items-center mb-3">
-<h2>{{ get_translation('auto.ca2b7fb6', '📦 Project Deliverables') }}</h2>
+<h2 class="page-title mb-0"><i class="fas fa-tasks me-2"></i>{{ get_translation('auto.ca2b7fb6', '📦 Project Deliverables') }}</h2>
 <div>
 <button class="btn btn-outline-primary me-2" id="dl-import-btn">{{ get_translation('auto.79dbe1ca', '📂 Import CSV') }}</button>
 <button class="btn btn-outline-secondary me-2" id="dl-export-btn">{{ get_translation('auto.6742d47c', '📎 Export CSV') }}</button>
@@ -21,11 +20,11 @@
 </div>
 <!-- KPI Cards -->
 <div class="row g-2 mb-4">
-<div class="col-md-2"><div class="card text-center p-2 bg-secondary text-white"><h6>{{ get_translation('auto.30f6b8ae', 'Total') }}</h6><h3 id="kpi-total">{{ get_translation('auto.0d21e35a', '0') }}</h3></div></div>
-<div class="col-md-2"><div class="card text-center p-2 bg-warning text-white"><h6>{{ get_translation('auto.302ae543', 'Pending') }}</h6><h3 id="kpi-pending">{{ get_translation('auto.a2a6663b', '0') }}</h3></div></div>
-<div class="col-md-2"><div class="card text-center p-2 bg-info text-white"><h6>{{ get_translation('auto.7e64472d', 'Submitted') }}</h6><h3 id="kpi-submitted">{{ get_translation('auto.161a21b4', '0') }}</h3></div></div>
-<div class="col-md-2"><div class="card text-center p-2 bg-success text-white"><h6>{{ get_translation('auto.3059249c', 'Approved') }}</h6><h3 id="kpi-approved">{{ get_translation('auto.bc669132', '0') }}</h3></div></div>
-<div class="col-md-2"><div class="card text-center p-2 bg-danger text-white"><h6>{{ get_translation('auto.2c6ae334', 'Rejected') }}</h6><h3 id="kpi-rejected">{{ get_translation('auto.bac9e80f', '0') }}</h3></div></div>
+<div class="col-md-2"><div class="card border-secondary h-100"><div class="card-body text-center"><h5 class="card-title text-secondary">{{ get_translation('auto.30f6b8ae', 'Total') }}</h5><p class="card-text display-6" id="kpi-total">{{ get_translation('auto.0d21e35a', '0') }}</p></div></div></div>
+<div class="col-md-2"><div class="card border-warning h-100"><div class="card-body text-center"><h5 class="card-title text-warning">{{ get_translation('auto.302ae543', 'Pending') }}</h5><p class="card-text display-6" id="kpi-pending">{{ get_translation('auto.a2a6663b', '0') }}</p></div></div></div>
+<div class="col-md-2"><div class="card border-info h-100"><div class="card-body text-center"><h5 class="card-title text-info">{{ get_translation('auto.7e64472d', 'Submitted') }}</h5><p class="card-text display-6" id="kpi-submitted">{{ get_translation('auto.161a21b4', '0') }}</p></div></div></div>
+<div class="col-md-2"><div class="card border-success h-100"><div class="card-body text-center"><h5 class="card-title text-success">{{ get_translation('auto.3059249c', 'Approved') }}</h5><p class="card-text display-6" id="kpi-approved">{{ get_translation('auto.bc669132', '0') }}</p></div></div></div>
+<div class="col-md-2"><div class="card border-danger h-100"><div class="card-body text-center"><h5 class="card-title text-danger">{{ get_translation('auto.2c6ae334', 'Rejected') }}</h5><p class="card-text display-6" id="kpi-rejected">{{ get_translation('auto.bac9e80f', '0') }}</p></div></div></div>
 <div class="col-md-2 d-flex align-items-stretch">
 <button class="btn btn-primary w-100" id="dl-add-sample" type="button">{{ get_translation('auto.b872fb07', '+ Add Sample') }}</button>
 </div>

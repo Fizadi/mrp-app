@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 
 {% block title %}{{ get_translation('quality.templates.title', 'Quality Templates') }}{% endblock %}
 
@@ -27,13 +28,11 @@
 {% block content %}
 <div class="container-fluid px-2 px-md-3">
 <!-- Breadcrumb -->
-<nav aria-label="breadcrumb">
-<ol class="breadcrumb">
-<li class="breadcrumb-item"><a href="{{ url_for('dashboard.dashboard') }}">{{ get_translation('auto.f1c071d5', 'Home') }}</a></li>
-<li class="breadcrumb-item">{{ get_translation('auto.968545de', 'Quality') }}</li>
-<li class="breadcrumb-item active">{{ get_translation('auto.a160b7d3', 'Quality Templates') }}</li>
-</ol>
-</nav>
+{{ breadcrumb([
+        (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+        (get_translation('sidebar.quality.title', 'Quality'), None),
+        (get_translation('auto.a160b7d3', 'Quality Templates'), None)
+    ]) }}
 <!-- Header -->
 <div class="d-flex flex-wrap justify-content-between align-items-center mt-2 mb-3">
 <h2 class="page-title">

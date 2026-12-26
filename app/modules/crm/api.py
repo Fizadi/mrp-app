@@ -142,6 +142,36 @@ def _fx_to_irr(conn, currency, date_key):
     return {'rate': rate or 1.0, 'date_key': _rate_key(row[0]), 'source': row[2] or ''}
 
 
+def _opportunity_line_fx_to_irr(conn, currency, date_key, tenant_id):
+    """Resolve a product line's FX rate to IRR the same way the product list does.
+
+    Uses stg_Rahkaran_CurrencyRate (latest rate at or before the line's
+    created date, tenant-scoped, 1.0 when no rate is found) so the
+    opportunity Value matches the sum of the displayed line totals.
+    Falls back to t_CurrencyRates only if the staging table is unavailable.
+    """
+    base = str(currency or 'USD').strip().upper() or 'USD'
+    if base == 'IRR':
+        return 1.0
+    key = _rate_key(date_key)
+    if key is None:
+        key = _today_key()
+    try:
+        row = conn.execute(text("""
+            SELECT TOP 1 RateToIRR
+            FROM dbo.stg_Rahkaran_CurrencyRate
+            WHERE UPPER(CurrencyRef) = :base
+              AND (TenantID = :tenant_id OR :tenant_id = 0)
+              AND TRY_CAST(RateDateKey AS INT) <= :dk
+            ORDER BY TRY_CAST(RateDateKey AS INT) DESC
+        """), {'base': base, 'tenant_id': tenant_id, 'dk': key}).fetchone()
+        if row is not None and row[0] is not None:
+            return float(row[0]) or 1.0
+        return 1.0
+    except Exception:
+        return _fx_to_irr(conn, base, date_key)['rate']
+
+
 def _recalc_opportunity_value_from_products(conn, opportunity_id, tenant_id,
                                              user_id=None, date_key=None,
                                              zero_if_empty=False):
@@ -152,7 +182,7 @@ def _recalc_opportunity_value_from_products(conn, opportunity_id, tenant_id,
     or None when there is nothing to recalculate.
     """
     rows = conn.execute(text("""
-        SELECT Quantity, Currency, EstimatedUnitPrice, OverridePrice, CreatedDateKey
+        SELECT Quantity, Currency, EstimatedUnitPrice, OverridePrice, CreatedDateKey, TenantID
         FROM t_OpportunityProduct
         WHERE OpportunityID = :opp
     """), {'opp': opportunity_id}).fetchall()
@@ -174,10 +204,14 @@ def _recalc_opportunity_value_from_products(conn, opportunity_id, tenant_id,
                 priced_lines += 1
             unit = ovr if ovr is not None else est
             currency = (m['Currency'] or 'USD').strip().upper()
-            cache_key = (currency, _to_int_or_none(m['CreatedDateKey']))
+            line_tenant = _to_int_or_none(m['TenantID'])
+            if not line_tenant:
+                line_tenant = tenant_id
+            cache_key = (currency, _to_int_or_none(m['CreatedDateKey']), line_tenant)
             if cache_key not in fx_cache:
-                fx_cache[cache_key] = _fx_to_irr(conn, currency, m['CreatedDateKey'])
-            total_irr += qty * unit * fx_cache[cache_key]['rate']
+                fx_cache[cache_key] = _opportunity_line_fx_to_irr(
+                    conn, currency, m['CreatedDateKey'], line_tenant)
+            total_irr += qty * unit * fx_cache[cache_key]
         # If no line has a price we cannot derive a meaningful value — keep
         # the manually entered opportunity value instead of zeroing it.
         if priced_lines == 0:
@@ -439,6 +473,7 @@ def list_opportunities():
                    o.ContactEmail, o.ContactPhone,
                    o.Notes,                 o.NotesFa,
                    o.DealSizeValue,         o.DealSizeUnit,
+                   o.CurrencyCode, o.AmountForeign, o.ExchangeRate, o.RateType,
                    c.companyID AS CustomerID,
                    c.Name      AS CustomerName,
                    c.NameFa    AS CustomerNameFa,
@@ -769,6 +804,15 @@ def create_opportunity():
                 'created_date': today_key,
                 'tenant_id': tenant_id,
             })
+            product_count = conn.execute(text("""
+                SELECT COUNT(*) FROM t_OpportunityProduct
+                WHERE OpportunityID = :opp_id
+            """), {'opp_id': new_opp_id}).scalar() or 0
+            if product_count:
+                _recalc_opportunity_value_from_products(
+                    conn, new_opp_id, tenant_id,
+                    user_id=_to_int_or_none(current_user.get_id()),
+                    date_key=today_key)
             conn.commit()
 
         return jsonify({'message': 'Opportunity created',
@@ -812,6 +856,11 @@ def update_opportunity(opportunity_id):
         if not exists:
             return jsonify({'error': 'Opportunity not found'}), 404
 
+        product_count = conn.execute(text("""
+            SELECT COUNT(*) FROM t_OpportunityProduct
+            WHERE OpportunityID = :opp
+        """), {'opp': opportunity_id}).scalar() or 0
+
         if deal_size_value is not None and not deal_size_unit:
             try:
                 trow = conn.execute(text("""
@@ -830,7 +879,12 @@ def update_opportunity(opportunity_id):
             status = 'Closed Lost'
 
         rate, rate_type = _freeze_rate(conn, currency, today_key)
-        value_irr = amount_foreign * rate
+        if product_count:
+            # Product lines drive the opportunity value; ignore the form value
+            # and let the recalc below write the authoritative total.
+            value_irr = None
+        else:
+            value_irr = amount_foreign * rate
 
         conn.execute(text("""
             UPDATE t_Opportunity SET
@@ -838,7 +892,7 @@ def update_opportunity(opportunity_id):
                 OpportunityNameFa = :name_fa,
                 CustomerID = :customer_id,
                 ProjectID = :project_id,
-                Value = :value,
+                Value = CASE WHEN :keep_value = 1 THEN Value ELSE :value END,
                 Probability = :probability,
                 Stage = :stage,
                 ExpectedCloseDateKey = :close_date,
@@ -853,10 +907,10 @@ def update_opportunity(opportunity_id):
                 NotesFa = :notes_fa,
                 DealSizeValue = :deal_size_value,
                 DealSizeUnit = :deal_size_unit,
-                CurrencyCode = :currency,
-                AmountForeign = :amount_foreign,
-                ExchangeRate = :exchange_rate,
-                RateType = :rate_type,
+                CurrencyCode = CASE WHEN :keep_value = 1 THEN CurrencyCode ELSE :currency END,
+                AmountForeign = CASE WHEN :keep_value = 1 THEN AmountForeign ELSE :amount_foreign END,
+                ExchangeRate = CASE WHEN :keep_value = 1 THEN ExchangeRate ELSE :exchange_rate END,
+                RateType = CASE WHEN :keep_value = 1 THEN RateType ELSE :rate_type END,
                 Status = :status,
                 ModifiedDateKey = :modified_date,
                 ModifiedBy = :user_id
@@ -865,11 +919,12 @@ def update_opportunity(opportunity_id):
         """), {
             'id': opportunity_id,
             'tenant_id': tenant_id,
+            'keep_value': 1 if product_count else 0,
             'name': name,
             'name_fa': name_fa,
             'customer_id': data.get('customer_id'),
             'project_id': data.get('project_id'),
-            'value': str(round(value_irr, 4)),
+            'value': str(round(value_irr, 4)) if value_irr is not None else '0',
             'probability': data.get('probability', 0),
             'stage': new_stage,
             'close_date': date_to_key(data.get('expected_close_date')),
@@ -892,6 +947,11 @@ def update_opportunity(opportunity_id):
             'modified_date': today_key,
             'user_id': current_user.get_id(),
         })
+        if product_count:
+            _recalc_opportunity_value_from_products(
+                conn, opportunity_id, tenant_id,
+                user_id=_to_int_or_none(current_user.get_id()),
+                date_key=today_key)
         conn.commit()
     return jsonify({'message': 'Opportunity updated'})
 
@@ -3319,7 +3379,16 @@ def list_opportunity_products(opportunity_id):
         if not parent:
             return jsonify({'error': 'Opportunity not found'}), 404
         customer_id = parent[0]
+        today_key = _today_key()
         rows = conn.execute(text("""
+            WITH fx_ranked AS (
+                SELECT CurrencyRef, TenantID, RateToIRR, RateDateKey,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY CurrencyRef, TenantID ORDER BY RateDateKey DESC
+                       ) AS rn
+                FROM dbo.stg_Rahkaran_CurrencyRate
+                WHERE (TenantID = :tenant_id OR :tenant_id = 0)
+            )
             SELECT op.LinkID, op.OpportunityID, op.ProductID,
                    op.Quantity, op.Currency,
                    op.EstimatedUnitPrice, op.OverridePrice,
@@ -3329,26 +3398,52 @@ def list_opportunity_products(opportunity_id):
                    p.descEnglish      AS ProductName,
                    p.ProductNameLocal AS ProductNameFa,
                    p.descFarsi        AS ProductNameFaAlt,
-                   p.StandardCost, p.RahkaranPartID
+                   p.StandardCost, p.RahkaranPartID,
+                   CASE
+                       WHEN UPPER(COALESCE(NULLIF(LTRIM(RTRIM(op.Currency)), ''), 'USD')) = 'IRR'
+                           THEN CAST(1.0 AS DECIMAL(18,6))
+                       ELSE CAST(ISNULL(fx.RateToIRR, 1.0) AS DECIMAL(18,6))
+                   END AS FXRate,
+                   CAST(
+                       CAST(ISNULL(op.Quantity, 0) AS DECIMAL(18,4))
+                       * CAST(COALESCE(op.OverridePrice, op.EstimatedUnitPrice, 0) AS DECIMAL(18,4))
+                       AS DECIMAL(18,4)
+                   ) AS LineTotal,
+                   CAST(
+                       CAST(ISNULL(op.Quantity, 0) AS DECIMAL(18,4))
+                       * CAST(COALESCE(op.OverridePrice, op.EstimatedUnitPrice, 0) AS DECIMAL(18,4))
+                       * CASE
+                             WHEN UPPER(COALESCE(NULLIF(LTRIM(RTRIM(op.Currency)), ''), 'USD')) = 'IRR'
+                                 THEN CAST(1.0 AS DECIMAL(18,6))
+                             ELSE CAST(ISNULL(fx.RateToIRR, 1.0) AS DECIMAL(18,6))
+                         END
+                       AS DECIMAL(18,4)
+                   ) AS LineTotalIrr
             FROM t_OpportunityProduct op
             LEFT JOIN t_Product p ON op.ProductID = p.ProductId
+            OUTER APPLY (
+                SELECT TOP 1 r.RateToIRR
+                FROM fx_ranked r
+                WHERE UPPER(r.CurrencyRef) = UPPER(COALESCE(NULLIF(LTRIM(RTRIM(op.Currency)), ''), 'USD'))
+                  AND r.TenantID = op.TenantID
+                  AND r.RateDateKey <= ISNULL(op.CreatedDateKey, :today_key)
+                ORDER BY r.rn
+            ) fx
             WHERE op.OpportunityID = :opp
               AND (op.TenantID = :tenant_id OR :tenant_id = 0)
             ORDER BY op.CreatedDateKey DESC, op.LinkID
-        """), {'opp': opportunity_id, 'tenant_id': tenant_id}).fetchall()
+        """), {'opp': opportunity_id, 'tenant_id': tenant_id,
+               'today_key': today_key}).fetchall()
         items = []
-        fx_cache = {}
         for r in rows:
             m = r._mapping
             qty = float(m['Quantity']) if m['Quantity'] is not None else 0.0
             est = float(m['EstimatedUnitPrice']) if m['EstimatedUnitPrice'] is not None else None
             ovr = float(m['OverridePrice']) if m['OverridePrice'] is not None else None
             unit = ovr if ovr is not None else (est or 0.0)
-            currency = (m['Currency'] or 'USD').strip().upper()
-            cache_key = (currency, _to_int_or_none(m['CreatedDateKey']))
-            if cache_key not in fx_cache:
-                fx_cache[cache_key] = _fx_to_irr(conn, currency, m['CreatedDateKey'])
-            fx_rate = fx_cache[cache_key]['rate']
+            fx_rate = float(m['FXRate']) if m['FXRate'] is not None else 1.0
+            line_total = float(m['LineTotal']) if m['LineTotal'] is not None else 0.0
+            line_total_irr = float(m['LineTotalIrr']) if m['LineTotalIrr'] is not None else 0.0
             lang = _lang()
             if lang != 'en':
                 name = (m['ProductNameFa'] or '').strip() or (m['ProductNameFaAlt'] or '').strip() or m['ProductName'] or ''
@@ -3365,9 +3460,10 @@ def list_opportunity_products(opportunity_id):
                 'override_price': ovr,
                 'effective_unit_price': unit,
                 'exchange_rate': fx_rate,
+                'fx_rate': fx_rate,
                 'unit_price_irr': round(unit * fx_rate, 4),
-                'line_total': round(qty * unit, 4),
-                'line_total_irr': round(qty * unit * fx_rate, 4),
+                'line_total': round(line_total, 4),
+                'line_total_irr': round(line_total_irr, 4),
                 'override_reason': pick_localized(m, 'OverrideReason'),
                 'notes': pick_localized(m, 'Notes'),
                 'rahkaran_part_id': m['RahkaranPartID'],
@@ -4733,3 +4829,227 @@ def revise_quote(quote_id):
         'quote_id': new_id,
         'revision': new_rev,
     }), 201
+
+
+# ============================================================================
+# ATP — AVAILABLE-TO-PROMISE
+# ============================================================================
+
+def _atp_num(value):
+    value = round(float(value or 0), 4)
+    return int(value) if value == int(value) else value
+
+
+def _atp_parse_date_key(value):
+    if value is None or value == '':
+        return None
+    try:
+        return int(float(value))
+    except (TypeError, ValueError):
+        digits = ''.join(ch for ch in str(value) if ch.isdigit())
+        if len(digits) < 8:
+            return None
+        try:
+            return int(digits[:8])
+        except (TypeError, ValueError):
+            return None
+
+
+def _atp_query_rows(engine, sql, params):
+    try:
+        with engine.connect() as conn:
+            return conn.execute(text(sql), params).mappings().all()
+    except Exception:
+        return []
+
+
+def _atp_query_rows_with_fallback(engine, primary_sql, fallback_sql, params):
+    rows = _atp_query_rows(engine, primary_sql, params)
+    if rows:
+        return rows
+    return _atp_query_rows(engine, fallback_sql, params)
+
+
+@crm_api_bp.route('/atp', methods=['GET'])
+@login_required
+@require_module('crm')
+@require_permission('SALES_VIEW')
+def check_atp():
+    """Available-to-promise check using the MRP supply/demand netting pattern."""
+    tenant_id = _tenant_id()
+    product_id = (request.args.get('product_id') or '').strip()
+    raw_qty = request.args.get('qty')
+    raw_date = (request.args.get('date_key') or '').strip()
+
+    if not product_id:
+        return jsonify({'error': 'product_id is required'}), 400
+    try:
+        requested_qty = float(raw_qty)
+    except (TypeError, ValueError):
+        return jsonify({'error': 'qty must be a valid number'}), 400
+    if requested_qty <= 0:
+        return jsonify({'error': 'qty must be greater than 0'}), 400
+    if len(raw_date) != 8 or not raw_date.isdigit():
+        return jsonify({'error': 'date_key must use YYYYMMDD format'}), 400
+    try:
+        datetime.strptime(raw_date, '%Y%m%d')
+        requested_date_key = int(raw_date)
+    except (TypeError, ValueError):
+        return jsonify({'error': 'date_key must use YYYYMMDD format'}), 400
+
+    engine = get_engine()
+    params = {'pid': product_id, 'tid': tenant_id}
+
+    # on-hand: staging first, own t_InventoryOnHand as fallback
+    onhand_rows = _atp_query_rows_with_fallback(
+        engine,
+        """
+        SELECT AvailableQty AS qty
+        FROM stg_Rahkaran_Inventory
+        WHERE PartRef = :pid
+          AND (TenantID = :tid OR :tid = 0)
+        """,
+        """
+        SELECT Qty AS qty
+        FROM t_InventoryOnHand
+        WHERE ProductID = :pid
+          AND (TenantID = :tid OR :tid = 0)
+          AND Status = 'Available'
+        """,
+        params,
+    )
+    on_hand = round(sum(float(r['qty'] or 0) for r in onhand_rows), 4)
+
+    # open POs: staging first, own t_PurchaseOrder as fallback
+    po_rows = _atp_query_rows_with_fallback(
+        engine,
+        """
+        SELECT ExpectedDateKey AS date_key, SUM(QtyOpen) AS qty
+        FROM stg_Rahkaran_PurchaseOrder
+        WHERE PartRef = :pid
+          AND (TenantID = :tid OR :tid = 0)
+          AND Status IN ('Open', 'Approved')
+          AND QtyOpen > 0
+          AND ExpectedDateKey IS NOT NULL
+        GROUP BY ExpectedDateKey
+        """,
+        """
+        SELECT ExpectedDeliveryDateKey AS date_key, Qty AS qty
+        FROM t_PurchaseOrder
+        WHERE ProductID = :pid
+          AND (TenantID = :tid OR :tid = 0)
+          AND Status IN ('Open', 'Approved')
+          AND Qty > 0
+        """,
+        params,
+    )
+
+    # open MOs: own production orders
+    mo_rows = _atp_query_rows(
+        engine,
+        """
+        SELECT EndDateKey AS date_key, SUM(OrderQuantity) AS qty
+        FROM t_ProductionOrder
+        WHERE ProductId = :pid
+          AND (TenantID = :tid OR :tid = 0)
+          AND Status IN ('Released', 'InProgress')
+          AND EndDateKey IS NOT NULL
+        GROUP BY EndDateKey
+        """,
+        params,
+    )
+
+    # already promised: open SOs from the MRP demand source (staging or own)
+    so_rows = _atp_query_rows_with_fallback(
+        engine,
+        """
+        SELECT DeliveryDateKey AS date_key, SUM(QtyOpen) AS qty
+        FROM stg_Rahkaran_SalesOrder
+        WHERE PartRef = :pid
+          AND (TenantID = :tid OR :tid = 0)
+          AND Status IN ('Confirmed', 'Open', 'Approved')
+          AND QtyOpen > 0
+          AND DeliveryDateKey IS NOT NULL
+        GROUP BY DeliveryDateKey
+        """,
+        """
+        SELECT DeliveryDateKey AS date_key, Qty AS qty
+        FROM t_SalesOrder
+        WHERE ProductID = :pid
+          AND (TenantID = :tid OR :tid = 0)
+          AND Status IN ('Confirmed', 'Open', 'Approved')
+          AND Qty > 0
+        """,
+        params,
+    )
+
+    events = {}
+
+    def _add_event(date_key, kind, qty):
+        bucket = events.setdefault(date_key, {'supply': 0.0, 'demand': 0.0})
+        bucket[kind] += qty
+
+    open_po = 0.0
+    for r in po_rows:
+        dk = _atp_parse_date_key(r['date_key'])
+        qty = float(r['qty'] or 0)
+        if dk is None or dk > requested_date_key or qty <= 0:
+            continue
+        open_po += qty
+        _add_event(dk, 'supply', qty)
+
+    open_mo = 0.0
+    for r in mo_rows:
+        dk = _atp_parse_date_key(r['date_key'])
+        qty = float(r['qty'] or 0)
+        if dk is None or dk > requested_date_key or qty <= 0:
+            continue
+        open_mo += qty
+        _add_event(dk, 'supply', qty)
+
+    already_promised = 0.0
+    for r in so_rows:
+        dk = _atp_parse_date_key(r['date_key'])
+        qty = float(r['qty'] or 0)
+        if dk is None or dk > requested_date_key or qty <= 0:
+            continue
+        already_promised += qty
+        _add_event(dk, 'demand', qty)
+
+    open_po = round(open_po, 4)
+    open_mo = round(open_mo, 4)
+    already_promised = round(already_promised, 4)
+    available_qty = round(
+        on_hand + open_po + open_mo - already_promised, 4)
+    shortfall = round(max(0.0, requested_qty - available_qty), 4)
+    can_promise = available_qty + 1e-9 >= requested_qty
+
+    _add_event(requested_date_key, 'demand', requested_qty)
+
+    timeline = []
+    balance = on_hand
+    for dk in sorted(events):
+        ev = events[dk]
+        balance = round(balance + ev['supply'] - ev['demand'], 4)
+        timeline.append({
+            'date_key': int(dk),
+            'supply': _atp_num(ev['supply']),
+            'demand': _atp_num(ev['demand']),
+            'balance': _atp_num(balance),
+        })
+
+    return jsonify({
+        'product_id': product_id,
+        'requested_qty': _atp_num(requested_qty),
+        'requested_date_key': requested_date_key,
+        'can_promise': can_promise,
+        'available_qty': _atp_num(available_qty),
+        'shortfall': _atp_num(shortfall),
+        'supply_breakdown': {
+            'on_hand': _atp_num(on_hand),
+            'open_po': _atp_num(open_po),
+            'open_mo': _atp_num(open_mo),
+        },
+        'already_promised': _atp_num(already_promised),
+        'timeline': timeline,
+    })

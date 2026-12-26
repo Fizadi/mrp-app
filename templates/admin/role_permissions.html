@@ -1,46 +1,52 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('admin.role_permissions.title', 'Role & Permissions') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid px-4 py-3">
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('sidebar.admin.title', 'Administration'), None),
+            (get_translation('auto.e3b8d23e', 'Role & Permissions'), None)
+        ]) }}
 <h1 class="page-title h3 mb-4"><i class="fas fa-lock me-2"></i>{{ get_translation('auto.e3b8d23e', 'Role &amp; Permissions') }}</h1>
 <!-- KPI Cards -->
 <div class="row g-3 mb-4">
 <div class="col-sm-6 col-lg-3">
-<div class="card text-white bg-primary">
-<div class="card-body">
+<div class="card border-primary h-100">
+<div class="card-body text-center">
 <div class="d-flex justify-content-between">
-<div><h6>{{ get_translation('auto.3ed77846', 'Total Roles') }}</h6><h2 class="mb-0" id="kpiTotalRoles">{{ get_translation('auto.5691d06d', '0') }}</h2></div>
+<div><h5 class="card-title text-primary">{{ get_translation('auto.3ed77846', 'Total Roles') }}</h5><p class="card-text display-6" id="kpiTotalRoles">{{ get_translation('auto.5691d06d', '0') }}</p></div>
 <i class="fas fa-tag fa-2x opacity-50"></i>
 </div>
 </div>
 </div>
 </div>
 <div class="col-sm-6 col-lg-3">
-<div class="card text-white bg-success">
-<div class="card-body">
+<div class="card border-success h-100">
+<div class="card-body text-center">
 <div class="d-flex justify-content-between">
-<div><h6>{{ get_translation('auto.e5525227', 'Permissions Defined') }}</h6><h2 class="mb-0" id="kpiTotalPermissions">{{ get_translation('auto.596a486b', '0') }}</h2></div>
+<div><h5 class="card-title text-success">{{ get_translation('auto.e5525227', 'Permissions Defined') }}</h5><p class="card-text display-6" id="kpiTotalPermissions">{{ get_translation('auto.596a486b', '0') }}</p></div>
 <i class="fas fa-key fa-2x opacity-50"></i>
 </div>
 </div>
 </div>
 </div>
 <div class="col-sm-6 col-lg-3">
-<div class="card text-white bg-info">
-<div class="card-body">
+<div class="card border-info h-100">
+<div class="card-body text-center">
 <div class="d-flex justify-content-between">
-<div><h6>{{ get_translation('auto.93220c09', 'Users with Exceptions') }}</h6><h2 class="mb-0" id="kpiUserExceptions">{{ get_translation('auto.0784674d', '0') }}</h2></div>
+<div><h5 class="card-title text-info">{{ get_translation('auto.93220c09', 'Users with Exceptions') }}</h5><p class="card-text display-6" id="kpiUserExceptions">{{ get_translation('auto.0784674d', '0') }}</p></div>
 <i class="fas fa-user-cog fa-2x opacity-50"></i>
 </div>
 </div>
 </div>
 </div>
 <div class="col-sm-6 col-lg-3">
-<div class="card text-white bg-warning">
-<div class="card-body">
+<div class="card border-warning h-100">
+<div class="card-body text-center">
 <div class="d-flex justify-content-between">
-<div><h6>{{ get_translation('auto.5a058735', 'Entity Permissions') }}</h6><h2 class="mb-0" id="kpiEntityPerms">{{ get_translation('auto.cfe3d57e', '0') }}</h2></div>
+<div><h5 class="card-title text-warning">{{ get_translation('auto.5a058735', 'Entity Permissions') }}</h5><p class="card-text display-6" id="kpiEntityPerms">{{ get_translation('auto.cfe3d57e', '0') }}</p></div>
 <i class="fas fa-building fa-2x opacity-50"></i>
 </div>
 </div>

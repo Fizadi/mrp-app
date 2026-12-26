@@ -1,8 +1,14 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('admin.audit_log.title', 'Audit Log') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid px-4 py-3">
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('sidebar.admin.title', 'Administration'), None),
+            (get_translation('auto.74303f2d', 'Audit Log'), None)
+        ]) }}
 <div class="d-flex justify-content-between align-items-center mb-4">
 <h1 class="page-title h3"><i class="fas fa-history me-2"></i>{{ get_translation('auto.74303f2d', 'Audit Log') }}</h1>
 <button class="btn btn-outline-success" id="exportBtn"><i class="fas fa-download"></i>{{ get_translation('auto.7f9bd8c9', 'Export CSV') }}</button>
@@ -10,19 +16,19 @@
 <!-- KPI Cards -->
 <div class="row g-3 mb-4">
 <div class="col-md-6">
-<div class="card text-white bg-primary">
-<div class="card-body">
+<div class="card border-primary h-100">
+<div class="card-body text-center">
 <div class="d-flex justify-content-between">
-<div><h6>{{ get_translation('auto.7f3db579', 'Events Today') }}</h6><h2 class="mb-0" id="kpiToday">{{ get_translation('auto.72a7b7b4', '0') }}</h2></div>
+<div><h5 class="card-title text-primary">{{ get_translation('auto.7f3db579', 'Events Today') }}</h5><p class="card-text display-6" id="kpiToday">{{ get_translation('auto.72a7b7b4', '0') }}</p></div>
 <i class="fas fa-calendar-day fa-2x opacity-50"></i>
 </div>
 </div>
 </div>
 </div>
 <div class="col-md-6">
-<div class="card">
-<div class="card-body">
-<h6 class="card-title">{{ get_translation('auto.fa2146ac', 'Top Users (30 days)') }}</h6>
+<div class="card border-info h-100">
+<div class="card-body text-center">
+<h5 class="card-title text-info">{{ get_translation('auto.fa2146ac', 'Top Users (30 days)') }}</h5>
 <div class="small" id="kpiUsers">{{ get_translation('auto.922dcb88', 'Loading...') }}</div>
 </div>
 </div>

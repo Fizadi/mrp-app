@@ -100,9 +100,51 @@ class MRPEngine:
             print(f"⚠️ header update skipped: {e}")
 
     # ================================================================== SOURCES
+    # ============================================================================
+    # SQL YOU MUST RUN MANUALLY (do not run from application code)
+    # ----------------------------------------------------------------------------
+    # CREATE TABLE dbo.t_SupplierPartLeadTime (
+    #     SupplierPartLeadTimeID nvarchar(50) NOT NULL PRIMARY KEY,
+    #     SupplierID             nvarchar(50) NOT NULL,
+    #     ProductID              nvarchar(50) NOT NULL,
+    #     LeadTimeDays           int          NOT NULL,
+    #     IsDefault              bit          NOT NULL
+    #         CONSTRAINT DF_t_SupplierPartLeadTime_IsDefault DEFAULT (0),
+    #     EffectiveDateKey       int          NULL,
+    #     TenantID               int          NOT NULL
+    # );
+    #
+    # Until this table exists, MRP falls back to t_Product.ProcurementLeadTimeDays.
+    # ============================================================================
+
+    @staticmethod
+    def _coerce_lead_days(value, default=30):
+        """Safe nvarchar/None -> int coercion; blank or invalid falls back."""
+        if value is None:
+            return default
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            try:
+                return int(value)
+            except (TypeError, ValueError):
+                return default
+        text_value = str(value).strip()
+        if not text_value:
+            return default
+        try:
+            return int(float(text_value))
+        except (TypeError, ValueError):
+            return default
+
     def _get_parameters_map(self):
         """Load per-item planning params once, indexed by ProductId.
-        Does NOT reference RahkaranPartID (INT column, incompatible with string ProductIds)."""
+        Does NOT reference RahkaranPartID (INT column, incompatible with string ProductIds).
+
+        Lead time precedence:
+          1. t_SupplierPartLeadTime (IsDefault=1, EffectiveDateKey <= today or
+             NULL, tenant-scoped)
+          2. t_Product.ProcurementLeadTimeDays (TRY_CAST, safe on nvarchar)
+          3. 30 days
+        """
         try:
             with self.engine.connect() as conn:
                 cols = {r[0] for r in conn.execute(text("""
@@ -113,17 +155,22 @@ class MRPEngine:
             print(f"⚠️ column probe failed: {e}")
             return {}
 
-        lead_expr = 'COALESCE(ProcurementLeadTimeDays, LeadTime, 30)' \
-            if 'ProcurementLeadTimeDays' in cols and 'LeadTime' in cols \
-            else ('COALESCE(ProcurementLeadTimeDays, 30)' if 'ProcurementLeadTimeDays' in cols
-                  else ('COALESCE(LeadTime, 30)' if 'LeadTime' in cols else '30'))
+        lead_parts = []
+        if 'ProcurementLeadTimeDays' in cols:
+            lead_parts.append(
+                "TRY_CAST(NULLIF(LTRIM(RTRIM(ProcurementLeadTimeDays)), '') AS INT)")
+        if 'LeadTime' in cols:
+            lead_parts.append(
+                "TRY_CAST(NULLIF(LTRIM(RTRIM(LeadTime)), '') AS INT)")
+        lead_parts.append('30')
+        lead_expr = f"COALESCE({', '.join(lead_parts)})"
 
         sql = f"""
             SELECT ProductId,
                    COALESCE(ProcurementType, '')                           AS ProcurementType,
-                   COALESCE(MinOrderQty, 1)                                AS MOQ,
-                   COALESCE(BatchSize, 1)                                  AS BatchSize,
-                   COALESCE(SafetyStock, 0)                                AS SafetyStock,
+                   COALESCE(TRY_CAST(NULLIF(LTRIM(RTRIM(MinOrderQty)), '') AS DECIMAL(18,4)), 1) AS MOQ,
+                   COALESCE(TRY_CAST(NULLIF(LTRIM(RTRIM(BatchSize)), '') AS DECIMAL(18,4)), 1)   AS BatchSize,
+                   COALESCE(TRY_CAST(NULLIF(LTRIM(RTRIM(SafetyStock)), '') AS DECIMAL(18,4)), 0) AS SafetyStock,
                    {lead_expr}                                             AS LeadTimeDays
             FROM t_Product
             WHERE (TenantID = :tid OR :tid = 0)
@@ -144,9 +191,50 @@ class MRPEngine:
                 'moq': float(r['MOQ'] or 1),
                 'batch': float(r['BatchSize'] or 1),
                 'safety': float(r['SafetyStock'] or 0),
-                'lead_days': int(r['LeadTimeDays'] or 30),
+                'lead_days': self._coerce_lead_days(r['LeadTimeDays'], 30),
                 'lead_var': 0,
             }
+
+        # Supplier-specific lead times (table created by manual SQL). Pick one
+        # effective IsDefault=1 row per product, tenant-scoped, and override the
+        # product lead time when present.
+        try:
+            with self.engine.connect() as conn:
+                has_supplier_lt = conn.execute(text("""
+                    SELECT 1 FROM INFORMATION_SCHEMA.TABLES
+                    WHERE TABLE_NAME = 't_SupplierPartLeadTime'
+                """)).first()
+                if has_supplier_lt:
+                    today_key = int(datetime.now().strftime('%Y%m%d'))
+                    sup_rows = conn.execute(text("""
+                        SELECT ProductID, LeadTimeDays
+                        FROM (
+                            SELECT ProductID,
+                                   COALESCE(TRY_CAST(LeadTimeDays AS INT), 30) AS LeadTimeDays,
+                                   ROW_NUMBER() OVER (
+                                       PARTITION BY ProductID
+                                       ORDER BY CASE WHEN EffectiveDateKey IS NULL THEN 1 ELSE 0 END,
+                                                EffectiveDateKey DESC,
+                                                SupplierPartLeadTimeID DESC
+                                   ) AS rn
+                            FROM t_SupplierPartLeadTime
+                            WHERE IsDefault = 1
+                              AND (EffectiveDateKey IS NULL OR EffectiveDateKey <= :today)
+                              AND (TenantID = :tid OR :tid = 0)
+                        ) effective_rows
+                        WHERE rn = 1
+                    """), {'today': today_key, 'tid': self.tenant_id}).mappings().all()
+                    overridden = 0
+                    for sr in sup_rows:
+                        pid = sr['ProductID']
+                        if pid in params_map:
+                            params_map[pid]['lead_days'] = self._coerce_lead_days(
+                                sr['LeadTimeDays'], 30)
+                            overridden += 1
+                    if overridden:
+                        print(f"✅ Supplier lead times applied for {overridden} products")
+        except Exception as e:
+            print(f"⚠️ supplier lead-time lookup skipped: {e}")
 
         buy_count = sum(1 for v in params_map.values() if v['procurement_type'] == 'Purchased')
         make_count = sum(1 for v in params_map.values() if v['procurement_type'] == 'Manufacturing')
@@ -301,11 +389,83 @@ class MRPEngine:
             import traceback; traceback.print_exc()
 
     # ================================================================== DEMAND
+    def _consume_forecast_demand(self, so_by_prod_month):
+        """Consume forecast/scenario demand against same-month sales order demand.
+
+        Monthly buckets use DateKey // 100 (YYYYMM).  SO rows are never modified;
+        only forecast-derived demand_meta lines (tagged from_forecast=True) are
+        reduced or dropped, and gross_demand is rebuilt from the remaining lines.
+        Hypothetical demand is left untouched.
+        """
+        remaining_so = {
+            prod: dict(months) for prod, months in so_by_prod_month.items()
+        }
+        reduced_lines = 0
+        consumed_qty = 0.0
+
+        for prod in list(self.demand_meta.keys()):
+            kept_lines = []
+            for line in self.demand_meta[prod]:
+                if not line.get('from_forecast'):
+                    kept_lines.append(line)
+                    continue
+
+                line_qty = float(line.get('qty') or 0)
+                if line_qty <= 0:
+                    continue
+
+                month = int(line.get('datekey') or 0) // 100
+                available_so = remaining_so.get(prod, {}).get(month, 0.0)
+                if available_so <= 0:
+                    kept_lines.append(line)
+                    continue
+
+                consume = min(line_qty, available_so)
+                if consume <= 0:
+                    kept_lines.append(line)
+                    continue
+
+                # Count every forecast line that is actually reduced, including
+                # lines fully consumed and therefore dropped below.
+                reduced_lines += 1
+                consumed_qty += consume
+
+                line_qty -= consume
+                remaining_so[prod][month] = available_so - consume
+
+                if line_qty > 0:
+                    line['qty'] = line_qty
+                    kept_lines.append(line)
+
+            if kept_lines:
+                self.demand_meta[prod] = kept_lines
+            else:
+                self.demand_meta.pop(prod, None)
+
+        # Rebuild aggregated gross demand from the surviving demand lines.
+        self.gross_demand.clear()
+        for prod, lines in self.demand_meta.items():
+            for line in lines:
+                qty = float(line.get('qty') or 0)
+                if qty <= 0:
+                    continue
+                dk = int(line['datekey'])
+                self.gross_demand[prod][dk] = self.gross_demand[prod].get(dk, 0) + qty
+
+        consumed_display = (int(consumed_qty)
+                            if consumed_qty.is_integer() else round(consumed_qty, 6))
+        self.log_step(
+            "DemandLoad",
+            f"Forecast consumption: reduced {reduced_lines} forecast lines, "
+            f"consumed {consumed_display} units"
+        )
+
     def load_demand(self):
         """Load gross demand. Never overwrites gross. Keeps per-row pegging metadata."""
         self.log_step("DemandLoad", "Loading demand from sales orders and forecasts")
         src = self.source_info['demand_table']
         tenant = self.tenant_id
+        so_by_prod_month = {}
 
         try:
             with self.engine.connect() as conn:
@@ -350,6 +510,9 @@ class MRPEngine:
             prod = r['ProductID']; dk = int(r['DateKey']); qty = float(r['Qty'] or 0)
             if qty <= 0:
                 continue
+            month = dk // 100
+            month_bucket = so_by_prod_month.setdefault(prod, {})
+            month_bucket[month] = month_bucket.get(month, 0.0) + qty
             self.gross_demand[prod][dk] = self.gross_demand[prod].get(dk, 0) + qty
             self.demand_meta[prod].append({
                 'datekey': dk,
@@ -381,6 +544,7 @@ class MRPEngine:
                     self.demand_meta[prod].append({
                         'datekey': dk, 'qty': qty, 'so_id': None, 'project_id': None,
                         'priority': 3, 'is_firmed': False, 'frozen': dk <= frozen_window_end,
+                        'from_forecast': True,
                     })
             except Exception as e:
                 print(f"⚠️ forecast load skipped: {e}")
@@ -413,6 +577,9 @@ class MRPEngine:
                 print(f"⚠️ hypothetical demand line skipped: {he}")
         if hyp_loaded:
             self.log_step("DemandLoad", f"Loaded {hyp_loaded} hypothetical demand lines")
+
+        # Consume forecast/scenario demand with same-month sales order demand.
+        self._consume_forecast_demand(so_by_prod_month)
 
         self.log_step("DemandLoad",
                       f"Loaded demand for {len(self.gross_demand)} products "

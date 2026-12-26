@@ -1,8 +1,14 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('workflow.tasks.title', 'My Tasks') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid px-4 py-3">
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('nav.workflow', 'Workflow'), None),
+            (get_translation('auto.d71a77a4', 'My Tasks'), None)
+        ]) }}
 <div class="d-flex justify-content-between align-items-center mb-4">
 <h1 class="page-title h3"><i class="fas fa-tasks me-2"></i>{{ get_translation('auto.d71a77a4', 'My Tasks') }}</h1>
 <button class="btn btn-outline-secondary" id="refreshBtn"><i class="fas fa-sync-alt"></i>{{ get_translation('auto.e90d5f70', 'Refresh') }}</button>
@@ -10,30 +16,30 @@
 <!-- KPI Cards -->
 <div class="row g-3 mb-4">
 <div class="col-sm-6 col-lg-4">
-<div class="card text-white bg-primary">
-<div class="card-body">
+<div class="card border-primary h-100">
+<div class="card-body text-center">
 <div class="d-flex justify-content-between">
-<div><h6>{{ get_translation('auto.62d78dca', 'Pending') }}</h6><h2 class="mb-0" id="kpiPending">{{ get_translation('auto.98ea8ce3', '0') }}</h2></div>
+<div><h5 class="card-title text-primary">{{ get_translation('auto.62d78dca', 'Pending') }}</h5><p class="card-text display-6" id="kpiPending">{{ get_translation('auto.98ea8ce3', '0') }}</p></div>
 <i class="fas fa-hourglass-half fa-2x opacity-50"></i>
 </div>
 </div>
 </div>
 </div>
 <div class="col-sm-6 col-lg-4">
-<div class="card text-white bg-warning">
-<div class="card-body">
+<div class="card border-warning h-100">
+<div class="card-body text-center">
 <div class="d-flex justify-content-between">
-<div><h6>{{ get_translation('auto.7e1567e0', 'Due This Week') }}</h6><h2 class="mb-0" id="kpiDueWeek">{{ get_translation('auto.8c5e070f', '0') }}</h2></div>
+<div><h5 class="card-title text-warning">{{ get_translation('auto.7e1567e0', 'Due This Week') }}</h5><p class="card-text display-6" id="kpiDueWeek">{{ get_translation('auto.8c5e070f', '0') }}</p></div>
 <i class="fas fa-calendar-week fa-2x opacity-50"></i>
 </div>
 </div>
 </div>
 </div>
 <div class="col-sm-6 col-lg-4">
-<div class="card text-white bg-danger">
-<div class="card-body">
+<div class="card border-danger h-100">
+<div class="card-body text-center">
 <div class="d-flex justify-content-between">
-<div><h6>{{ get_translation('auto.df0026b9', 'Overdue') }}</h6><h2 class="mb-0" id="kpiOverdue">{{ get_translation('auto.84e6fe64', '0') }}</h2></div>
+<div><h5 class="card-title text-danger">{{ get_translation('auto.df0026b9', 'Overdue') }}</h5><p class="card-text display-6" id="kpiOverdue">{{ get_translation('auto.84e6fe64', '0') }}</p></div>
 <i class="fas fa-exclamation-triangle fa-2x opacity-50"></i>
 </div>
 </div>

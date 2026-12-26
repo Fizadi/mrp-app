@@ -1,13 +1,13 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('supply_chain.suppliers.title', 'Supplier Management') }}{% endblock %}
 {% block content %}
 <div class="container-fluid mt-4">
-<nav aria-label="breadcrumb">
-<ol class="breadcrumb">
-<li class="breadcrumb-item"><a href="#">{{ get_translation('supply_chain.supply_chain', 'Supply Chain') }}</a></li>
-<li class="breadcrumb-item active">{{ get_translation('supply_chain.suppliers', 'Suppliers') }}</li>
-</ol>
-</nav>
+{{ breadcrumb([
+        (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+        (get_translation('supply_chain.supply_chain', 'Supply Chain'), None),
+        (get_translation('supply_chain.suppliers', 'Suppliers'), None)
+    ]) }}
 <h2 class="page-title mb-0"><i class="fas fa-truck-loading me-2"></i>{{ get_translation('supplier_management.title', 'Supplier Management') }}</h2>
 <!-- Filters -->
 <div class="row mb-3">
@@ -37,9 +37,9 @@
 </div>
 <!-- KPI Cards -->
 <div class="row mb-4">
-<div class="col-md-3"><div class="card text-white bg-primary"><div class="card-body"><h6>{{ get_translation('supply_chain.total_suppliers', 'Total Suppliers') }}</h6><h3 id="kpiTotal">{{ get_translation('supply_chain.0', '0') }}</h3></div></div></div>
-<div class="col-md-3"><div class="card text-white bg-info"><div class="card-body"><h6>{{ get_translation('supply_chain.active_portal_users', 'Active Portal Users') }}</h6><h3 id="kpiPortal">{{ get_translation('supply_chain.0', '0') }}</h3></div></div></div>
-<div class="col-md-3"><div class="card text-white bg-success"><div class="card-body"><h6>{{ get_translation('supply_chain.average_rating', 'Average Rating') }}</h6><h3 id="kpiRating">{{ get_translation('supply_chain.0', '0') }}</h3></div></div></div>
+<div class="col-md-3"><div class="card border-primary h-100"><div class="card-body text-center"><h5 class="card-title text-primary">{{ get_translation('supply_chain.total_suppliers', 'Total Suppliers') }}</h5><p class="card-text display-6" id="kpiTotal">{{ get_translation('supply_chain.0', '0') }}</p></div></div></div>
+<div class="col-md-3"><div class="card border-info h-100"><div class="card-body text-center"><h5 class="card-title text-info">{{ get_translation('supply_chain.active_portal_users', 'Active Portal Users') }}</h5><p class="card-text display-6" id="kpiPortal">{{ get_translation('supply_chain.0', '0') }}</p></div></div></div>
+<div class="col-md-3"><div class="card border-success h-100"><div class="card-body text-center"><h5 class="card-title text-success">{{ get_translation('supply_chain.average_rating', 'Average Rating') }}</h5><p class="card-text display-6" id="kpiRating">{{ get_translation('supply_chain.0', '0') }}</p></div></div></div>
 </div>
 <!-- Main Card -->
 <div class="card">

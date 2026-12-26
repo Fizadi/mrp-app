@@ -1,16 +1,16 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 
 {% block title %}{{ get_translation('finance.cash_flow.title', 'Cash Flow Projections') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid mt-4">
     <!-- Breadcrumb -->
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="#">{{ get_translation('nav.finance', 'Finance') }}</a></li>
-            <li class="breadcrumb-item active">{{ get_translation('finance.cash_flow.title', 'Cash Flow Projections') }}</li>
-        </ol>
-    </nav>
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('nav.finance', 'Finance'), None),
+            (get_translation('finance.cash_flow.title', 'Cash Flow Projections'), None)
+        ]) }}
 
     <!-- Page Header -->
     <div class="d-flex justify-content-between align-items-center mb-3">
@@ -25,34 +25,34 @@
     <!-- KPI Cards -->
     <div class="row mb-4 g-3" id="kpiCards">
         <div class="col-md-3 col-sm-6">
-            <div class="card text-white bg-primary">
-                <div class="card-body">
-                    <h6>{{ get_translation('finance.cash_flow.kpi.total', 'Total Projections') }}</h6>
-                    <h3 id="kpiTotal">-</h3>
+            <div class="card border-primary h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-primary">{{ get_translation('finance.cash_flow.kpi.total', 'Total Projections') }}</h5>
+                    <p class="card-text display-6" id="kpiTotal">-</p>
                 </div>
             </div>
         </div>
         <div class="col-md-3 col-sm-6">
-            <div class="card text-white bg-success">
-                <div class="card-body">
-                    <h6>{{ get_translation('finance.cash_flow.kpi.approved', 'Approved') }}</h6>
-                    <h3 id="kpiApproved">-</h3>
+            <div class="card border-success h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-success">{{ get_translation('finance.cash_flow.kpi.approved', 'Approved') }}</h5>
+                    <p class="card-text display-6" id="kpiApproved">-</p>
                 </div>
             </div>
         </div>
         <div class="col-md-3 col-sm-6">
-            <div class="card text-white bg-warning">
-                <div class="card-body">
-                    <h6>{{ get_translation('finance.cash_flow.kpi.draft', 'Draft') }}</h6>
-                    <h3 id="kpiDraft">-</h3>
+            <div class="card border-warning h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-warning">{{ get_translation('finance.cash_flow.kpi.draft', 'Draft') }}</h5>
+                    <p class="card-text display-6" id="kpiDraft">-</p>
                 </div>
             </div>
         </div>
         <div class="col-md-3 col-sm-6">
-            <div class="card text-white bg-info">
-                <div class="card-body">
-                    <h6>{{ get_translation('finance.cash_flow.kpi.total_value', 'Total Cash Flow') }}</h6>
-                    <h3 id="kpiTotalValue">-</h3>
+            <div class="card border-info h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-info">{{ get_translation('finance.cash_flow.kpi.total_value', 'Total Cash Flow') }}</h5>
+                    <p class="card-text display-6" id="kpiTotalValue">-</p>
                 </div>
             </div>
         </div>
@@ -114,8 +114,8 @@ function t(key, defaultText) {
 }
 
 function formatCurrency(value) {
-    if (value === undefined || value === null) value = 0;
-    return Number(value).toLocaleString() + ' ' + t('currency.irr', 'ریال');
+    if (value === undefined || value === null || value === '') return '—';
+    return Math.trunc(Number(value) || 0).toLocaleString('en-US') + ' IRR';
 }
 
 function getStatusBadge(status) {

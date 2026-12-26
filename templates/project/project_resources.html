@@ -1,17 +1,16 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('project.resources.title', 'Resource Allocation') }}{% endblock %}
 {% block content %}
 <div class="container-fluid px-3 py-3">
-<nav aria-label="breadcrumb">
-<ol class="breadcrumb">
-<li class="breadcrumb-item"><a href="{{ url_for('dashboard.dashboard') }}">{{ get_translation('auto.cfac8977', 'Home') }}</a></li>
-<li class="breadcrumb-item"><a href="/project/project_portfolio">{{ get_translation('auto.e0fc794f', 'Projects') }}</a></li>
-<li class="breadcrumb-item"><a href="/project/dashboard/{{ project_id }}">{{ project_id }}</a></li>
-<li class="breadcrumb-item active">{{ get_translation('auto.083a7aa0', 'Resource Allocation') }}</li>
-</ol>
-</nav>
+{{ breadcrumb([
+        (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+        (get_translation('project.projects', 'Projects'), '/project/project_portfolio'),
+        (project_id, '/project/dashboard/' ~ project_id),
+        (get_translation('project.resources.title', 'Resource Allocation'), None)
+    ]) }}
 <div class="d-flex justify-content-between align-items-center mb-3">
-<h2>{{ get_translation('auto.9cf8c2b3', '👥 Resource Allocation') }}</h2>
+<h2 class="page-title mb-0"><i class="fas fa-tasks me-2"></i>{{ get_translation('auto.9cf8c2b3', '👥 Resource Allocation') }}</h2>
 <div>
 <button class="btn btn-outline-primary me-2" id="res-import-btn">{{ get_translation('auto.557eba91', '📂 Import CSV') }}</button>
 <button class="btn btn-outline-secondary me-2" id="res-export-btn">{{ get_translation('auto.767a9e08', '📎 Export CSV') }}</button>
@@ -21,8 +20,8 @@
 </div>
 <!-- KPI Cards -->
 <div class="row g-2 mb-4">
-<div class="col-md-4"><div class="card text-center p-2 bg-primary text-white"><h6>{{ get_translation('auto.0bf7c628', 'Total Allocated Hours*') }}</h6><h3 id="kpi-total">{{ get_translation('auto.a94ebf17', '0%') }}</h3><small>{{ get_translation('auto.82670858', '*% across active allocations') }}</small></div></div>
-<div class="col-md-4"><div class="card text-center p-2 bg-info text-white"><h6>{{ get_translation('auto.d24e14cc', 'Active Users') }}</h6><h3 id="kpi-users">{{ get_translation('auto.15a0a0c1', '0') }}</h3></div></div>
+<div class="col-md-4"><div class="card border-primary h-100"><div class="card-body text-center"><h5 class="card-title text-primary">{{ get_translation('auto.0bf7c628', 'Total Allocated Hours*') }}</h5><p class="card-text display-6" id="kpi-total">{{ get_translation('auto.a94ebf17', '0%') }}</p><small>{{ get_translation('auto.82670858', '*% across active allocations') }}</small></div></div></div>
+<div class="col-md-4"><div class="card border-info h-100"><div class="card-body text-center"><h5 class="card-title text-info">{{ get_translation('auto.d24e14cc', 'Active Users') }}</h5><p class="card-text display-6" id="kpi-users">{{ get_translation('auto.15a0a0c1', '0') }}</p></div></div></div>
 <div class="col-md-4 d-flex align-items-stretch">
 <button class="btn btn-success w-100" id="res-assign-btn" type="button">{{ get_translation('auto.8d198eed', '+ Assign Resource') }}</button>
 </div>

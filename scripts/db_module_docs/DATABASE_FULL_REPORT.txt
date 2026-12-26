@@ -1,7 +1,7 @@
 ====================================================================================================
 DATABASE FULL REPORT - SQL SERVER
 ====================================================================================================
-Generated: 2026-12-13 07:23:39
+Generated: 2026-12-19 21:30:12
 Server: localhost\SQLEXPRESS
 Database: MRP_database
 ====================================================================================================
@@ -27,7 +27,7 @@ TABLE DIGEST (A-Z)
  15. archive.t_AlternativeRouting_20261213              rows: 0
  16. dbo.t_AuditLog                                     rows: 39
  17. dbo.t_AutomatedActions                             rows: 3
- 18. dbo.t_BOM                                          rows: 208
+ 18. dbo.t_BOM                                          rows: 218
  19. archive.t_BOMVersion_20261213                      rows: 0
  20. archive.t_Calibration_20261213                     rows: 0
  21. dbo.t_CapacityLoad                                 rows: 79
@@ -38,7 +38,7 @@ TABLE DIGEST (A-Z)
  26. dbo.t_companies                                    rows: 139
  27. dbo.t_CompanyContact                               rows: 74
  28. dbo.t_CompanyPhone                                 rows: 79
- 29. dbo.t_CompanyProject                               rows: 2
+ 29. dbo.t_CompanyProject                               rows: 4
  30. archive.t_ComponentSpec_20261213                   rows: 0
  31. dbo.t_ContactChannel                               rows: 65
  32. dbo.t_Currency                                     rows: 32
@@ -66,7 +66,7 @@ TABLE DIGEST (A-Z)
  54. dbo.t_ECO                                          rows: 15
  55. archive.t_ECO_backup_20261208_20261213             rows: 11
  56. archive.t_Employee_20261213                        rows: 0
- 57. dbo.t_EngineeringDocument                          rows: 22
+ 57. dbo.t_EngineeringDocument                          rows: 23
  58. archive.t_EngineeringDocument_backup_20261208_20261213 rows: 12
  59. archive.t_EngineeringDocument_backup_20261209_20261213 rows: 21
  60. dbo.t_EngineeringParameterDefinition               rows: 68
@@ -76,119 +76,123 @@ TABLE DIGEST (A-Z)
  64. dbo.t_EntityPermission                             rows: 0
  65. dbo.t_EquipmentMaintenance                         rows: 5
  66. dbo.t_EscalationRules                              rows: 5
- 67. dbo.t_EtlRunLog                                    rows: 6
+ 67. dbo.t_EtlRunLog                                    rows: 18
  68. archive.t_FinancialJournal_20261213                rows: 0
  69. archive.t_FinancialJournalImport_20261213          rows: 0
  70. dbo.t_FinancialPeriod                              rows: 4
  71. dbo.t_Forecasts                                    rows: 4
- 72. archive.t_ImportStaging_20261213                   rows: 0
- 73. dbo.t_IndustryCompany                              rows: 6
- 74. dbo.t_InventoryOnHand                              rows: 7
- 75. archive.t_InventoryProjections_20261213            rows: 0
- 76. dbo.t_InventoryProjectionScenarios                 rows: 3
- 77. dbo.t_InventoryTransactions                        rows: 3
- 78. dbo.t_JobOrderDocument                             rows: 0
- 79. archive.t_LoanPaymentSchedule_20261213             rows: 0
- 80. archive.t_LoanSchedule_20261213                    rows: 0
- 81. dbo.t_Machine                                      rows: 27
- 82. dbo.t_MachineLayout                                rows: 6
- 83. dbo.t_ManufacturingConstraints                     rows: 2
- 84. dbo.t_MasterProductionSchedule                     rows: 1
- 85. dbo.t_MRPExceptions                                rows: 534
- 86. dbo.t_MRPPegging                                   rows: 192
- 87. dbo.t_MRPRunResults                                rows: 521
- 88. dbo.t_NonConformance                               rows: 5
- 89. dbo.t_NotificationSettings                         rows: 0
- 90. dbo.t_Opportunity                                  rows: 38
- 91. dbo.t_OpportunityActivity                          rows: 135
- 92. dbo.t_OpportunityContact                           rows: 7
- 93. dbo.t_OpportunityProduct                           rows: 27
- 94. dbo.t_OpportunityTask                              rows: 17
- 95. dbo.t_PasswordHistory                              rows: 4
- 96. archive.t_PaymentTermAnalysis_20261213             rows: 0
- 97. dbo.t_Permissions                                  rows: 42
- 98. dbo.t_PlanningRuns                                 rows: 42
- 99. dbo.t_Product                                      rows: 307
-100. archive.t_Product_backup_20261208_20261213         rows: 31
-101. dbo.t_ProductCategory                              rows: 65
-102. dbo.t_ProductionOrder                              rows: 31
-103. dbo.t_ProductionOrderComponents                    rows: 57
-104. dbo.t_ProductionOrderDetail                        rows: 14
-105. dbo.t_ProductionOrderPurchaseOrder                 rows: 3
-106. dbo.t_ProductionSchedule                           rows: 13
-107. dbo.t_ProductManufacturingParams                   rows: 4
-108. dbo.t_ProductPriceHistory                          rows: 18
-109. dbo.t_ProgressCertificate                          rows: 4
-110. dbo.t_Project                                      rows: 19
-111. dbo.t_ProjectContact                               rows: 6
-112. dbo.t_ProjectDocumentType                          rows: 2
-113. dbo.t_ProjectFinancials                            rows: 7
-114. archive.t_ProjectItem_20261213                     rows: 0
-115. dbo.t_ProjectMilestones                            rows: 44
-116. dbo.t_ProjectProducts                              rows: 42
-117. dbo.t_ProjectQualityPlan                           rows: 8
-118. dbo.t_ProjectRole                                  rows: 6
-119. archive.t_ProjectRoleAssignment_20261213           rows: 0
-120. dbo.t_PurchaseForecastHeader                       rows: 1
-121. dbo.t_PurchaseForecastLine                         rows: 12
-122. dbo.t_PurchaseOrder                                rows: 7
-123. dbo.t_PurchaseOrderDetail                          rows: 7
-124. dbo.t_QualityAction                                rows: 2
-125. dbo.t_QualityAudit                                 rows: 4
-126. dbo.t_QualityInspectionBatch                       rows: 5
-127. dbo.t_QualityInspectionResult                      rows: 21
-128. dbo.t_QualityOperationAssignment                   rows: 14
-129. dbo.t_QualityOperationMaster                       rows: 8
-130. archive.t_QualityPerformance_20261213              rows: 0
-131. dbo.t_QualityPlanTemplate                          rows: 1
-132. dbo.t_QualityPlanTemplateDetail                    rows: 0
-133. dbo.t_QualityRoutingAssignment                     rows: 4
-134. dbo.t_Quote                                        rows: 15
-135. dbo.t_QuoteLine                                    rows: 34
-136. dbo.t_ReceivingAttachments                         rows: 0
-137. dbo.t_Reminder                                     rows: 0
-138. dbo.t_RFQ                                          rows: 0
-139. dbo.t_RFQItem                                      rows: 0
-140. dbo.t_RFQResponse                                  rows: 0
-141. dbo.t_RolePermissions                              rows: 149
-142. dbo.t_Roles                                        rows: 3
-143. dbo.t_RunLogs                                      rows: 372
-144. dbo.t_SalesForecastHeader                          rows: 2
-145. dbo.t_SalesForecastLine                            rows: 36
-146. dbo.t_SalesForecastVsActual                        rows: 0
-147. dbo.t_SalesOrder                                   rows: 14
-148. dbo.t_SalesOrderLine                               rows: 0
-149. dbo.t_ScheduleImportLog                            rows: 6
-150. dbo.t_ScheduleTask                                 rows: 3
-151. archive.t_SeedManifest_20261213                    rows: 0
-152. dbo.t_SerialNumbers                                rows: 20
-153. dbo.t_ServiceRequest                               rows: 7
-154. dbo.t_ServiceType                                  rows: 7
-155. dbo.t_ShipmentLines                                rows: 0
-156. dbo.t_Shipments                                    rows: 0
-157. dbo.t_ShopFloorTransactions                        rows: 6
-158. dbo.t_SubcontractOperation                         rows: 1
-159. dbo.t_SupplierPrice                                rows: 3
-160. archive.t_SupplierQualityPlan_20261213             rows: 0
-161. archive.t_SupplierQuoteSubmission_20261213         rows: 0
-162. dbo.t_Suppliers                                    rows: 11
-163. dbo.t_SupplierScorecard                            rows: 0
-164. dbo.t_TenantModules                                rows: 43
-165. dbo.t_Tenants                                      rows: 9
-166. dbo.t_Translations                                 rows: 7973
-167. archive.t_Translations_backup_20260917_141525_20261213 rows: 4596
-168. dbo.t_Users                                        rows: 24
-169. dbo.t_UserSessions                                 rows: 7
-170. dbo.t_Warehouses                                   rows: 3
-171. dbo.t_WorkCenter                                   rows: 48
-172. dbo.t_WorkCenterRouting                            rows: 63
-173. dbo.t_Workflow                                     rows: 43
-174. dbo.t_WorkflowAssignments                          rows: 3
-175. dbo.t_WorkflowDefinitions                          rows: 7
-176. dbo.t_WorkflowDelegation                           rows: 2
-177. dbo.t_WorkflowInstances                            rows: 1
-178. dbo.t_WorkflowTriggers                             rows: 8
-179. dbo.t_WorkInstructions                             rows: 31
+ 72. dbo.t_ForecastScenarioOpportunities                rows: 12
+ 73. dbo.t_ForecastScenarios                            rows: 4
+ 74. archive.t_ImportStaging_20261213                   rows: 0
+ 75. dbo.t_IndustryCompany                              rows: 6
+ 76. dbo.t_InventoryOnHand                              rows: 7
+ 77. archive.t_InventoryProjections_20261213            rows: 0
+ 78. dbo.t_InventoryProjectionScenarios                 rows: 3
+ 79. dbo.t_InventoryTransactions                        rows: 3
+ 80. dbo.t_JobOrderDocument                             rows: 0
+ 81. archive.t_LoanPaymentSchedule_20261213             rows: 0
+ 82. archive.t_LoanSchedule_20261213                    rows: 0
+ 83. dbo.t_Machine                                      rows: 27
+ 84. dbo.t_MachineLayout                                rows: 6
+ 85. dbo.t_ManufacturingConstraints                     rows: 2
+ 86. dbo.t_MasterProductionSchedule                     rows: 1
+ 87. dbo.t_MRPExceptions                                rows: 513
+ 88. dbo.t_MRPPegging                                   rows: 251
+ 89. dbo.t_MRPRunResults                                rows: 195
+ 90. dbo.t_NonConformance                               rows: 5
+ 91. dbo.t_NotificationSettings                         rows: 0
+ 92. dbo.t_Opportunity                                  rows: 38
+ 93. dbo.t_OpportunityActivity                          rows: 135
+ 94. dbo.t_OpportunityContact                           rows: 7
+ 95. dbo.t_OpportunityProduct                           rows: 27
+ 96. dbo.t_OpportunityTask                              rows: 17
+ 97. dbo.t_PasswordHistory                              rows: 4
+ 98. archive.t_PaymentTermAnalysis_20261213             rows: 0
+ 99. dbo.t_Permissions                                  rows: 42
+100. dbo.t_PlanningRuns                                 rows: 28
+101. dbo.t_Product                                      rows: 316
+102. archive.t_Product_backup_20261208_20261213         rows: 31
+103. dbo.t_ProductCategory                              rows: 65
+104. dbo.t_ProductionOrder                              rows: 31
+105. dbo.t_ProductionOrderComponents                    rows: 57
+106. dbo.t_ProductionOrderDetail                        rows: 14
+107. dbo.t_ProductionOrderPurchaseOrder                 rows: 3
+108. dbo.t_ProductionSchedule                           rows: 13
+109. dbo.t_ProductManufacturingParams                   rows: 4
+110. dbo.t_ProductPriceHistory                          rows: 18
+111. dbo.t_ProgressCertificate                          rows: 4
+112. dbo.t_Project                                      rows: 21
+113. dbo.t_ProjectContact                               rows: 6
+114. dbo.t_ProjectDocumentType                          rows: 2
+115. dbo.t_ProjectFinancials                            rows: 9
+116. archive.t_ProjectItem_20261213                     rows: 0
+117. dbo.t_ProjectMilestones                            rows: 44
+118. dbo.t_ProjectProducts                              rows: 43
+119. dbo.t_ProjectQualityPlan                           rows: 8
+120. dbo.t_ProjectRole                                  rows: 6
+121. archive.t_ProjectRoleAssignment_20261213           rows: 0
+122. dbo.t_PurchaseForecastHeader                       rows: 1
+123. dbo.t_PurchaseForecastLine                         rows: 12
+124. dbo.t_PurchaseOrder_Legacy                         rows: 7
+125. dbo.t_PurchaseOrderDetail                          rows: 7
+126. dbo.t_PurchaseOrderHeader                          rows: 7
+127. dbo.t_PurchaseOrderLine                            rows: 7
+128. dbo.t_QualityAction                                rows: 2
+129. dbo.t_QualityAudit                                 rows: 4
+130. dbo.t_QualityInspectionBatch                       rows: 5
+131. dbo.t_QualityInspectionResult                      rows: 21
+132. dbo.t_QualityOperationAssignment                   rows: 14
+133. dbo.t_QualityOperationMaster                       rows: 8
+134. archive.t_QualityPerformance_20261213              rows: 0
+135. dbo.t_QualityPlanTemplate                          rows: 1
+136. dbo.t_QualityPlanTemplateDetail                    rows: 0
+137. dbo.t_QualityRoutingAssignment                     rows: 4
+138. dbo.t_Quote                                        rows: 16
+139. dbo.t_QuoteLine                                    rows: 37
+140. dbo.t_ReceivingAttachments                         rows: 0
+141. dbo.t_Reminder                                     rows: 0
+142. dbo.t_RFQ                                          rows: 0
+143. dbo.t_RFQItem                                      rows: 0
+144. dbo.t_RFQResponse                                  rows: 0
+145. dbo.t_RolePermissions                              rows: 149
+146. dbo.t_Roles                                        rows: 3
+147. dbo.t_RunLogs                                      rows: 347
+148. dbo.t_SalesForecastHeader                          rows: 2
+149. dbo.t_SalesForecastLine                            rows: 36
+150. dbo.t_SalesForecastVsActual                        rows: 0
+151. dbo.t_SalesOrder                                   rows: 14
+152. dbo.t_SalesOrderLine                               rows: 0
+153. dbo.t_ScheduleImportLog                            rows: 6
+154. dbo.t_ScheduleTask                                 rows: 3
+155. archive.t_SeedManifest_20261213                    rows: 0
+156. dbo.t_SerialNumbers                                rows: 20
+157. dbo.t_ServiceRequest                               rows: 7
+158. dbo.t_ServiceType                                  rows: 7
+159. dbo.t_ShipmentLines                                rows: 0
+160. dbo.t_Shipments                                    rows: 0
+161. dbo.t_ShopFloorTransactions                        rows: 6
+162. dbo.t_SubcontractOperation                         rows: 1
+163. dbo.t_SupplierPrice                                rows: 3
+164. archive.t_SupplierQualityPlan_20261213             rows: 0
+165. archive.t_SupplierQuoteSubmission_20261213         rows: 0
+166. dbo.t_Suppliers                                    rows: 11
+167. dbo.t_SupplierScorecard                            rows: 0
+168. dbo.t_TenantModules                                rows: 43
+169. dbo.t_Tenants                                      rows: 9
+170. dbo.t_Translations                                 rows: 8461
+171. archive.t_Translations_backup_20260917_141525_20261213 rows: 4596
+172. dbo.t_Users                                        rows: 24
+173. dbo.t_UserSessions                                 rows: 7
+174. dbo.t_Warehouses                                   rows: 3
+175. dbo.t_WorkCenter                                   rows: 48
+176. dbo.t_WorkCenterRouting                            rows: 63
+177. dbo.t_Workflow                                     rows: 43
+178. dbo.t_WorkflowAssignments                          rows: 3
+179. dbo.t_WorkflowDefinitions                          rows: 7
+180. dbo.t_WorkflowDelegation                           rows: 2
+181. dbo.t_WorkflowInstances                            rows: 1
+182. dbo.t_WorkflowTriggers                             rows: 8
+183. dbo.t_WorkInstructions                             rows: 31
 
 
 
@@ -376,9 +380,9 @@ SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
 CurrencyRef | RateDateKey | RateToIRR | TenantID | LastSyncAt
 ----------------------------------------------------------------------------------------------------
-EUR | 20260131 | 605000.000000 | 9 | 2026-12-12 22:20:19.1821141
-EUR | 20260228 | 621500.000000 | 9 | 2026-12-12 22:20:19.1821141
-EUR | 20260331 | 632200.000000 | 9 | 2026-12-12 22:20:19.1821141
+EUR | 20260131 | 605000.000000 | 9 | 2026-12-17 12:20:00.5606410
+EUR | 20260228 | 621500.000000 | 9 | 2026-12-17 12:20:00.5606410
+EUR | 20260331 | 632200.000000 | 9 | 2026-12-17 12:20:00.5606410
 
 
 ====================================================================================================
@@ -419,9 +423,9 @@ SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
 PartRef | WarehouseRef | QtyOnHand | ReservedQty | AvailableQty | LastMovementDateKey | TenantID | LastSyncAt
 ----------------------------------------------------------------------------------------------------
-PRT-CBL-AC25 | WH-MAIN | 1200.0000 | 0.0000 | 1200.0000 | 20261007 | 9 | 2026-12-12 22:20:19.1810991
-PRT-CBL-AC25 | WH-SITE | 1200.0000 | 0.0000 | 1200.0000 | NULL | 9 | 2026-12-12 22:20:19.1810991
-PRT-CBL-AC25 | WH-TRNS | 1200.0000 | 0.0000 | 1200.0000 | NULL | 9 | 2026-12-12 22:20:19.1810991
+PRT-CBL-AC25 | WH-MAIN | 1200.0000 | 0.0000 | 1200.0000 | 20261007 | 9 | 2026-12-17 12:20:01.4080220
+PRT-CBL-AC25 | WH-SITE | 1200.0000 | 0.0000 | 1200.0000 | NULL | 9 | 2026-12-17 12:20:01.4080220
+PRT-CBL-AC25 | WH-TRNS | 1200.0000 | 0.0000 | 1200.0000 | NULL | 9 | 2026-12-17 12:20:01.4090050
 
 
 ====================================================================================================
@@ -548,9 +552,9 @@ SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
 PartRef | SupplierRef | PriceListRef | CurrencyRef | UnitPrice | EffectiveDateKey | ExpiryDateKey | TenantID | LastSyncAt
 ----------------------------------------------------------------------------------------------------
-PRT-INV-100 | NULL | PL-CN-USD | USD | 6864.0000 | 20251212 | NULL | 9 | 2026-12-12 22:20:19.1821141
-PRT-INV-100 | NULL | PL-CN-USD | USD | 7332.0000 | 20260615 | NULL | 9 | 2026-12-12 22:20:19.1821141
-PRT-INV-100 | NULL | PL-CN-USD | USD | 7800.0000 | 20261212 | NULL | 9 | 2026-12-12 22:20:19.1821141
+PRT-INV-100 | NULL | PL-CN-USD | USD | 6864.0000 | 20251212 | NULL | 9 | 2026-12-17 12:20:50.4959200
+PRT-INV-100 | NULL | PL-CN-USD | USD | 7332.0000 | 20260615 | NULL | 9 | 2026-12-17 12:20:50.4959200
+PRT-INV-100 | NULL | PL-CN-USD | USD | 7800.0000 | 20261212 | NULL | 9 | 2026-12-17 12:20:50.4959200
 
 
 ====================================================================================================
@@ -616,6 +620,9 @@ Status                         | nvarchar        | NO       | 20        | NULL  
 ProjectRef                     | nvarchar        | YES      | 50        | NULL      | NULL  | NULL
 TenantID                       | int             | NO       | NULL      | 10        | 0     | NULL
 LastSyncAt                     | datetime2       | NO       | NULL      | NULL      | NULL  | NULL
+OrderDateKey                   | int             | YES      | NULL      | 10        | 0     | NULL
+SupplierName                   | nvarchar        | YES      | 200       | NULL      | NULL  | NULL
+SupplierNameLocal              | nvarchar        | YES      | 200       | NULL      | NULL  | NULL
 
 PRIMARY KEYS
 ----------------------------------------------------------------------------------------------------
@@ -635,11 +642,11 @@ TRIGGERS
 
 SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
-PONumber | POLineRef | PartRef | SupplierRef | QtyOrdered | QtyReceived | QtyOpen | ExpectedDateKey | CurrencyRef | UnitPrice | Status | ProjectRef | TenantID | LastSyncAt
+PONumber | POLineRef | PartRef | SupplierRef | QtyOrdered | QtyReceived | QtyOpen | ExpectedDateKey | CurrencyRef | UnitPrice | Status | ProjectRef | TenantID | LastSyncAt | OrderDateKey | SupplierName | SupplierNameLocal
 ----------------------------------------------------------------------------------------------------
-PO-0001 | POI-0001 | PRT-PV-550 | SUP-CN-01 | 500.0000 | 0.0000 | 500.0000 | 20261227 | USD | 0.1400 | Open | PRJ-SOLAR-01 | 9 | 2026-12-12 22:20:19.1821141
-PO-0001 | POI-0002 | PRT-PV-600 | SUP-CN-01 | 200.0000 | 0.0000 | 200.0000 | 20270102 | USD | 0.1300 | Open | PRJ-SOLAR-01 | 9 | 2026-12-12 22:20:19.1821141
-PO-0002 | POI-0003 | PRT-PV-550 | SUP-CN-02 | 300.0000 | 100.0000 | 200.0000 | 20270201 | USD | 0.1400 | Approved | PRJ-SOLAR-01 | 9 | 2026-12-12 22:20:19.1821141
+PO-0001 | POI-0001 | PRT-PV-550 | SUP-CN-01 | 500.0000 | 0.0000 | 500.0000 | 20261227 | USD | 0.1400 | Open | PRJ-SOLAR-01 | 9 | 2026-12-17 12:20:25.9455580 | 20261028 | Sungrow China Co. | سانگرو چین
+PO-0001 | POI-0002 | PRT-PV-600 | SUP-CN-01 | 200.0000 | 0.0000 | 200.0000 | 20270102 | USD | 0.1300 | Open | PRJ-SOLAR-01 | 9 | 2026-12-17 12:20:25.9455580 | 20261028 | Sungrow China Co. | سانگرو چین
+PO-0002 | POI-0003 | PRT-PV-550 | SUP-CN-02 | 300.0000 | 100.0000 | 200.0000 | 20270201 | USD | 0.1400 | Approved | PRJ-SOLAR-01 | 9 | 2026-12-17 12:20:25.9455580 | 20261112 | Trina Solar Ltd. | ترینا سولار
 
 
 ====================================================================================================
@@ -689,9 +696,9 @@ SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
 SONumber | SOLineRef | PartRef | CustomerRef | QtyOrdered | QtyDelivered | QtyOpen | DeliveryDateKey | OrderDateKey | PriorityRating | IsFirmed | ProjectRef | UnitPrice | CurrencyRef | Status | TenantID | LastSyncAt
 ----------------------------------------------------------------------------------------------------
-SO-0001 | SOI-0001 | PRT-PV-550 | CUS-IR-01 | 600.0000 | 0.0000 | 600.0000 | 20270603 | 20261013 | 1 | True | PRJ-SOLAR-01 | 0.1610 | USD | Confirmed | 9 | 2026-12-12 22:20:19.1791012
-SO-0001 | SOI-0002 | PRT-INV-50 | CUS-IR-01 | 4.0000 | 0.0000 | 4.0000 | 20270223 | 20261013 | 1 | True | PRJ-SOLAR-01 | 4830.0000 | USD | Confirmed | 9 | 2026-12-12 22:20:19.1791012
-SO-0002 | SOI-0003 | PRT-PV-550 | CUS-IR-02 | 200.0000 | 50.0000 | 150.0000 | 20270312 | 20261028 | 2 | True | PRJ-SOLAR-02 | 0.1610 | USD | Confirmed | 9 | 2026-12-12 22:20:19.1791012
+SO-0001 | SOI-0001 | PRT-PV-550 | CUS-IR-01 | 600.0000 | 0.0000 | 600.0000 | 20270603 | 20261013 | 1 | True | PRJ-SOLAR-01 | 0.1610 | USD | Confirmed | 9 | 2026-12-17 12:20:50.3296550
+SO-0001 | SOI-0002 | PRT-INV-50 | CUS-IR-01 | 4.0000 | 0.0000 | 4.0000 | 20270223 | 20261013 | 1 | True | PRJ-SOLAR-01 | 4830.0000 | USD | Confirmed | 9 | 2026-12-17 12:20:50.3296550
+SO-0002 | SOI-0003 | PRT-PV-550 | CUS-IR-02 | 200.0000 | 50.0000 | 150.0000 | 20270312 | 20261028 | 2 | True | PRJ-SOLAR-02 | 0.1610 | USD | Confirmed | 9 | 2026-12-17 12:20:50.3296550
 
 
 ====================================================================================================
@@ -704,8 +711,8 @@ COLUMNS
 Name | Type | Nullable | MaxLength | Precision | Scale | Default
 ----------------------------------------------------------------------------------------------------
 DocID                          | int             | NO       | NULL      | 10        | 0     | NULL
-ActivityID                     | int             | YES      | NULL      | 10        | 0     | NULL
-OpportunityID                  | int             | YES      | NULL      | 10        | 0     | NULL
+ActivityID                     | nvarchar        | YES      | 50        | NULL      | NULL  | NULL
+OpportunityID                  | nvarchar        | YES      | 50        | NULL      | NULL  | NULL
 DocumentName                   | nvarchar        | NO       | 300       | NULL      | NULL  | NULL
 DocumentType                   | nvarchar        | YES      | 50        | NULL      | NULL  | NULL
 StorageType                    | nvarchar        | YES      | 20        | NULL      | NULL  | NULL
@@ -718,6 +725,8 @@ CreatedDateKey                 | int             | YES      | NULL      | 10    
 CreatedBy                      | int             | YES      | NULL      | 10        | 0     | NULL
 DocumentNameFa                 | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 NotesFa                        | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
+ProjectID                      | nvarchar        | YES      | 50        | NULL      | NULL  | NULL
+TenantID                       | int             | YES      | NULL      | 10        | 0     | NULL
 
 PRIMARY KEYS
 ----------------------------------------------------------------------------------------------------
@@ -737,9 +746,9 @@ TRIGGERS
 
 SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
-DocID | ActivityID | OpportunityID | DocumentName | DocumentType | StorageType | Location | FileSizeKB | Direction | Channel | Notes | CreatedDateKey | CreatedBy | DocumentNameFa | NotesFa
+DocID | ActivityID | OpportunityID | DocumentName | DocumentType | StorageType | Location | FileSizeKB | Direction | Channel | Notes | CreatedDateKey | CreatedBy | DocumentNameFa | NotesFa | ProjectID | TenantID
 ----------------------------------------------------------------------------------------------------
-1 | 15 | 16 | Delvar_Offer_2026-09-24.pdf | Offer | LocalPath | uploads/crm/documents/16/Delvar_Offer_2026-09-24.pdf | NULL | Sent | WhatsApp | Pricing sheet for 4-module scope | 20260924 | 1 | NULL | NULL
+1 | 15 | 16 | Delvar_Offer_2026-09-24.pdf | Offer | LocalPath | uploads/crm/documents/16/Delvar_Offer_2026-09-24.pdf | NULL | Sent | WhatsApp | Pricing sheet for 4-module scope | 20260924 | 1 | NULL | NULL | NULL | NULL
 
 
 ====================================================================================================
@@ -976,7 +985,7 @@ ActionID | ActionCode | ActionName | EntityType | SourceStatus | TargetStatus | 
 ====================================================================================================
 TABLE: dbo.t_BOM
 ====================================================================================================
-Total Rows: 208
+Total Rows: 218
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -1563,7 +1572,7 @@ PhoneID | CompanyID | PhoneNumber | PhoneRangeEnd | PhoneType | Extension | IsPr
 ====================================================================================================
 TABLE: dbo.t_CompanyProject
 ====================================================================================================
-Total Rows: 2
+Total Rows: 4
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -1633,6 +1642,7 @@ CompanyProjectID | ProjectNumber | CustomerProjectID | ProjectName | Description
 ----------------------------------------------------------------------------------------------------
 1 | R-40-20260149 | CUST-PROJ-GACH | Gachsaran Control Valve Order | 25 units of 500mm control valves | ETO | Active | NULL | 40 | 2026 | 49 | NULL | 20240101 | 20241231 | NULL | 0 | NULL | NULL | 0 | 0 | NULL | 0 | NULL | 0 | NULL | 0 | NULL | 500000 | 0 | USD | 5000000 | 5 | NULL | 20260101 | NULL | NULL | سفارش شیر کنترلی گچساران | NULL | valve | NULL | 1
 4 | F-20-20260125 | CUST-PROJ-HOTEL | Grand Hotel Furniture Order | 500 pieces of custom furniture for hotel | CTO | Active | NULL | 20 | 2026 | 125 | NULL | 20240201 | 20240731 | NULL | 0 | NULL | NULL | 0 | 0 | NULL | 0 | NULL | 0 | NULL | 0 | NULL | 750000 | 0 | USD | 2500000 | 5 | NULL | 20260101 | NULL | NULL | سفارش مبلمان هتل بزرگ | NULL | furniture | NULL | 6
+CP-43485699D6BC | CP-2026-98CF22A8 | CUST-PROJ-MAPNA | مپنا — شیرهای قطع اضطراری | مذاکره نهایی قیمت. نیاز به تطبیق با پیشنهاد رقیب KSB. | Project | Active | 1 | NULL | 2026 | NULL | NULL | 20261215 | NULL | NULL | 0 | NULL | NULL | 0 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | 175000.0 | 0 | IRR | 175000.0 | 0 | 1 | 20261215 | NULL | 20261215 | مپنا — شیرهای قطع اضطراری | مذاکره نهایی قیمت. نیاز به تطبیق با پیشنهاد رقیب KSB. | valve | NULL | 1
 
 
 ====================================================================================================
@@ -2903,7 +2913,7 @@ SAMPLE ROWS (First 3 records)
 ====================================================================================================
 TABLE: dbo.t_EngineeringDocument
 ====================================================================================================
-Total Rows: 22
+Total Rows: 23
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -3432,7 +3442,7 @@ EscalationID | EscalationCode | EscalationName | EntityType | TriggerCondition |
 ====================================================================================================
 TABLE: dbo.t_EtlRunLog
 ====================================================================================================
-Total Rows: 6
+Total Rows: 18
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -3649,6 +3659,99 @@ ProductId | Qty | Version | Timestamp | GregorianDate | DateKey
 VALVE-500-CTRL | 5 | V1 | 2024-01-15 | 2024-05-01 | 20240501
 VALVE-500-CTRL | 8 | V1 | 2024-01-15 | 2024-06-01 | 20240601
 VALVE-300-BALL | 10 | V1 | 2024-01-15 | 2024-05-01 | 20240501
+
+
+====================================================================================================
+TABLE: dbo.t_ForecastScenarioOpportunities
+====================================================================================================
+Total Rows: 12
+
+COLUMNS
+----------------------------------------------------------------------------------------------------
+Name | Type | Nullable | MaxLength | Precision | Scale | Default
+----------------------------------------------------------------------------------------------------
+ID                             | int             | NO       | NULL      | 10        | 0     | NULL
+ScenarioID                     | nvarchar        | NO       | 50        | NULL      | NULL  | NULL
+OpportunityID                  | nvarchar        | NO       | 50        | NULL      | NULL  | NULL
+ProbabilityOverride            | int             | YES      | NULL      | 10        | 0     | NULL
+Included                       | bit             | NO       | NULL      | NULL      | NULL  | ((1))
+TenantID                       | int             | NO       | NULL      | 10        | 0     | NULL
+
+PRIMARY KEYS
+----------------------------------------------------------------------------------------------------
+  ID
+
+FOREIGN KEYS
+----------------------------------------------------------------------------------------------------
+  (No foreign keys)
+
+INDEXES
+----------------------------------------------------------------------------------------------------
+  PK__t_Foreca__3214EC27D220CCB6 UNIQUE (PRIMARY KEY): ID
+  IX_FCSO_Scenario: ScenarioID, OpportunityID
+
+TRIGGERS
+----------------------------------------------------------------------------------------------------
+  (No triggers)
+
+SAMPLE ROWS (First 3 records)
+----------------------------------------------------------------------------------------------------
+ID | ScenarioID | OpportunityID | ProbabilityOverride | Included | TenantID
+----------------------------------------------------------------------------------------------------
+1 | FC-PIPELINE-ALL | 6C87154C-7EE4-4D3E-A847-CEDE5D9C1767 | NULL | True | 9
+2 | FC-PIPELINE-ALL | 7EF0637A-0404-4290-B668-A406EA8BABAE | NULL | True | 9
+3 | FC-PIPELINE-ALL | OPP-SOLAR-001 | NULL | True | 9
+
+
+====================================================================================================
+TABLE: dbo.t_ForecastScenarios
+====================================================================================================
+Total Rows: 4
+
+COLUMNS
+----------------------------------------------------------------------------------------------------
+Name | Type | Nullable | MaxLength | Precision | Scale | Default
+----------------------------------------------------------------------------------------------------
+ScenarioID                     | nvarchar        | NO       | 50        | NULL      | NULL  | NULL
+ScenarioName                   | nvarchar        | NO       | 200       | NULL      | NULL  | NULL
+ScenarioNameLocal              | nvarchar        | YES      | 200       | NULL      | NULL  | NULL
+Description                    | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
+ScenarioType                   | nvarchar        | NO       | 30        | NULL      | NULL  | ('Pipeline')
+StageFilter                    | nvarchar        | YES      | 200       | NULL      | NULL  | NULL
+MinProbability                 | int             | NO       | NULL      | 10        | 0     | ((0))
+ProbabilityMode                | nvarchar        | NO       | 20        | NULL      | NULL  | ('Opportunity')
+UniformProbability             | int             | YES      | NULL      | 10        | 0     | NULL
+Status                         | nvarchar        | NO       | 20        | NULL      | NULL  | ('Draft')
+IsDefault                      | bit             | NO       | NULL      | NULL      | NULL  | ((0))
+TenantID                       | int             | NO       | NULL      | 10        | 0     | NULL
+CreatedBy                      | nvarchar        | YES      | 50        | NULL      | NULL  | NULL
+CreatedAt                      | datetime2       | NO       | NULL      | NULL      | NULL  | (sysdatetime())
+UpdatedAt                      | datetime2       | YES      | NULL      | NULL      | NULL  | NULL
+
+PRIMARY KEYS
+----------------------------------------------------------------------------------------------------
+  ScenarioID
+
+FOREIGN KEYS
+----------------------------------------------------------------------------------------------------
+  (No foreign keys)
+
+INDEXES
+----------------------------------------------------------------------------------------------------
+  PK__t_Foreca__0DF6D1A3FA506F58 UNIQUE (PRIMARY KEY): ScenarioID
+  IX_FCS_Tenant: TenantID, Status
+
+TRIGGERS
+----------------------------------------------------------------------------------------------------
+  (No triggers)
+
+SAMPLE ROWS (First 3 records)
+----------------------------------------------------------------------------------------------------
+ScenarioID | ScenarioName | ScenarioNameLocal | Description | ScenarioType | StageFilter | MinProbability | ProbabilityMode | UniformProbability | Status | IsDefault | TenantID | CreatedBy | CreatedAt | UpdatedAt
+----------------------------------------------------------------------------------------------------
+FC-A32D4641 | Test Scenario | NULL |  | Pipeline | NULL | 0 | Opportunity | NULL | Draft | False | 1 | 1 | 2026-12-17 15:32:01.1332422 | NULL
+FC-AGGRESSIVE | Aggressive (Full Demand) | تهاجمی | Every opportunity at 100% — what if all pipeline closes. | Pipeline | NULL | 0 | Uniform | 100 | Active | False | 9 | SEED | 2026-12-14 22:23:39.4518478 | NULL
+FC-CONSERVATIVE | Conservative (Negotiation+) | محافظه‌کارانه | Only opportunities in Negotiation or later with probability >= 60%. | Conservative | Negotiation | 60 | Opportunity | NULL | Active | False | 9 | SEED | 2026-12-14 22:23:39.4508372 | NULL
 
 
 ====================================================================================================
@@ -4254,7 +4357,7 @@ MPSID | ProductID | PeriodStartDateKey | PeriodEndDateKey | ForecastQuantity | C
 ====================================================================================================
 TABLE: dbo.t_MRPExceptions
 ====================================================================================================
-Total Rows: 534
+Total Rows: 513
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -4292,15 +4395,15 @@ SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
 PlanningNumber | ProductID | MessageType | Details | RunDate | IsSimulation | Priority | GregorianDate | DateKey | Status | DetailsLocal
 ----------------------------------------------------------------------------------------------------
-MRP-20260504213853 | VALVE-300-BALL | Shortage | Shortage of 5 units on 20240515 | 2026-05-04 21:38:57 | NULL | 2 | NULL | 20240515 | Open | NULL
-MRP-20260504213853 | VALVE-BODY-300 | Shortage | Shortage of 3.0 units on 20240515 | 2026-05-04 21:38:57 | NULL | 2 | NULL | 20240515 | Open | NULL
-MRP-20260504213853 | ACTUATOR-ELEC | Shortage | Shortage of 10.0 units on 20240430 | 2026-05-04 21:38:57 | NULL | 2 | NULL | 20240430 | Open | NULL
+SIM-20261217153232 | ACTUATOR-ELEC | Shortage | Shortage of 5.00 units on 20260601 | 2026-12-17 15:32:34 | NULL | 2 | NULL | 20260601 | Open | NULL
+SIM-20261218171120 | PRT-PV-550 | Shortage | Shortage of 90.00 units on 20270215 (POH before replenishment: -80.00, safety: 10.0) | 2026-12-18 17:11:21 | NULL | 2 | NULL | 20270215 | Open | NULL
+MRP-20261219062557 | PRT-PV-550 | PastDue | Release date 20261202 is in the past for req on 20270215 | 2026-12-19 06:25:57 | NULL | 1 | NULL | 20270215 | Open | NULL
 
 
 ====================================================================================================
 TABLE: dbo.t_MRPPegging
 ====================================================================================================
-Total Rows: 192
+Total Rows: 251
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -4341,21 +4444,20 @@ SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
 PeggingID | RunID | PlannedOrderID | ProductID | DateKey | BOMLevel | SourceSOID | SourceProjectID | Quantity | TenantID | CreatedAt
 ----------------------------------------------------------------------------------------------------
-29 | SIM-001 | NULL | PRT-PV-550 | 20270603 | 0 | SO-0001 | PRJ-SOLAR-01 | 600.0000 | 9 | 2026-12-12 11:44:32.4085989
-30 | SIM-001 | NULL | PRT-SRV-ENG | 20270102 | 0 | SO-0006 | NULL | 200.0000 | 9 | 2026-12-12 11:44:32.4153300
-31 | SIM-001 | NULL | PRT-PV-450 | 20270314 | 0 | SO-0007 | PRJ-SOLAR-01 | 150.0000 | 9 | 2026-12-12 11:44:32.4188780
+33 | TEST-001 | NULL | PRT-PV-550 | 20270603 | 0 | SO-0001 | PRJ-SOLAR-01 | 600.0000 | 9 | 2026-12-12 12:12:19.2284891
+34 | TEST-001 | NULL | PRT-SRV-ENG | 20270102 | 0 | SO-0006 | NULL | 200.0000 | 9 | 2026-12-12 12:12:19.2327312
+35 | TEST-001 | NULL | PRT-PV-450 | 20270314 | 0 | SO-0007 | PRJ-SOLAR-01 | 150.0000 | 9 | 2026-12-12 12:12:19.2337954
 
 
 ====================================================================================================
 TABLE: dbo.t_MRPRunResults
 ====================================================================================================
-Total Rows: 521
+Total Rows: 195
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
 Name | Type | Nullable | MaxLength | Precision | Scale | Default
 ----------------------------------------------------------------------------------------------------
-rowid                          | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 RunID                          | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 ProductID                      | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 DateKey                        | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
@@ -4382,6 +4484,11 @@ Currency                       | nvarchar        | YES      | 10        | NULL  
 UnitPrice                      | decimal         | YES      | NULL      | 18        | 4     | NULL
 FXRate                         | decimal         | YES      | NULL      | 18        | 6     | NULL
 IsSimulation                   | bit             | YES      | NULL      | NULL      | NULL  | ((0))
+rowid                          | int             | NO       | NULL      | 10        | 0     | NULL
+IsOverridden                   | bit             | NO       | NULL      | NULL      | NULL  | ((0))
+OverrideReason                 | nvarchar        | YES      | 500       | NULL      | NULL  | NULL
+OverriddenBy                   | nvarchar        | YES      | 50        | NULL      | NULL  | NULL
+OverriddenAt                   | datetime2       | YES      | NULL      | NULL      | NULL  | NULL
 
 PRIMARY KEYS
 ----------------------------------------------------------------------------------------------------
@@ -4401,11 +4508,11 @@ TRIGGERS
 
 SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
-rowid | RunID | ProductID | DateKey | GrossRequirements | ScheduledReceipts | ProjectedOnHand | NetRequirements | PlannedOrderReceipts | PlannedOrderReleases | OrderType | IsFirm | ParentOrderID | created_at | InventoryValue | IsFirmed | FirmedBy | FirmedDate | ReleaseDateKey | GrossRequirement | BOMLevel | SourceSOID | SourceProjectID | Currency | UnitPrice | FXRate | IsSimulation
+RunID | ProductID | DateKey | GrossRequirements | ScheduledReceipts | ProjectedOnHand | NetRequirements | PlannedOrderReceipts | PlannedOrderReleases | OrderType | IsFirm | ParentOrderID | created_at | InventoryValue | IsFirmed | FirmedBy | FirmedDate | ReleaseDateKey | GrossRequirement | BOMLevel | SourceSOID | SourceProjectID | Currency | UnitPrice | FXRate | IsSimulation | rowid | IsOverridden | OverrideReason | OverriddenBy | OverriddenAt
 ----------------------------------------------------------------------------------------------------
-40 | MRP-20260504215042 | BALL-300 | 20240515 | 0 | 0 | 0 | 0 | 5 | 5 | Manufacturing | 0 | NULL | 2026-05-04 18:20:45 | NULL | 0 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL
-119 | MRP-20260830143401 | PROBE-CABLE | 20240530 | 0 | 0 | 0 | 0 | 50 | 50 | Purchase | 0 | NULL | 2026-08-30 11:04:04 | NULL | 0 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL
-196 | MRP-20260830143445 | TABLE-BRACE-01 | 20240520 | 0 | 0 | 0 | 0 | 50 | 50 | Manufacturing | 0 | NULL | 2026-08-30 11:04:49 | NULL | 0 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL
+SIM-20261217153232 | VALVE-500-CTRL | 20240315 | NULL | NULL | NULL | NULL | 7.0 | 7.0 | Manufacturing | NULL | NULL | NULL | NULL | NULL | NULL | NULL | 20240214 | 7.0000 | 0 | NULL | NULL | NULL | NULL | NULL | True | 1 | False | NULL | NULL | NULL
+SIM-20261217153232 | VALVE-500-CTRL | 20240430 | NULL | NULL | NULL | NULL | 10.0 | 10.0 | Manufacturing | NULL | NULL | NULL | NULL | NULL | NULL | NULL | 20240331 | 10.0000 | 0 | NULL | NULL | NULL | NULL | NULL | True | 2 | False | NULL | NULL | NULL
+SIM-20261217153232 | VALVE-500-CTRL | 20250615 | NULL | NULL | NULL | NULL | 20.0 | 20.0 | Manufacturing | NULL | NULL | NULL | NULL | NULL | NULL | NULL | 20250516 | 20.0000 | 0 | NULL | NULL | NULL | NULL | NULL | True | 3 | False | NULL | NULL | NULL
 
 
 ====================================================================================================
@@ -4568,6 +4675,7 @@ CurrencyCode                   | nvarchar        | NO       | 3         | NULL  
 AmountForeign                  | decimal         | YES      | NULL      | 18        | 4     | NULL
 ExchangeRate                   | decimal         | NO       | NULL      | 18        | 6     | ((1))
 RateType                       | nvarchar        | YES      | 20        | NULL      | NULL  | NULL
+OpportunityNameLocal           | nvarchar        | YES      | 200       | NULL      | NULL  | NULL
 
 PRIMARY KEYS
 ----------------------------------------------------------------------------------------------------
@@ -4590,11 +4698,11 @@ TRIGGERS
 
 SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
-OpportunityID | OpportunityName | CustomerID | ProjectID | Value | Probability | Status | ExpectedCloseDateKey | Stage | WinLossReason | CreatedBy | CreatedDateKey | ContactPerson | ContactEmail | ContactPhone | AssignedToUserID | ModifiedDateKey | ModifiedBy | Notes | DemoIndustryCode | NotesFa | WinLossReasonFa | ContactPersonFa | IsActive | OpportunityNameFa | TenantID | DealSizeValue | DealSizeUnit | CurrencyCode | AmountForeign | ExchangeRate | RateType
+OpportunityID | OpportunityName | CustomerID | ProjectID | Value | Probability | Status | ExpectedCloseDateKey | Stage | WinLossReason | CreatedBy | CreatedDateKey | ContactPerson | ContactEmail | ContactPhone | AssignedToUserID | ModifiedDateKey | ModifiedBy | Notes | DemoIndustryCode | NotesFa | WinLossReasonFa | ContactPersonFa | IsActive | OpportunityNameFa | TenantID | DealSizeValue | DealSizeUnit | CurrencyCode | AmountForeign | ExchangeRate | RateType | OpportunityNameLocal
 ----------------------------------------------------------------------------------------------------
-1 | South Pars Gas Field Phase 12 Control Valves | CUST-001 | NULL | 450000 | 20 | Open | 20260315 | Prospecting | NULL | 1 | 20251201 | Mohammad Rezaei | m.rezaei@nico.ir | +98 21 1234 5678 | 3 | 20251201 | 1 | Initial contact made. Need 25 units of 500mm control valves for gas compression stations. | valve | تماس اولیه برقرار شد. نیاز به ۲۵ دستگاه شیر کنترلی ۵۰۰ میلی‌متری برای ایستگاه‌های کمپرسور گاز. | NULL | NULL | 1 | پروژه تعویض شیرآلات | 1 | NULL | NULL | IRR | 450000.0000 | 1.000000 | HISTORICAL
-10 | MAPNA Maintenance Spare Parts | CUST-002 | NULL | 45000 | 100 | Closed Won | 20251030 | Closed Won | Long term relationship and quality | 2 | 20250515 | Ali Karimi | a.karimi@mapna.com | +98 21 8765 4321 | 5 | 20251101 | 2 | Regular maintenance order for spare valve parts. | valve | سفارش نگهداری دوره‌ای قطعات یدکی شیر. | NULL | NULL | 1 | قطعات یدکی نگهداری مپنا | 1 | NULL | NULL | IRR | 45000.0000 | 1.000000 | HISTORICAL
-11 | Khuzestan Steel - Emergency Order | CUST-003 | NULL | 67000 | 100 | Closed Won | 20251010 | Closed Won | Quick delivery time (15 days) | 3 | 20250620 | Reza Esfahani | r.esfahani@ksc.ir | +98 61 1234 7890 | 4 | 20251012 | 3 | Urgent order for 10 units of 300mm ball valves. | valve | سفارش فوری ۱۰ دستگاه شیر توپی ۳۰۰ میلی‌متری. | NULL | NULL | 1 | فولاد خوزستان — سفارش فوری | 1 | NULL | NULL | IRR | 67000.0000 | 1.000000 | HISTORICAL
+1 | South Pars Gas Field Phase 12 Control Valves | CUST-001 | PRJ-B01A30311542 | 450000 | 100 | Closed Won | 20260315 | Closed Won | NULL | 1 | 20251201 | Mohammad Rezaei | m.rezaei@nico.ir | +98 21 1234 5678 | 3 | 20261215 | 1 | Initial contact made. Need 25 units of 500mm control valves for gas compression stations. | valve | تماس اولیه برقرار شد. نیاز به ۲۵ دستگاه شیر کنترلی ۵۰۰ میلی‌متری برای ایستگاه‌های کمپرسور گاز. | NULL | NULL | 1 | پروژه تعویض شیرآلات | 1 | NULL | NULL | IRR | 450000.0000 | 1.000000 | HISTORICAL | NULL
+10 | MAPNA Maintenance Spare Parts | CUST-002 | NULL | 45000 | 100 | Closed Won | 20251030 | Closed Won | Long term relationship and quality | 2 | 20250515 | Ali Karimi | a.karimi@mapna.com | +98 21 8765 4321 | 5 | 20251101 | 2 | Regular maintenance order for spare valve parts. | valve | سفارش نگهداری دوره‌ای قطعات یدکی شیر. | NULL | NULL | 1 | قطعات یدکی نگهداری مپنا | 1 | NULL | NULL | IRR | 45000.0000 | 1.000000 | HISTORICAL | NULL
+11 | Khuzestan Steel - Emergency Order | CUST-003 | NULL | 67000 | 100 | Closed Won | 20251010 | Closed Won | Quick delivery time (15 days) | 3 | 20250620 | Reza Esfahani | r.esfahani@ksc.ir | +98 61 1234 7890 | 4 | 20251012 | 3 | Urgent order for 10 units of 300mm ball valves. | valve | سفارش فوری ۱۰ دستگاه شیر توپی ۳۰۰ میلی‌متری. | NULL | NULL | 1 | فولاد خوزستان — سفارش فوری | 1 | NULL | NULL | IRR | 67000.0000 | 1.000000 | HISTORICAL | NULL
 
 
 ====================================================================================================
@@ -4622,6 +4730,7 @@ SubjectFa                      | nvarchar        | YES      | -1        | NULL  
 NotesFa                        | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 DemoIndustryCode               | nvarchar        | YES      | 50        | NULL      | NULL  | NULL
 TenantID                       | int             | NO       | NULL      | 10        | 0     | NULL
+ProjectID                      | nvarchar        | YES      | 50        | NULL      | NULL  | NULL
 
 PRIMARY KEYS
 ----------------------------------------------------------------------------------------------------
@@ -4643,11 +4752,11 @@ TRIGGERS
 
 SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
-ActivityID | OpportunityID | ActivityType | Subject | Notes | ActivityDateKey | CreatedBy | ModifiedDateKey | ModifiedBy | ReminderDateKey | SubjectLocal | NotesLocal | SubjectFa | NotesFa | DemoIndustryCode | TenantID
+ActivityID | OpportunityID | ActivityType | Subject | Notes | ActivityDateKey | CreatedBy | ModifiedDateKey | ModifiedBy | ReminderDateKey | SubjectLocal | NotesLocal | SubjectFa | NotesFa | DemoIndustryCode | TenantID | ProjectID
 ----------------------------------------------------------------------------------------------------
-0043E5D4-0B1C-4411-A40A-4CF874C16355 | OPP-SOLAR-001 | Call | Initial discovery call — Shiraz Solar Farm | Spoke with the project manager. 200kW ground-mounted system planned for Q2 2026. Interested in mono PERC panels + string inverters. Requested preliminary pricing by end of month. | 20260912 | 4D4DC904-E46D-4275-AED1-39D54754EF79 | NULL | NULL | NULL | NULL | NULL | تماس اولیه کشف نیاز — مزرعه خورشیدی شیراز | گفتگو با مدیر پروژه. سیستم زمینی ۲۰۰ کیلوواتی برای فصل دوم ۲۰۲۶ برنامه‌ریزی شده. علاقه‌مند به پنل‌های مونو PERC و اینورترهای استرینگ. درخواست قیمت اولیه تا پایان ماه. | NULL | 9
-0531B17C-0D92-47DF-A548-AD26E128EC58 | NULL | Call | Call — Machine Sazi | No one answered. Second number 0261-34921620. | 20261011 | 1 | 20261011 | 1 | NULL | Call — Machine Sazi | No one answered. Second number 0261-34921620. | تماس — ماشین سازی | کسی پاسخ نداد. شماره دوم: ۰۲۶۱-۳۴۹۲۱۶۲۰. | NULL | 6
-05C6B520-C33B-4140-ABD8-2E8E083BE05D | NULL | Meeting | misc | Also garmafar@yahoo.com | 20261010 | 1 | 20261010 | 1 | NULL | misc | Also garmafar@yahoo.com | تماس اولیه از طریق کارت ویزیت | همچنین garmafar@yahoo.com | NULL | 6
+0043E5D4-0B1C-4411-A40A-4CF874C16355 | OPP-SOLAR-001 | Call | Initial discovery call — Shiraz Solar Farm | Spoke with the project manager. 200kW ground-mounted system planned for Q2 2026. Interested in mono PERC panels + string inverters. Requested preliminary pricing by end of month. | 20260912 | 4D4DC904-E46D-4275-AED1-39D54754EF79 | NULL | NULL | NULL | NULL | NULL | تماس اولیه کشف نیاز — مزرعه خورشیدی شیراز | گفتگو با مدیر پروژه. سیستم زمینی ۲۰۰ کیلوواتی برای فصل دوم ۲۰۲۶ برنامه‌ریزی شده. علاقه‌مند به پنل‌های مونو PERC و اینورترهای استرینگ. درخواست قیمت اولیه تا پایان ماه. | NULL | 9 | NULL
+0531B17C-0D92-47DF-A548-AD26E128EC58 | NULL | Call | Call — Machine Sazi | No one answered. Second number 0261-34921620. | 20261011 | 1 | 20261011 | 1 | NULL | Call — Machine Sazi | No one answered. Second number 0261-34921620. | تماس — ماشین سازی | کسی پاسخ نداد. شماره دوم: ۰۲۶۱-۳۴۹۲۱۶۲۰. | NULL | 6 | NULL
+05C6B520-C33B-4140-ABD8-2E8E083BE05D | NULL | Meeting | misc | Also garmafar@yahoo.com | 20261010 | 1 | 20261010 | 1 | NULL | misc | Also garmafar@yahoo.com | تماس اولیه از طریق کارت ویزیت | همچنین garmafar@yahoo.com | NULL | 6 | NULL
 
 
 ====================================================================================================
@@ -4664,6 +4773,7 @@ OpportunityID                  | nvarchar        | NO       | 50        | NULL  
 ContactID                      | nvarchar        | NO       | 50        | NULL      | NULL  | NULL
 Role                           | nvarchar        | YES      | 50        | NULL      | NULL  | NULL
 IsPrimary                      | nvarchar        | YES      | 5         | NULL      | NULL  | NULL
+ProjectID                      | nvarchar        | YES      | 50        | NULL      | NULL  | NULL
 
 PRIMARY KEYS
 ----------------------------------------------------------------------------------------------------
@@ -4683,11 +4793,11 @@ TRIGGERS
 
 SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
-LinkID | OpportunityID | ContactID | Role | IsPrimary
+LinkID | OpportunityID | ContactID | Role | IsPrimary | ProjectID
 ----------------------------------------------------------------------------------------------------
-31FE76A7-472A-4726-8CF3-CB1FBD36B52E | OPP-SOLAR-002 | CONT-SOLAR-005 | Technical | 0
-3E194E28-FEC3-487A-9C34-4072064FE3E6 | OPP-SOLAR-002 | CONT-SOLAR-002 | Influencer | 0
-61EAE4D5-F1FC-4B03-BA42-6DC0E498472D | OPP-SOLAR-002 | CONT-SOLAR-004 | DecisionMaker | 1
+31FE76A7-472A-4726-8CF3-CB1FBD36B52E | OPP-SOLAR-002 | CONT-SOLAR-005 | Technical | 0 | NULL
+3E194E28-FEC3-487A-9C34-4072064FE3E6 | OPP-SOLAR-002 | CONT-SOLAR-002 | Influencer | 0 | NULL
+61EAE4D5-F1FC-4B03-BA42-6DC0E498472D | OPP-SOLAR-002 | CONT-SOLAR-004 | DecisionMaker | 1 | NULL
 
 
 ====================================================================================================
@@ -4769,6 +4879,7 @@ CreatedBy                      | nvarchar        | YES      | 50        | NULL  
 SubjectFa                      | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 NotesFa                        | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 TenantID                       | int             | NO       | NULL      | 10        | 0     | NULL
+ProjectID                      | nvarchar        | YES      | 50        | NULL      | NULL  | NULL
 
 PRIMARY KEYS
 ----------------------------------------------------------------------------------------------------
@@ -4788,11 +4899,11 @@ TRIGGERS
 
 SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
-TaskID | OpportunityID | ContactID | Subject | Notes | DueDateKey | Priority | Status | AssignedToUserID | CompletedDateKey | DemoIndustryCode | CreatedDateKey | CreatedBy | SubjectFa | NotesFa | TenantID
+TaskID | OpportunityID | ContactID | Subject | Notes | DueDateKey | Priority | Status | AssignedToUserID | CompletedDateKey | DemoIndustryCode | CreatedDateKey | CreatedBy | SubjectFa | NotesFa | TenantID | ProjectID
 ----------------------------------------------------------------------------------------------------
-176CAE2E-EE46-4FBB-B03C-EB70EC837D8E | OPP-SOLAR-002 | NULL | Schedule site handover walkthrough with client | Once contract is signed, coordinate a joint site walkthrough. Bring: measuring equipment, soil report, string layout drawing. Client wants their operations manager present. | 20261218 | Low | Open | 4D4DC904-E46D-4275-AED1-39D54754EF79 | NULL | NULL | 20261206 | 4D4DC904-E46D-4275-AED1-39D54754EF79 | هماهنگی بازدید تحویل محل با مشتری | پس از امضای قرارداد، بازدید مشترک از محل را هماهنگ کنید. همراه ببرید: تجهیزات اندازه‌گیری، گزارش خاک، نقشه چیدمان استرینگ. مشتری می‌خواهد مدیر عملیاتشان حضور داشته باشد. | 9
-1F514FA7-0B4D-49D4-8256-C49F04EA6BF3 | 16 | CONT-DELVAR-JABARI | Send company profile | Share capability statement and past project references. | 20261017 | Low | Done | 14 | NULL | personal | 20261013 | 14 | ارسال پروفایل شرکت | ارسال معرفی توانمندی‌ها و نمونه‌پروژه‌های گذشته. | 6
-21A801CF-28AD-4EE0-830E-55FAE57D3CEA | OPP-SOLAR-002 | NULL | Send signed contract for counter-signature | Sent the contract signed by our CEO to client for counter-signature. Tracked delivery via DHL. Client confirmed receipt by email. | 20261202 | High | Done | 4D4DC904-E46D-4275-AED1-39D54754EF79 | 20261203 | NULL | 20261206 | 4D4DC904-E46D-4275-AED1-39D54754EF79 | ارسال قرارداد امضاشده برای امضای طرف مقابل | قرارداد امضاشده توسط مدیرعامل ما برای امضای طرف مقابل ارسال شد. پیگیری تحویل از طریق DHL. مشتری دریافت را از طریق ایمیل تأیید کرد. | 9
+176CAE2E-EE46-4FBB-B03C-EB70EC837D8E | OPP-SOLAR-002 | NULL | Schedule site handover walkthrough with client | Once contract is signed, coordinate a joint site walkthrough. Bring: measuring equipment, soil report, string layout drawing. Client wants their operations manager present. | 20261218 | Low | Open | 4D4DC904-E46D-4275-AED1-39D54754EF79 | NULL | NULL | 20261206 | 4D4DC904-E46D-4275-AED1-39D54754EF79 | هماهنگی بازدید تحویل محل با مشتری | پس از امضای قرارداد، بازدید مشترک از محل را هماهنگ کنید. همراه ببرید: تجهیزات اندازه‌گیری، گزارش خاک، نقشه چیدمان استرینگ. مشتری می‌خواهد مدیر عملیاتشان حضور داشته باشد. | 9 | NULL
+1F514FA7-0B4D-49D4-8256-C49F04EA6BF3 | 16 | CONT-DELVAR-JABARI | Send company profile | Share capability statement and past project references. | 20261017 | Low | Done | 14 | NULL | personal | 20261013 | 14 | ارسال پروفایل شرکت | ارسال معرفی توانمندی‌ها و نمونه‌پروژه‌های گذشته. | 6 | NULL
+21A801CF-28AD-4EE0-830E-55FAE57D3CEA | OPP-SOLAR-002 | NULL | Send signed contract for counter-signature | Sent the contract signed by our CEO to client for counter-signature. Tracked delivery via DHL. Client confirmed receipt by email. | 20261202 | High | Done | 4D4DC904-E46D-4275-AED1-39D54754EF79 | 20261203 | NULL | 20261206 | 4D4DC904-E46D-4275-AED1-39D54754EF79 | ارسال قرارداد امضاشده برای امضای طرف مقابل | قرارداد امضاشده توسط مدیرعامل ما برای امضای طرف مقابل ارسال شد. پیگیری تحویل از طریق DHL. مشتری دریافت را از طریق ایمیل تأیید کرد. | 9 | NULL
 
 
 ====================================================================================================
@@ -4940,7 +5051,7 @@ PermissionID | PermissionCode | Module | PermissionName | Description | Category
 ====================================================================================================
 TABLE: dbo.t_PlanningRuns
 ====================================================================================================
-Total Rows: 42
+Total Rows: 28
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -4972,6 +5083,8 @@ Mode                           | nvarchar        | YES      | 20        | NULL  
 SourceMode                     | nvarchar        | YES      | 30        | NULL      | NULL  | ('own_tables')
 HorizonDays                    | int             | YES      | NULL      | 10        | 0     | NULL
 TenantID                       | int             | YES      | NULL      | 10        | 0     | NULL
+ForecastScenarioID             | nvarchar        | YES      | 50        | NULL      | NULL  | NULL
+BaselineRunID                  | nvarchar        | YES      | 50        | NULL      | NULL  | NULL
 
 PRIMARY KEYS
 ----------------------------------------------------------------------------------------------------
@@ -4991,17 +5104,17 @@ TRIGGERS
 
 SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
-PlanningNumber | RunDate | IsSimulation | Priority | Description | PlanningHorizonDays | PlanningStartDateKey | PlanningEndDateKey | DemandSources | SupplySources | IncludeCapacityCheck | SelectedPlannedReceipts | SelectedDemandSources | SelectedSupplySources | SelectedSalesOrders | SelectedForecasts | SelectedPurchaseOrders | SelectedProductionOrders | Status | CreatedBy | ApprovedBy | DescriptionLocal | Mode | SourceMode | HorizonDays | TenantID
+PlanningNumber | RunDate | IsSimulation | Priority | Description | PlanningHorizonDays | PlanningStartDateKey | PlanningEndDateKey | DemandSources | SupplySources | IncludeCapacityCheck | SelectedPlannedReceipts | SelectedDemandSources | SelectedSupplySources | SelectedSalesOrders | SelectedForecasts | SelectedPurchaseOrders | SelectedProductionOrders | Status | CreatedBy | ApprovedBy | DescriptionLocal | Mode | SourceMode | HorizonDays | TenantID | ForecastScenarioID | BaselineRunID
 ----------------------------------------------------------------------------------------------------
-PLAN-2401 | 2024-01-20 | 0 | NULL | Q1 2024 Production Plan | 90 | 20240120 | 20240420 | NULL | NULL | 0 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | Approved | 2 | NULL | NULL | NULL | NULL | NULL | 1
-20260222060317 | 2026-02-22 06:03:17 | NULL | NULL | MRP Run - 2026-02-22 06:02:21 | 90 | 20250101 | NULL | NULL | NULL | 0 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | Pending | 1 | NULL | NULL | NULL | NULL | NULL | 1
-20260222221841 | 2026-02-22 22:18:41 | NULL | NULL | MRP Run - 2026-02-22 22:18:23 | 90 | 20250101 | NULL | NULL | NULL | 0 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | Pending | 1 | NULL | NULL | NULL | NULL | NULL | 1
+PLAN-2401 | 2024-01-20 | 0 | NULL | Q1 2024 Production Plan | 90 | 20240120 | 20240420 | NULL | NULL | 0 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | Approved | 2 | NULL | NULL | NULL | NULL | NULL | 1 | NULL | NULL
+20260222060317 | 2026-02-22 06:03:17 | NULL | NULL | MRP Run - 2026-02-22 06:02:21 | 90 | 20250101 | NULL | NULL | NULL | 0 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | Pending | 1 | NULL | NULL | NULL | NULL | NULL | 1 | NULL | NULL
+20260222221841 | 2026-02-22 22:18:41 | NULL | NULL | MRP Run - 2026-02-22 22:18:23 | 90 | 20250101 | NULL | NULL | NULL | 0 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | Pending | 1 | NULL | NULL | NULL | NULL | NULL | 1 | NULL | NULL
 
 
 ====================================================================================================
 TABLE: dbo.t_Product
 ====================================================================================================
-Total Rows: 307
+Total Rows: 316
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -5026,7 +5139,7 @@ modified_by                    | nvarchar        | YES      | -1        | NULL  
 descKorean                     | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 PlanningTimeFenceDays          | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 DemandTimeFenceDays            | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
-StandardCost                   | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
+StandardCost                   | decimal         | YES      | NULL      | 18        | 4     | NULL
 ScrapFactor                    | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 PlanningPriority               | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 ManufacturingType              | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
@@ -5080,9 +5193,9 @@ SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
 ProductId | LeadTime | MinOrderQty | SafetyStock | LotSizeIncrement | FixedOrderQty | ProcurementType | BatchSize | IsManufactured | UOM | descEnglish | descFarsi | TechnicalDrawing | created_at | updated_at | modified_by | descKorean | PlanningTimeFenceDays | DemandTimeFenceDays | StandardCost | ScrapFactor | PlanningPriority | ManufacturingType | DefaultWarehouseID | CostingMethod | Currency | CriticalQualityPoints | ThumbnailImage | CategoryColor | QuickNotes | PrimaryDrawingID | TechnicalDocumentID | AssemblyInstructionsID | DefaultQualityTemplateID | QualityRiskLevel | ProductNameLocal | WarrantyMonths | IsEngineeringItem | StandardLaborHours | StandardOverheadPercent | QualityCriticality | InspectionRequired | DefaultSupplierID | ProductCategoryCode | IsConfigurable | SubcontractorServiceTypeID | ProcurementLeadTimeDays | DemoIndustryCode | QuickNotesLocal | CriticalQualityPointsLocal | TenantID | RahkaranPartID
 ----------------------------------------------------------------------------------------------------
-VALVE-300-BALL | 25 | NULL | 2 | NULL | NULL | Manufactured | NULL | 1 | EA | 300mm Ball Valve | شیر توپی ۳۰۰ میلیمتر | NULL | NULL | NULL | NULL | NULL | 0 | 0 | 7800 | 0 | 999 | discrete | MAIN | Standard | USD | NULL | NULL | #4B5563 | NULL | NULL | NULL | NULL | NULL | Medium | NULL | 0 | 0 | 0 | 0 | Standard | 1 | NULL | NULL | 0 | NULL | 0 | valve | NULL | NULL | 1 | NULL
-PK-CAN-20L | 7 | 200 | 1000 | NULL | NULL | Purchased | NULL | 0 | PCS | 20L Printed Can | حلب 20 لیتری چاپی | NULL | NULL | NULL | NULL | NULL | 0 | 0 | 45000 | 0 | 999 | discrete | MAIN | Standard | USD | NULL | NULL | #4B5563 | NULL | NULL | NULL | NULL | NULL | Medium | NULL | 0 | 0 | 0 | 0 | Standard | 1 | NULL | PACK_CAN | 0 | NULL | 0 | paint | NULL | NULL | 5 | NULL
-RM-RW-32 | 20 | 30 | 150 | NULL | NULL | Purchased | NULL | 0 | KG | RW-32 Baked Resin | رزین RW-32 | NULL | NULL | NULL | NULL | NULL | 0 | 0 | 49000 | 0 | 999 | discrete | MAIN | Standard | USD | NULL | NULL | #4B5563 | NULL | NULL | NULL | NULL | NULL | Medium | NULL | 0 | 0 | 0 | 0 | Standard | 1 | NULL | RAW_RESIN | 0 | NULL | 0 | paint | NULL | NULL | 5 | NULL
+VALVE-300-BALL | 25 | NULL | 2 | NULL | NULL | Manufactured | NULL | 1 | EA | 300mm Ball Valve | شیر توپی ۳۰۰ میلیمتر | NULL | NULL | NULL | NULL | NULL | 0 | 0 | 7800.0000 | 0 | 999 | discrete | MAIN | Standard | USD | NULL | NULL | #4B5563 | NULL | NULL | NULL | NULL | NULL | Medium | NULL | 0 | 0 | 0 | 0 | Standard | 1 | NULL | NULL | 0 | NULL | 0 | valve | NULL | NULL | 1 | NULL
+PK-CAN-20L | 7 | 200 | 1000 | NULL | NULL | Purchased | NULL | 0 | PCS | 20L Printed Can | حلب 20 لیتری چاپی | NULL | NULL | NULL | NULL | NULL | 0 | 0 | 45000.0000 | 0 | 999 | discrete | MAIN | Standard | USD | NULL | NULL | #4B5563 | NULL | NULL | NULL | NULL | NULL | Medium | NULL | 0 | 0 | 0 | 0 | Standard | 1 | NULL | PACK_CAN | 0 | NULL | 0 | paint | NULL | NULL | 5 | NULL
+RM-RW-32 | 20 | 30 | 150 | NULL | NULL | Purchased | NULL | 0 | KG | RW-32 Baked Resin | رزین RW-32 | NULL | NULL | NULL | NULL | NULL | 0 | 0 | 49000.0000 | 0 | 999 | discrete | MAIN | Standard | USD | NULL | NULL | #4B5563 | NULL | NULL | NULL | NULL | NULL | Medium | NULL | 0 | 0 | 0 | 0 | Standard | 1 | NULL | RAW_RESIN | 0 | NULL | 0 | paint | NULL | NULL | 5 | NULL
 
 
 ====================================================================================================
@@ -5663,7 +5776,7 @@ CertificateID | ProjectID | CertificateNumber | PeriodStartDateKey | PeriodEndDa
 ====================================================================================================
 TABLE: dbo.t_Project
 ====================================================================================================
-Total Rows: 19
+Total Rows: 21
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -5830,7 +5943,7 @@ ProjectDocumentTypeID | ProjectID | DocumentTypeID | IsRequired | MaxRevisions |
 ====================================================================================================
 TABLE: dbo.t_ProjectFinancials
 ====================================================================================================
-Total Rows: 7
+Total Rows: 9
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -5970,7 +6083,7 @@ MilestoneID | ProjectID | MilestoneName | DueDateKey | CompletionDateKey | Statu
 ====================================================================================================
 TABLE: dbo.t_ProjectProducts
 ====================================================================================================
-Total Rows: 42
+Total Rows: 43
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -6272,7 +6385,7 @@ LineID | ForecastID | ProductID | ProductCategoryID | LineNumber | ExpectedConsu
 
 
 ====================================================================================================
-TABLE: dbo.t_PurchaseOrder
+TABLE: dbo.t_PurchaseOrder_Legacy
 ====================================================================================================
 Total Rows: 7
 
@@ -6322,6 +6435,10 @@ ExpediteNotesLocal             | nvarchar        | YES      | -1        | NULL  
 QualityRequirementsLocal       | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 SupplierQualityResultsLocal    | nvarchar        | YES      | -1        | NULL      | NULL  | NULL
 TenantID                       | int             | NO       | NULL      | 10        | 0     | NULL
+SourceSystem                   | nvarchar        | NO       | 20        | NULL      | NULL  | ('MRP')
+IsExternal                     | bit             | NO       | NULL      | NULL      | NULL  | ((0))
+ExternalRef                    | nvarchar        | YES      | 100       | NULL      | NULL  | NULL
+SyncedAt                       | datetime2       | YES      | NULL      | NULL      | NULL  | NULL
 
 PRIMARY KEYS
 ----------------------------------------------------------------------------------------------------
@@ -6341,11 +6458,11 @@ TRIGGERS
 
 SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
-PurchaseOrderID | ProductID | Qty | Unitprice | Isfirmed | DeliveryDate | SupplierID | Status | GregorianDate | DeliveryDateKey | CreatedBy | ApprovedBy | WorkflowInstanceID | UpdatedDate | ExpectedDeliveryDateKey | PriorityCode | ExpediteNotes | QualityPlanDefinitionID | QualityRequirements | SupplierQualityStatus | SupplierQualityResults | SupplierPortalAccessCode | WorkflowID | WorkflowStatus | CurrentStep | StepDueDateKey | ProjectID | OrderDateKey | OrderSource | Currency | RFQReference | RFQID | QuoteComparison | QualityInspectionRequired | QualityInspectionCompleted | QualityPassed | SubcontractorServiceTypeID | DemoIndustryCode | ExpediteNotesLocal | QualityRequirementsLocal | SupplierQualityResultsLocal | TenantID
+PurchaseOrderID | ProductID | Qty | Unitprice | Isfirmed | DeliveryDate | SupplierID | Status | GregorianDate | DeliveryDateKey | CreatedBy | ApprovedBy | WorkflowInstanceID | UpdatedDate | ExpectedDeliveryDateKey | PriorityCode | ExpediteNotes | QualityPlanDefinitionID | QualityRequirements | SupplierQualityStatus | SupplierQualityResults | SupplierPortalAccessCode | WorkflowID | WorkflowStatus | CurrentStep | StepDueDateKey | ProjectID | OrderDateKey | OrderSource | Currency | RFQReference | RFQID | QuoteComparison | QualityInspectionRequired | QualityInspectionCompleted | QualityPassed | SubcontractorServiceTypeID | DemoIndustryCode | ExpediteNotesLocal | QualityRequirementsLocal | SupplierQualityResultsLocal | TenantID | SourceSystem | IsExternal | ExternalRef | SyncedAt
 ----------------------------------------------------------------------------------------------------
-PO-SUP-001 | VALVE-BODY-500 | 12.0000 | 2500.0000 | 1 | 2024-02-05 | SUPP-002 | Delivered | NULL | 20240205 | NULL | NULL | NULL | NULL | NULL | Normal | NULL | NULL | NULL | Pending | NULL | NULL | NULL | NotStarted | NULL | NULL | NULL | NULL | Manual | IRR | NULL | NULL | NULL | 0 | 0 | 0 | NULL | valve | NULL | NULL | NULL | 1
-PO-SUP-002 | VALVE-BODY-300 | 12.0000 | 1800.0000 | 1 | 2024-02-07 | SUPP-002 | Delivered | NULL | 20240207 | NULL | NULL | NULL | NULL | NULL | Normal | NULL | NULL | NULL | Pending | NULL | NULL | NULL | NotStarted | NULL | NULL | NULL | NULL | Manual | IRR | NULL | NULL | NULL | 0 | 0 | 0 | NULL | valve | NULL | NULL | NULL | 1
-PO-SUP-003 | SEAT-RING | 100.0000 | 85.0000 | 1 | 2024-01-30 | SUPP-003 | Delivered | NULL | 20240130 | NULL | NULL | NULL | NULL | NULL | Normal | NULL | NULL | NULL | Pending | NULL | NULL | NULL | NotStarted | NULL | NULL | NULL | NULL | Manual | IRR | NULL | NULL | NULL | 0 | 0 | 0 | NULL | valve | NULL | NULL | NULL | 1
+PO-SUP-001 | VALVE-BODY-500 | 12.0000 | 2500.0000 | 1 | 2024-02-05 | SUPP-002 | Delivered | NULL | 20240205 | NULL | NULL | NULL | NULL | NULL | Normal | NULL | NULL | NULL | Pending | NULL | NULL | NULL | NotStarted | NULL | NULL | NULL | NULL | Manual | IRR | NULL | NULL | NULL | 0 | 0 | 0 | NULL | valve | NULL | NULL | NULL | 1 | MRP | False | NULL | NULL
+PO-SUP-002 | VALVE-BODY-300 | 12.0000 | 1800.0000 | 1 | 2024-02-07 | SUPP-002 | Delivered | NULL | 20240207 | NULL | NULL | NULL | NULL | NULL | Normal | NULL | NULL | NULL | Pending | NULL | NULL | NULL | NotStarted | NULL | NULL | NULL | NULL | Manual | IRR | NULL | NULL | NULL | 0 | 0 | 0 | NULL | valve | NULL | NULL | NULL | 1 | MRP | False | NULL | NULL
+PO-SUP-003 | SEAT-RING | 100.0000 | 85.0000 | 1 | 2024-01-30 | SUPP-003 | Delivered | NULL | 20240130 | NULL | NULL | NULL | NULL | NULL | Normal | NULL | NULL | NULL | Pending | NULL | NULL | NULL | NotStarted | NULL | NULL | NULL | NULL | Manual | IRR | NULL | NULL | NULL | 0 | 0 | 0 | NULL | valve | NULL | NULL | NULL | 1 | MRP | False | NULL | NULL
 
 
 ====================================================================================================
@@ -6389,6 +6506,109 @@ LineID | PurchaseOrderID | ProductID | Quantity | UnitPrice | ReceivedQuantity |
 1 | PO-SUP-001 | VALVE-BODY-500 | 12.0000 | 2500.0000 | 12.0000 | NULL | 1
 2 | PO-SUP-002 | VALVE-BODY-300 | 12.0000 | 1800.0000 | 0.0000 | NULL | 1
 3 | PO-SUP-003 | SEAT-RING | 100.0000 | 85.0000 | 100.0000 | NULL | 1
+
+
+====================================================================================================
+TABLE: dbo.t_PurchaseOrderHeader
+====================================================================================================
+Total Rows: 7
+
+COLUMNS
+----------------------------------------------------------------------------------------------------
+Name | Type | Nullable | MaxLength | Precision | Scale | Default
+----------------------------------------------------------------------------------------------------
+POHeaderID                     | nvarchar        | NO       | 50        | NULL      | NULL  | NULL
+PONumber                       | nvarchar        | NO       | 50        | NULL      | NULL  | NULL
+SupplierID                     | nvarchar        | YES      | 50        | NULL      | NULL  | NULL
+OrderDateKey                   | int             | YES      | NULL      | 10        | 0     | NULL
+ProjectID                      | nvarchar        | YES      | 50        | NULL      | NULL  | NULL
+Status                         | nvarchar        | YES      | 30        | NULL      | NULL  | NULL
+Currency                       | nvarchar        | YES      | 10        | NULL      | NULL  | NULL
+WorkflowStatus                 | nvarchar        | YES      | 30        | NULL      | NULL  | NULL
+ExpectedDeliveryDateKey        | int             | YES      | NULL      | 10        | 0     | NULL
+CreatedBy                      | nvarchar        | YES      | 50        | NULL      | NULL  | NULL
+UpdatedDate                    | datetime2       | YES      | NULL      | NULL      | NULL  | NULL
+SourceSystem                   | nvarchar        | NO       | 20        | NULL      | NULL  | ('MRP')
+IsExternal                     | bit             | NO       | NULL      | NULL      | NULL  | ((0))
+ExternalRef                    | nvarchar        | YES      | 100       | NULL      | NULL  | NULL
+SyncedAt                       | datetime2       | YES      | NULL      | NULL      | NULL  | NULL
+TenantID                       | int             | NO       | NULL      | 10        | 0     | NULL
+
+PRIMARY KEYS
+----------------------------------------------------------------------------------------------------
+  POHeaderID
+
+FOREIGN KEYS
+----------------------------------------------------------------------------------------------------
+  (No foreign keys)
+
+INDEXES
+----------------------------------------------------------------------------------------------------
+  PK__t_Purcha__7363CCCB1525312D UNIQUE (PRIMARY KEY): POHeaderID
+  IX_POH_Number: PONumber
+  IX_POH_Tenant: TenantID, Status
+
+TRIGGERS
+----------------------------------------------------------------------------------------------------
+  (No triggers)
+
+SAMPLE ROWS (First 3 records)
+----------------------------------------------------------------------------------------------------
+POHeaderID | PONumber | SupplierID | OrderDateKey | ProjectID | Status | Currency | WorkflowStatus | ExpectedDeliveryDateKey | CreatedBy | UpdatedDate | SourceSystem | IsExternal | ExternalRef | SyncedAt | TenantID
+----------------------------------------------------------------------------------------------------
+1CE5C631-332A-401C-8EEF-901E650DD85C | PO-SUP-006 | SUPP-003 | NULL | NULL | Ordered | NULL | NULL | NULL | NULL | NULL | Legacy | False | NULL | NULL | 1
+3F9C04FF-8431-45C5-A141-2A5BD64D7DC1 | PO-SUP-005 | SUPP-003 | NULL | NULL | Delivered | NULL | NULL | NULL | NULL | NULL | Legacy | False | NULL | NULL | 1
+97DDAEB3-9AC8-4BAD-9767-8BE3289B7D96 | PO-SUPP-001 | SUPP-001 | NULL | NULL | Open | NULL | NULL | NULL | NULL | NULL | Legacy | False | NULL | NULL | 1
+
+
+====================================================================================================
+TABLE: dbo.t_PurchaseOrderLine
+====================================================================================================
+Total Rows: 7
+
+COLUMNS
+----------------------------------------------------------------------------------------------------
+Name | Type | Nullable | MaxLength | Precision | Scale | Default
+----------------------------------------------------------------------------------------------------
+POLineID                       | nvarchar        | NO       | 50        | NULL      | NULL  | NULL
+POHeaderID                     | nvarchar        | NO       | 50        | NULL      | NULL  | NULL
+LineNumber                     | int             | YES      | NULL      | 10        | 0     | NULL
+ProductID                      | nvarchar        | NO       | 50        | NULL      | NULL  | NULL
+Quantity                       | decimal         | NO       | NULL      | 18        | 4     | ((0))
+UnitPrice                      | decimal         | NO       | NULL      | 18        | 4     | ((0))
+ReceivedQuantity               | decimal         | NO       | NULL      | 18        | 4     | ((0))
+ExpectedDeliveryDateKey        | int             | YES      | NULL      | 10        | 0     | NULL
+SourceSystem                   | nvarchar        | NO       | 20        | NULL      | NULL  | ('MRP')
+IsExternal                     | bit             | NO       | NULL      | NULL      | NULL  | ((0))
+ExternalRef                    | nvarchar        | YES      | 100       | NULL      | NULL  | NULL
+SyncedAt                       | datetime2       | YES      | NULL      | NULL      | NULL  | NULL
+TenantID                       | int             | NO       | NULL      | 10        | 0     | NULL
+
+PRIMARY KEYS
+----------------------------------------------------------------------------------------------------
+  POLineID
+
+FOREIGN KEYS
+----------------------------------------------------------------------------------------------------
+  (No foreign keys)
+
+INDEXES
+----------------------------------------------------------------------------------------------------
+  PK__t_Purcha__07B9D34207AA9339 UNIQUE (PRIMARY KEY): POLineID
+  IX_POL_Header: POHeaderID
+  IX_POL_Tenant: TenantID
+
+TRIGGERS
+----------------------------------------------------------------------------------------------------
+  (No triggers)
+
+SAMPLE ROWS (First 3 records)
+----------------------------------------------------------------------------------------------------
+POLineID | POHeaderID | LineNumber | ProductID | Quantity | UnitPrice | ReceivedQuantity | ExpectedDeliveryDateKey | SourceSystem | IsExternal | ExternalRef | SyncedAt | TenantID
+----------------------------------------------------------------------------------------------------
+1 | DD901E42-2FDE-4F12-9F5D-6B4AE3CAA02B | NULL | VALVE-BODY-500 | 12.0000 | 2500.0000 | 12.0000 | NULL | Legacy | False | NULL | NULL | 1
+2 | B50C3AB3-117C-4D1F-9175-35EB19C0739F | NULL | VALVE-BODY-300 | 12.0000 | 1800.0000 | 0.0000 | NULL | Legacy | False | NULL | NULL | 1
+3 | D05DEC69-C48A-4CBF-91C4-32CE95F821B4 | NULL | SEAT-RING | 100.0000 | 85.0000 | 100.0000 | NULL | Legacy | False | NULL | NULL | 1
 
 
 ====================================================================================================
@@ -6906,7 +7126,7 @@ RoutingAssignmentID | QCOperationID | ProductID | WorkCenterID | OperationSequen
 ====================================================================================================
 TABLE: dbo.t_Quote
 ====================================================================================================
-Total Rows: 15
+Total Rows: 16
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -6972,7 +7192,7 @@ QT-2025-002-R1 | Q-2025-002-R1 | 6 | CUST-002 | 1 | Superseded | ESD Valves for 
 ====================================================================================================
 TABLE: dbo.t_QuoteLine
 ====================================================================================================
-Total Rows: 34
+Total Rows: 37
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -7307,7 +7527,7 @@ RoleID | RoleCode | RoleName | Description | Permissions | WorkflowRights | IsSy
 ====================================================================================================
 TABLE: dbo.t_RunLogs
 ====================================================================================================
-Total Rows: 372
+Total Rows: 347
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -8424,7 +8644,7 @@ TenantID | CompanyName | LogoURL | PrimaryColor | IsActive | DefaultDealSizeUnit
 ====================================================================================================
 TABLE: dbo.t_Translations
 ====================================================================================================
-Total Rows: 7973
+Total Rows: 8461
 
 COLUMNS
 ----------------------------------------------------------------------------------------------------
@@ -8573,7 +8793,7 @@ SAMPLE ROWS (First 3 records)
 ----------------------------------------------------------------------------------------------------
 UserID | Username | Email | PasswordHash | FullName | EmployeeID | Department | Position | LanguageCode | IsActive | MustChangePassword | LastLogin | FailedLoginAttempts | AccountLockedUntil | CreatedDate | ModifiedDate | CreatedBy | ModifiedBy | DashboardLayout | DefaultProjectID | NotificationPreferences | QualityCertifications | MaxQualitySkillLevel | QualityAssignmentPreferences | UserRoles | Permissions | WorkflowPreferences | DelegationChain | NotificationSettings | UserType | CompanyID | PortalAccess | PortalPermissions | FullNameLocal | DefaultCalendar | PositionLocal | DepartmentLocal | AllowedIndustries | TenantID
 ----------------------------------------------------------------------------------------------------
-1 | admin | admin@precisionvalve.com | scrypt:32768:8:1$edLne3ORoo1PJHZ5$325fae2309072b8c10cb69ce320ff71e7621d12b788079b341d55369ea9df8e11a331995818502c6a83ec0a2aa88afd8bd4be63a005a61d4007d37e42554c662 | System Administrator | NULL | IT | Admin | en | 1 | 0 | Dec 12 2026 10:39PM | 0 | NULL | 2026-02-08 06:46:08 | Dec  9 2026  7:10AM | NULL | admin | NULL | NULL | NULL | NULL | NULL | NULL | ["ADMIN"] | NULL | NULL | NULL | NULL | Internal | NULL | 0 | NULL | مدیر سیستم | gregorian | NULL | NULL | valve,furniture,jobshop,gauge,paint,personal,elec | 0
+1 | admin | admin@precisionvalve.com | scrypt:32768:8:1$edLne3ORoo1PJHZ5$325fae2309072b8c10cb69ce320ff71e7621d12b788079b341d55369ea9df8e11a331995818502c6a83ec0a2aa88afd8bd4be63a005a61d4007d37e42554c662 | System Administrator | NULL | IT | Admin | en | 1 | 0 | Dec 19 2026  2:46PM | 0 | NULL | 2026-02-08 06:46:08 | Dec  9 2026  7:10AM | NULL | admin | NULL | NULL | NULL | NULL | NULL | NULL | ["ADMIN"] | NULL | NULL | NULL | NULL | Internal | NULL | 0 | NULL | مدیر سیستم | gregorian | NULL | NULL | valve,furniture,jobshop,gauge,paint,personal,elec | 0
 2 | pm.ahmadi | ahmadi@precisionvalve.com | d72f95241751a8788ac1940f8d6d9813:0023467800d6bd937954420d71a6dfea291ae72aec51fa3c5a4a86a970afefdc | Ali Ahmadi | NULL | Project Management | Project Manager | en | 1 | 0 | Nov 18 2026 11:29AM | 0 | NULL | 2026-02-08 06:46:08 | 2026-02-08 06:46:08 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | ["QC_INSPECTOR"] | NULL | NULL | NULL | NULL | Internal | NULL | 0 | NULL | علی احمدی | gregorian | NULL | NULL | valve,furniture,jobshop,gauge,paint | 1
 3 | qc.jafari | jafari@precisionvalve.com | d72f95241751a8788ac1940f8d6d9813:0023467800d6bd937954420d71a6dfea291ae72aec51fa3c5a4a86a970afefdc | Reza Jafari | NULL | Quality Control | QC Inspector | en | 1 | 0 | Nov 11 2026  8:36AM | 0 | NULL | 2026-02-08 06:46:08 | 2026-02-08 06:46:08 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL | ["QC_INSPECTOR"] | NULL | NULL | NULL | NULL | Internal | NULL | 0 | NULL | رضا جعفری | gregorian | NULL | NULL | valve,furniture,jobshop,gauge,paint | 1
 

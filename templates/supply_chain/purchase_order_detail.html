@@ -1,8 +1,15 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('supply_chain.purchase_orders.detail_title', 'Purchase Order Detail') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid px-2 px-md-3">
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('supply_chain.supply_chain', 'Supply Chain'), None),
+            (get_translation('supply_chain.purchase_orders.title', 'Purchase Orders'), '/supply-chain/purchase-orders'),
+            (get_translation('supply_chain.purchase_orders.detail_title', 'Purchase Order Detail'), None)
+        ]) }}
     <div class="d-flex justify-content-between align-items-center mt-3 mb-3">
         <h2>
             <i class="fas fa-shopping-cart me-2"></i>

@@ -117,13 +117,15 @@ def ms_project_integration_index():
     Index route for MS Project Integration.
 
     If a project is selected in the session (via the sidebar project
-    selector), redirect to its detail page. Otherwise, fall back to the
-    project portfolio so the user can pick a project first.
+    selector), redirect to its detail page. Otherwise render the
+    integration page in its empty-state so the user can choose a project.
     """
     project_id = session.get('current_project_id', 'All')
 
-    if not project_id or project_id == 'All':
-        return redirect('/project/project_portfolio')
+    if not project_id or str(project_id).lower() == 'all':
+        # This path is served by this index route, so redirecting back to it
+        # would loop. Delegate to the per-project renderer for the empty-state.
+        return ms_project_integration('')
 
     return redirect(f'/project/ms-project-integration/{project_id}')
 
@@ -132,4 +134,47 @@ def ms_project_integration_index():
 @login_required
 def ms_project_integration(project_id):
     """MS Project integration page."""
-    return render_template('project_ms_integration.html', project_id=project_id)
+    tenant_id = session.get('tenant_id', 1)
+    engine = current_app.extensions['sqlalchemy'].engine
+
+    projects = []
+    try:
+        with engine.connect() as conn:
+            rows = conn.execute(text("""
+                SELECT ProjectID, ProjectName, ProjectCode
+                FROM t_Project
+                WHERE (TenantID = :tenant_id OR :tenant_id = 0)
+                UNION
+                SELECT CompanyProjectID, ProjectName, ProjectNumber
+                FROM t_CompanyProject
+                WHERE (TenantID = :tenant_id OR :tenant_id = 0)
+                ORDER BY ProjectID
+            """), {'tenant_id': tenant_id}).fetchall()
+            projects = [
+                {
+                    'ProjectID': row[0],
+                    'ProjectName': row[1],
+                    'ProjectCode': row[2],
+                }
+                for row in rows
+            ]
+    except Exception as e:
+        current_app.logger.warning(
+            "Could not load projects for MS Project Integration: %s", e
+        )
+
+    valid_ids = {
+        str(p['ProjectID']).strip()
+        for p in projects
+        if p.get('ProjectID')
+    }
+    selected_id = str(project_id or '').strip()
+    if (not selected_id or selected_id.lower() == 'all'
+            or selected_id not in valid_ids):
+        selected_id = ''
+
+    return render_template(
+        'project_ms_integration.html',
+        project_id=selected_id,
+        projects=projects,
+    )

@@ -1,9 +1,13 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 
 {% block title %}{{ get_translation('dashboard.title', 'Executive Dashboard') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid px-3 px-md-4">
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), None)
+        ]) }}
     <!-- Page Header -->
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mt-3 mb-4">
         <h1 class="page-title mb-2 mb-md-0">
@@ -22,11 +26,11 @@
         <!-- Production Orders KPI -->
         <div class="col-sm-6 col-lg-3">
             <div class="card border-primary h-100 dashboard-card" data-module="manufacturing">
-                <div class="card-body">
+                <div class="card-body text-center">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
-                            <h6 class="text-muted mb-2">{{ get_translation('dashboard.kpi.open_production_orders', 'Open Production Orders') }}</h6>
-                            <h2 class="display-6 mb-0" id="kpiProdOrders">--</h2>
+                            <h5 class="card-title text-primary">{{ get_translation('dashboard.kpi.open_production_orders', 'Open Production Orders') }}</h5>
+                            <p class="card-text display-6" id="kpiProdOrders">--</p>
                         </div>
                         <i class="fas fa-industry fa-2x text-primary opacity-50"></i>
                     </div>
@@ -42,11 +46,11 @@
         <!-- Purchase Orders KPI -->
         <div class="col-sm-6 col-lg-3">
             <div class="card border-success h-100 dashboard-card" data-module="supply_chain">
-                <div class="card-body">
+                <div class="card-body text-center">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
-                            <h6 class="text-muted mb-2">{{ get_translation('dashboard.kpi.open_purchase_orders', 'Open Purchase Orders') }}</h6>
-                            <h2 class="display-6 mb-0" id="kpiPurchaseOrders">--</h2>
+                            <h5 class="card-title text-success">{{ get_translation('dashboard.kpi.open_purchase_orders', 'Open Purchase Orders') }}</h5>
+                            <p class="card-text display-6" id="kpiPurchaseOrders">--</p>
                         </div>
                         <i class="fas fa-shopping-cart fa-2x text-success opacity-50"></i>
                     </div>
@@ -62,11 +66,11 @@
         <!-- NCR Register KPI -->
         <div class="col-sm-6 col-lg-3">
             <div class="card border-danger h-100 dashboard-card" data-module="quality">
-                <div class="card-body">
+                <div class="card-body text-center">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
-                            <h6 class="text-muted mb-2">{{ get_translation('dashboard.kpi.open_ncrs', 'Open NCRs') }}</h6>
-                            <h2 class="display-6 mb-0" id="kpiNcrs">--</h2>
+                            <h5 class="card-title text-danger">{{ get_translation('dashboard.kpi.open_ncrs', 'Open NCRs') }}</h5>
+                            <p class="card-text display-6" id="kpiNcrs">--</p>
                         </div>
                         <i class="fas fa-exclamation-triangle fa-2x text-danger opacity-50"></i>
                     </div>
@@ -82,11 +86,11 @@
         <!-- Active Projects KPI -->
         <div class="col-sm-6 col-lg-3">
             <div class="card border-info h-100 dashboard-card" data-module="projects">
-                <div class="card-body">
+                <div class="card-body text-center">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
-                            <h6 class="text-muted mb-2">{{ get_translation('dashboard.kpi.active_projects', 'Active Projects') }}</h6>
-                            <h2 class="display-6 mb-0" id="kpiProjects">--</h2>
+                            <h5 class="card-title text-info">{{ get_translation('dashboard.kpi.active_projects', 'Active Projects') }}</h5>
+                            <p class="card-text display-6" id="kpiProjects">--</p>
                         </div>
                         <i class="fas fa-tasks fa-2x text-info opacity-50"></i>
                     </div>

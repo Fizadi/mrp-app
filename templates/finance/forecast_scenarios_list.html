@@ -1,14 +1,14 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('finance.forecast_scenarios.title', 'Forecast Scenarios') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid mt-4">
-<nav aria-label="breadcrumb">
-<ol class="breadcrumb">
-<li class="breadcrumb-item"><a href="#">{{ get_translation('nav.finance', 'Finance') }}</a></li>
-<li class="breadcrumb-item active">{{ get_translation('finance.forecast_scenarios.title', 'Forecast Scenarios') }}</li>
-</ol>
-</nav>
+{{ breadcrumb([
+        (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+        (get_translation('nav.finance', 'Finance'), None),
+        (get_translation('finance.forecast_scenarios.title', 'Forecast Scenarios'), None)
+    ]) }}
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h2 class="page-title mb-0">
@@ -94,10 +94,7 @@ function esc(s) { if (s == null) return ''; return String(s).replace(/[&<>"']/g,
 function fmtIrr(v) {
     var n = Number(v || 0);
     if (!isFinite(n)) return '0 IRR';
-    if (n >= 1e9) return (n/1e9).toFixed(2) + 'B IRR';
-    if (n >= 1e6) return (n/1e6).toFixed(2) + 'M IRR';
-    if (n >= 1e3) return (n/1e3).toFixed(1) + 'K IRR';
-    return n.toLocaleString('en-US') + ' IRR';
+    return Math.trunc(n).toLocaleString('en-US') + ' IRR';
 }
 
 function loadScenarios() {

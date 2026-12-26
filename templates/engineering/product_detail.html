@@ -1,18 +1,17 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 
 {% block title %}{{ get_translation('engineering.product_detail.title', 'Product Details') }} - {{ product_id }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid mt-3">
     <!-- Breadcrumb -->
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ url_for('dashboard.dashboard') }}">{{ get_translation('home', 'Home') }}</a></li>
-            <li class="breadcrumb-item">{{ get_translation('engineering', 'Engineering') }}</li>
-            <li class="breadcrumb-item"><a href="/engineering/products">{{ get_translation('engineering.products.title', 'Product Management') }}</a></li>
-            <li class="breadcrumb-item active">{{ product_id }}</li>
-        </ol>
-    </nav>
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('engineering', 'Engineering'), None),
+            (get_translation('engineering.products.title', 'Product Management'), '/engineering/products'),
+            (product_id, None)
+        ]) }}
 
     <!-- Loading State -->
     <div id="loadingState" class="text-center py-5">
@@ -55,34 +54,34 @@
         <!-- KPI Cards -->
         <div class="row mb-4 g-3">
             <div class="col-md-3 col-sm-6">
-                <div class="card text-white bg-primary h-100">
-                    <div class="card-body">
-                        <h6 class="card-title">{{ get_translation('engineering.products.table.standard_cost', 'Standard Cost') }}</h6>
-                        <p class="card-text h4 mb-0" id="kpiStandardCost">—</p>
+                <div class="card border-primary h-100">
+                    <div class="card-body text-center">
+                        <h5 class="card-title text-primary">{{ get_translation('engineering.products.table.standard_cost', 'Standard Cost') }}</h5>
+                        <p class="card-text display-6" id="kpiStandardCost">—</p>
                     </div>
                 </div>
             </div>
             <div class="col-md-3 col-sm-6">
-                <div class="card text-white bg-info h-100">
-                    <div class="card-body">
-                        <h6 class="card-title">{{ get_translation('engineering.products.table.procurement_type', 'Procurement Type') }}</h6>
-                        <p class="card-text h4 mb-0" id="kpiProcurement">—</p>
+                <div class="card border-info h-100">
+                    <div class="card-body text-center">
+                        <h5 class="card-title text-info">{{ get_translation('engineering.products.table.procurement_type', 'Procurement Type') }}</h5>
+                        <p class="card-text display-6" id="kpiProcurement">—</p>
                     </div>
                 </div>
             </div>
             <div class="col-md-3 col-sm-6">
-                <div class="card text-white bg-success h-100">
-                    <div class="card-body">
-                        <h6 class="card-title">{{ get_translation('engineering.product_detail.on_hand', 'On Hand') }}</h6>
-                        <p class="card-text h4 mb-0" id="kpiOnHand">—</p>
+                <div class="card border-success h-100">
+                    <div class="card-body text-center">
+                        <h5 class="card-title text-success">{{ get_translation('engineering.product_detail.on_hand', 'On Hand') }}</h5>
+                        <p class="card-text display-6" id="kpiOnHand">—</p>
                     </div>
                 </div>
             </div>
             <div class="col-md-3 col-sm-6">
-                <div class="card text-white bg-warning h-100">
-                    <div class="card-body">
-                        <h6 class="card-title">{{ get_translation('engineering.product_detail.components', 'BOM Components') }}</h6>
-                        <p class="card-text h4 mb-0" id="kpiBomCount">—</p>
+                <div class="card border-warning h-100">
+                    <div class="card-body text-center">
+                        <h5 class="card-title text-warning">{{ get_translation('engineering.product_detail.components', 'BOM Components') }}</h5>
+                        <p class="card-text display-6" id="kpiBomCount">—</p>
                     </div>
                 </div>
             </div>
@@ -555,7 +554,9 @@
         }
 
         document.getElementById('kpiStandardCost').textContent =
-            p.standard_cost !== null ? num(p.standard_cost) + ' ' + p.currency : '—';
+            (p.standard_cost_irr !== null && p.standard_cost_irr !== undefined)
+                ? Math.trunc(Number(p.standard_cost_irr)).toLocaleString('en-US') + ' IRR'
+                : '—';
         document.getElementById('kpiProcurement').textContent = procurementLabel(p.procurement_type);
         document.getElementById('kpiOnHand').textContent =
             num(profile.stats.on_hand_qty) + (p.uom ? ' ' + p.uom : '');

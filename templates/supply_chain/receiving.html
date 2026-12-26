@@ -1,13 +1,13 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('supply_chain.receiving_dashboard', 'Receiving Dashboard') }}{% endblock %}
 {% block content %}
 <div class="container-fluid mt-4">
-<nav aria-label="breadcrumb">
-<ol class="breadcrumb">
-<li class="breadcrumb-item"><a href="#">{{ get_translation('supply_chain.supply_chain', 'Supply Chain') }}</a></li>
-<li class="breadcrumb-item active">{{ get_translation('supply_chain.receiving', 'Receiving') }}</li>
-</ol>
-</nav>
+{{ breadcrumb([
+        (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+        (get_translation('supply_chain.supply_chain', 'Supply Chain'), None),
+        (get_translation('supply_chain.receiving', 'Receiving'), None)
+    ]) }}
 <h2 class="page-title mb-0"><i class="fas fa-dolly me-2"></i>{{ get_translation('supply_chain.goods_receipt', 'Goods Receipt') }}</h2>
 <!-- Filters -->
 <div class="row mb-3">
@@ -33,9 +33,9 @@
 </div>
 <!-- KPI Cards -->
 <div class="row mb-4">
-<div class="col-md-4"><div class="card text-white bg-info"><div class="card-body"><h6>{{ get_translation('supply_chain.expected_today', 'Expected Today') }}</h6><h3 id="kpiExpectedToday">0</h3></div></div></div>
-<div class="col-md-4"><div class="card text-white bg-danger"><div class="card-body"><h6>{{ get_translation('supply_chain.overdue_receipts', 'Overdue Receipts') }}</h6><h3 id="kpiOverdue">0</h3></div></div></div>
-<div class="col-md-4"><div class="card text-white bg-warning"><div class="card-body"><h6>{{ get_translation('supply_chain.pending_inspection', 'Pending Inspection') }}</h6><h3 id="kpiPendingInspection">0</h3></div></div></div>
+<div class="col-md-4"><div class="card border-info h-100"><div class="card-body text-center"><h5 class="card-title text-info">{{ get_translation('supply_chain.expected_today', 'Expected Today') }}</h5><p class="card-text display-6" id="kpiExpectedToday">0</p></div></div></div>
+<div class="col-md-4"><div class="card border-danger h-100"><div class="card-body text-center"><h5 class="card-title text-danger">{{ get_translation('supply_chain.overdue_receipts', 'Overdue Receipts') }}</h5><p class="card-text display-6" id="kpiOverdue">0</p></div></div></div>
+<div class="col-md-4"><div class="card border-warning h-100"><div class="card-body text-center"><h5 class="card-title text-warning">{{ get_translation('supply_chain.pending_inspection', 'Pending Inspection') }}</h5><p class="card-text display-6" id="kpiPendingInspection">0</p></div></div></div>
 </div>
 <!-- Expected Receipts Table -->
 <div class="card">

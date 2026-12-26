@@ -13,6 +13,7 @@ from app.core.context_processors import INDUSTRY_DATA
 from app.core.date_helpers import format_date
 from app.modules.auth import verify_password  # noqa: F401 — Playbook G5 (uniform import)
 from app.core.csv_io import read_csv_upload, upsert_row, write_csv_response
+from app.core.fx import convert_amount, get_irr_rate, normalize_currency
 
 
 logging.basicConfig()
@@ -2289,14 +2290,25 @@ def get_product_profile(product_id):
 
         on_hand_qty = sum(item['quantity'] or 0 for item in inventory)
 
+        fx_cache = {}
+        product_currency = normalize_currency(m['Currency'], 'USD')
+        source_currency = normalize_currency(m['Currency'], None)
+        standard_cost = _num(m['StandardCost'])
+        standard_cost_irr = None
+        if standard_cost is not None and source_currency:
+            rate = get_irr_rate(conn, source_currency, _tenant_id(), None, fx_cache)
+            converted_cost = convert_amount(standard_cost, rate)
+            standard_cost_irr = round(converted_cost, 2) if converted_cost is not None else None
+
         product = {
             'product_id': m['ProductId'],
             'name': _localized(m['descEnglish'], m['ProductNameLocal'], m['descFarsi']),
             'name_en': m['descEnglish'] or '',
             'name_fa': (m['ProductNameLocal'] or '').strip() or m['descFarsi'] or '',
             'uom': m['UOM'] or '',
-            'standard_cost': _num(m['StandardCost']),
-            'currency': m['Currency'] or 'USD',
+            'standard_cost': standard_cost,
+            'standard_cost_irr': standard_cost_irr,
+            'currency': product_currency,
             'procurement_type': m['ProcurementType'] or '',
             'lead_time': m['LeadTime'],
             'min_order_qty': m['MinOrderQty'],

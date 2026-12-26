@@ -1,8 +1,15 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('admin.document_type.detail_title', 'Document Type Details') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid px-4 py-3">
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('sidebar.admin.title', 'Administration'), None),
+            (get_translation('admin.document_types.title', 'Document Types'), '/admin/document-types'),
+            (get_translation('admin.document_type.detail_title', 'Document Type Details'), None)
+        ]) }}
 <div class="d-flex justify-content-between align-items-center mb-4">
 <h1 class="h3"><i class="fas fa-file-alt me-2"></i>{{ get_translation('auto.b2ec2182', 'Document Type Details') }}</h1>
 <a class="btn btn-secondary" href="/admin/document-types"><i class="fas fa-arrow-left"></i>{{ get_translation('auto.4a914afe', 'Back to List') }}</a>

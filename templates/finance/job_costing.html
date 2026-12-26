@@ -1,8 +1,14 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('finance.job_costing.title', 'Job Costing') }}{% endblock %}
 {% block content %}
 <div class="container-fluid mt-4">
-    <h2>Job Costing</h2>
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('nav.finance', 'Finance'), None),
+            (get_translation('finance.job_costing.title', 'Job Costing'), None)
+        ]) }}
+    <h2><i class="fas fa-coins me-2"></i>Job Costing</h2>
     <p>This page is under construction.</p>
 </div>
 {% endblock %}

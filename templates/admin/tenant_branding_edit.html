@@ -1,9 +1,16 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('admin.tenant_branding.edit_title', 'Edit branding') }}{% endblock %}
 
 {% block content %}
+{{ breadcrumb([
+        (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+        (get_translation('sidebar.admin.title', 'Administration'), None),
+        (get_translation('admin.tenant_branding.title', 'Tenant Branding'), '/admin/tenant-branding'),
+        (get_translation('admin.tenant_branding.edit_title', 'Edit Branding'), None)
+    ]) }}
 <div class="page-header">
-    <h2 class="page-title">
+    <h2 class="page-title"><i class="fas fa-palette me-2"></i>
         {{ get_translation('admin.tenant_branding.edit_title', 'Edit branding') }}
         <small class="text-muted">&middot; ID {{ tenant.TenantID }}</small>
     </h2>

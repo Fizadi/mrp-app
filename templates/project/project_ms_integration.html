@@ -1,31 +1,41 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('ms_project.title', 'MS Project Integration') }}{% endblock %}
 {% block content %}
 <div class="container-fluid px-3 py-3">
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ url_for('dashboard.dashboard') }}">{{ get_translation('global.home', 'Home') }}</a></li>
-            <li class="breadcrumb-item"><a href="/project/project_portfolio">{{ get_translation('project.projects', 'Projects') }}</a></li>
-            <li class="breadcrumb-item"><a href="/project/dashboard/{{ project_id }}">{{ project_id }}</a></li>
-            <li class="breadcrumb-item active">{{ get_translation('ms_project.title', 'MS Project Integration') }}</li>
-        </ol>
-    </nav>
+    {% if project_id %}
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('project.projects', 'Projects'), '/project/project_portfolio'),
+            (project_id, '/project/dashboard/' ~ project_id),
+            (get_translation('ms_project.title', 'MS Project Integration'), None)
+        ]) }}
+    {% else %}
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('project.projects', 'Projects'), '/project/project_portfolio'),
+            (get_translation('ms_project.title', 'MS Project Integration'), None)
+        ]) }}
+    {% endif %}
 
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2>{{ get_translation('ms_project.title', 'MS Project Integration') }}</h2>
+        <h2 class="page-title mb-0"><i class="fas fa-tasks me-2"></i>{{ get_translation('ms_project.title', 'MS Project Integration') }}</h2>
+        {% if project_id %}
         <div>
             <button class="btn btn-primary me-2" id="uploadMppBtn">{{ get_translation('ms_project.upload_mpp', 'Upload MPP') }}</button>
             <button class="btn btn-outline-secondary me-2" id="refreshBtn">{{ get_translation('global.refresh', 'Refresh') }}</button>
             <a href="/project/dashboard/{{ project_id }}" class="btn btn-secondary">{{ get_translation('global.back', '← Back') }}</a>
         </div>
+        {% endif %}
     </div>
 
+    {% if project_id %}
     <!-- KPI Cards -->
     <div class="row g-2 mb-4">
-        <div class="col-md-3"><div class="card text-center p-2 bg-primary text-white"><h6>{{ get_translation('ms_project.total_tasks', 'Total Tasks') }}</h6><h3 id="kpi-total">0</h3></div></div>
-        <div class="col-md-3"><div class="card text-center p-2 bg-warning text-white"><h6>{{ get_translation('ms_project.behind_schedule', 'Behind Schedule') }}</h6><h3 id="kpi-behind">0</h3></div></div>
-        <div class="col-md-3"><div class="card text-center p-2 bg-info text-white"><h6>{{ get_translation('ms_project.supplier_tasks', 'Supplier Tasks') }}</h6><h3 id="kpi-supplier">0</h3></div></div>
-        <div class="col-md-3"><div class="card text-center p-2 bg-success text-white"><h6>{{ get_translation('ms_project.pending_export', 'Pending Export') }}</h6><h3 id="kpi-pending">0</h3></div></div>
+        <div class="col-md-3"><div class="card border-primary h-100"><div class="card-body text-center"><h5 class="card-title text-primary">{{ get_translation('ms_project.total_tasks', 'Total Tasks') }}</h5><p class="card-text display-6" id="kpi-total">0</p></div></div></div>
+        <div class="col-md-3"><div class="card border-warning h-100"><div class="card-body text-center"><h5 class="card-title text-warning">{{ get_translation('ms_project.behind_schedule', 'Behind Schedule') }}</h5><p class="card-text display-6" id="kpi-behind">0</p></div></div></div>
+        <div class="col-md-3"><div class="card border-info h-100"><div class="card-body text-center"><h5 class="card-title text-info">{{ get_translation('ms_project.supplier_tasks', 'Supplier Tasks') }}</h5><p class="card-text display-6" id="kpi-supplier">0</p></div></div></div>
+        <div class="col-md-3"><div class="card border-success h-100"><div class="card-body text-center"><h5 class="card-title text-success">{{ get_translation('ms_project.pending_export', 'Pending Export') }}</h5><p class="card-text display-6" id="kpi-pending">0</p></div></div></div>
     </div>
 
     <!-- Filters -->
@@ -98,6 +108,29 @@
             </tbody>
         </table>
     </div>
+    {% else %}
+    <!-- Empty state: no project selected -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-body text-center py-5">
+            <div class="text-muted mb-3">
+                <i class="fas fa-project-diagram fa-2x mb-2 d-block"></i>
+                <h5 class="mb-1">{{ get_translation('ms_project.select_project', 'Select a project') }}</h5>
+                <p class="mb-0">{{ get_translation('ms_project.select_project_hint', 'Choose a project to open its MS Project integration tasks.') }}</p>
+            </div>
+            <div class="d-flex justify-content-center align-items-center gap-2 flex-wrap">
+                <select id="msProjectSelect" class="form-select" style="max-width: 360px;" aria-label="{{ get_translation('ms_project.select_project', 'Select a project') }}">
+                    <option value="">{{ get_translation('ms_project.choose_project', 'Choose a project...') }}</option>
+                    {% for p in projects %}
+                    <option value="{{ p.ProjectID }}">{{ p.ProjectName or p.ProjectID }}{% if p.ProjectCode %} ({{ p.ProjectCode }}){% endif %}</option>
+                    {% endfor %}
+                </select>
+                <button type="button" class="btn btn-primary" id="openMsProjectBtn">
+                    <i class="fas fa-arrow-right me-1"></i>{{ get_translation('global.open', 'Open') }}
+                </button>
+            </div>
+        </div>
+    </div>
+    {% endif %}
 </div>
 
 <!-- Upload MPP Modal -->
@@ -217,7 +250,7 @@ var trans = {
 // ============================================================
 // 2. State — TOP LEVEL
 // ============================================================
-var projectId = "{{ project_id }}";
+var projectId = {{ project_id|tojson }};
 var tasksData = [];
 
 // ============================================================
@@ -254,6 +287,7 @@ function hideModal(id) {
 // 4. Data loading — TOP LEVEL, fetch()
 // ============================================================
 function loadTasks() {
+    if (!projectId) return;
     var supplierEl = document.getElementById('filter-supplier');
     var statusEl = document.getElementById('filter-status');
     var linkedEl = document.getElementById('filter-linked');
@@ -354,6 +388,7 @@ function loadTasks() {
 // 5. Action handlers — TOP LEVEL
 // ============================================================
 function uploadMpp() {
+    if (!projectId) return;
     var fileInput = document.getElementById('mppFile');
     var overwriteEl = document.getElementById('mppOverwrite');
     var overwrite = overwriteEl ? overwriteEl.checked : false;
@@ -381,6 +416,7 @@ function uploadMpp() {
 }
 
 function exportSupplier() {
+    if (!projectId) return;
     var sel = document.getElementById('exportSupplierSelect');
     var supplier = sel ? sel.value : '';
     if (!supplier) { alert(trans.select_supplier); return; }
@@ -404,6 +440,7 @@ function exportSupplier() {
 }
 
 function importSupplier() {
+    if (!projectId) return;
     var file = document.getElementById('supplierImportFile');
     if (!file || !file.files[0]) { alert(trans.select_file); return; }
 
@@ -445,6 +482,7 @@ function importSupplier() {
 }
 
 function confirmImport() {
+    if (!projectId) return;
     var btn = document.getElementById('confirmImport');
     var file = btn ? btn._stashedFile : null;
     if (!file) { alert(trans.select_file); return; }
@@ -469,10 +507,12 @@ function confirmImport() {
 }
 
 function generateMpp() {
+    if (!projectId) return;
     window.open('/api/project/ms-project/export-mpp/' + projectId, '_blank');
 }
 
 function populateLinkTaskSelect(selectedTaskId) {
+    if (!projectId) return;
     var select = document.getElementById('linkTaskSelect');
     if (!select) return;
     select.innerHTML = '';
@@ -500,6 +540,7 @@ function populateLinkTaskSelect(selectedTaskId) {
 }
 
 function linkComponent(taskId) {
+    if (!projectId) return;
     populateLinkTaskSelect(taskId);
     showModal('linkComponentModal');
 }
@@ -508,6 +549,19 @@ function linkComponent(taskId) {
 // 6. Init — DOMContentLoaded
 // ============================================================
 document.addEventListener('DOMContentLoaded', function() {
+    // Empty-state project picker (no project selected).
+    var openMsProjectBtn = document.getElementById('openMsProjectBtn');
+    if (openMsProjectBtn) {
+        openMsProjectBtn.addEventListener('click', function() {
+            var sel = document.getElementById('msProjectSelect');
+            var selected = sel ? sel.value : '';
+            if (!selected) return;
+            window.location.href = '/project/ms-project-integration/' + encodeURIComponent(selected);
+        });
+    }
+
+    if (!projectId) return;
+
     loadTasks();
 
     // Filter buttons
@@ -561,6 +615,7 @@ document.addEventListener('DOMContentLoaded', function() {
     var componentSearch = document.getElementById('componentSearch');
     if (componentSearch) {
         componentSearch.addEventListener('keyup', function() {
+            if (!projectId) return;
             var term = this.value.toLowerCase();
             var results = document.getElementById('componentResults');
             if (!results) return;
@@ -579,6 +634,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             btn.className = 'list-group-item list-group-item-action';
                             btn.textContent = window.productLabel(p.ProductId, p.ProductName);
                             btn.addEventListener('click', function() {
+                                if (!projectId) return;
                                 var sel = document.getElementById('linkTaskSelect');
                                 var taskId = sel ? sel.value : '';
                                 if (!taskId) { alert(trans.select_task_first); return; }

@@ -1,16 +1,16 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 
 {% block title %}{{ get_translation('manufacturing.maintenance.title', 'Maintenance Management') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid mt-4">
     <!-- Breadcrumb -->
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ url_for('manufacturing.production_orders') }}">{{ get_translation('nav.manufacturing', 'Manufacturing') }}</a></li>
-            <li class="breadcrumb-item active">{{ get_translation('manufacturing.maintenance.breadcrumb', 'Maintenance Management') }}</li>
-        </ol>
-    </nav>
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('nav.manufacturing', 'Manufacturing'), url_for('manufacturing.production_orders')),
+            (get_translation('manufacturing.maintenance.breadcrumb', 'Maintenance Management'), None)
+        ]) }}
 
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h2 class="page-title mb-0"><i class="fas fa-wrench me-2"></i>{{ get_translation('manufacturing.maintenance.title', 'Equipment Maintenance') }} <span id="recordCount" class="badge bg-secondary">0</span></h2>
@@ -30,34 +30,34 @@
     <!-- KPI Cards -->
     <div class="row mb-4 g-3">
         <div class="col-md-3">
-            <div class="card text-white bg-warning">
+            <div class="card border-warning h-100">
                 <div class="card-body text-center">
-                    <h6>{{ get_translation('manufacturing.maintenance.kpi.scheduled', 'Scheduled') }}</h6>
-                    <h3 id="kpiScheduled">0</h3>
+                    <h5 class="card-title text-warning">{{ get_translation('manufacturing.maintenance.kpi.scheduled', 'Scheduled') }}</h5>
+                    <p class="card-text display-6" id="kpiScheduled">0</p>
                 </div>
             </div>
         </div>
         <div class="col-md-3">
-            <div class="card text-white bg-primary">
+            <div class="card border-primary h-100">
                 <div class="card-body text-center">
-                    <h6>{{ get_translation('manufacturing.maintenance.kpi.in_progress', 'In Progress') }}</h6>
-                    <h3 id="kpiInProgress">0</h3>
+                    <h5 class="card-title text-primary">{{ get_translation('manufacturing.maintenance.kpi.in_progress', 'In Progress') }}</h5>
+                    <p class="card-text display-6" id="kpiInProgress">0</p>
                 </div>
             </div>
         </div>
         <div class="col-md-3">
-            <div class="card text-white bg-danger">
+            <div class="card border-danger h-100">
                 <div class="card-body text-center">
-                    <h6>{{ get_translation('manufacturing.maintenance.kpi.overdue', 'Overdue') }}</h6>
-                    <h3 id="kpiOverdue">0</h3>
+                    <h5 class="card-title text-danger">{{ get_translation('manufacturing.maintenance.kpi.overdue', 'Overdue') }}</h5>
+                    <p class="card-text display-6" id="kpiOverdue">0</p>
                 </div>
             </div>
         </div>
         <div class="col-md-3">
-            <div class="card text-white bg-success">
+            <div class="card border-success h-100">
                 <div class="card-body text-center">
-                    <h6>{{ get_translation('manufacturing.maintenance.kpi.completed', 'Completed') }}</h6>
-                    <h3 id="kpiCompleted">0</h3>
+                    <h5 class="card-title text-success">{{ get_translation('manufacturing.maintenance.kpi.completed', 'Completed') }}</h5>
+                    <p class="card-text display-6" id="kpiCompleted">0</p>
                 </div>
             </div>
         </div>

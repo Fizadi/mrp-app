@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 
 {% block title %}{{ get_translation('quality.calibration_management.title', 'Calibration Management') }}{% endblock %}
 
@@ -8,6 +9,11 @@
 
 {% block content %}
 <div class="container-fluid px-2 px-md-3">
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('sidebar.quality.title', 'Quality'), None),
+            (get_translation('quality.calibration_management.title', 'Calibration Management'), None)
+        ]) }}
 <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 mb-3">
 <h2 class="page-title mb-0"><i class="fas fa-calendar-alt me-2"></i>{{ get_translation('auto.0384d7ca', 'Calibration Management') }}</h2>
 <div>
@@ -21,24 +27,24 @@
 <div class="col-md-4 mb-2">
 <div class="card border-danger h-100">
 <div class="card-body text-center">
-<h5 class="text-danger">{{ get_translation('auto.9b4f7920', 'Overdue') }}</h5>
-<p class="display-6" id="kpiOverdue">{{ get_translation('auto.054345a7', '-') }}</p>
+<h5 class="card-title text-danger">{{ get_translation('auto.9b4f7920', 'Overdue') }}</h5>
+<p class="card-text display-6" id="kpiOverdue">{{ get_translation('auto.054345a7', '-') }}</p>
 </div>
 </div>
 </div>
 <div class="col-md-4 mb-2">
 <div class="card border-warning h-100">
 <div class="card-body text-center">
-<h5 class="text-warning">{{ get_translation('auto.e1eb560b', 'Due This Month') }}</h5>
-<p class="display-6" id="kpiDueThisMonth">{{ get_translation('auto.a1cb4936', '-') }}</p>
+<h5 class="card-title text-warning">{{ get_translation('auto.e1eb560b', 'Due This Month') }}</h5>
+<p class="card-text display-6" id="kpiDueThisMonth">{{ get_translation('auto.a1cb4936', '-') }}</p>
 </div>
 </div>
 </div>
 <div class="col-md-4 mb-2">
 <div class="card border-success h-100">
 <div class="card-body text-center">
-<h5 class="text-success">{{ get_translation('auto.d0b0974b', 'Calibrated') }}</h5>
-<p class="display-6" id="kpiCalibrated">{{ get_translation('auto.c8983731', '-') }}</p>
+<h5 class="card-title text-success">{{ get_translation('auto.d0b0974b', 'Calibrated') }}</h5>
+<p class="card-text display-6" id="kpiCalibrated">{{ get_translation('auto.c8983731', '-') }}</p>
 </div>
 </div>
 </div>

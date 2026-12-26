@@ -5079,7 +5079,8 @@ def material_planning_runs():
                     PlanningEndDateKey,
                     IsSimulation,
                     TenantID,
-                    BaselineRunID
+                    BaselineRunID,
+                    Mode
                 FROM t_PlanningRuns
                 WHERE (TenantID = :tid OR :tid = 0)
                 ORDER BY RunDate DESC
@@ -5121,7 +5122,9 @@ def material_planning_runs():
             'startDateFormatted': format_date_key(sdk) if sdk else '',
             'endDateKey': edk,
             'endDateFormatted': format_date_key(edk) if edk else '',
-            'isSimulation': str(r[8]) == '1' if r[8] is not None else False,
+            'isSimulation': (
+                str(r[8]).strip().lower() in ('1', 'true') if r[8] is not None else False
+            ) or str(r[11] or '').strip().lower() == 'simulation',
             'tenantId': r[9],
             'baselineRunId': r[10],
         })
@@ -5201,7 +5204,9 @@ def material_planning_results():
              WHERE e.PlanningNumber = r.RunID
                AND e.ProductID = r.ProductID
                AND e.MessageType IN ('RescheduleIn','RescheduleOut',
-                                     'CancelSuggested','ExpediteSuggested')) AS POActionCount
+                                     'CancelSuggested','ExpediteSuggested')) AS POActionCount,
+            r.NetRequirements,
+            /* __PROMOTED__ */
         FROM t_MRPRunResults r
         LEFT JOIN t_Product p ON r.ProductID = p.ProductId
         WHERE {where_clause}
@@ -5209,6 +5214,27 @@ def material_planning_results():
     """
 
     with engine.connect() as conn:
+        # Promoted-to-order trace columns are added by manual SQL; tolerate
+        # them being absent until that ALTER TABLE has been applied.
+        has_promoted = False
+        try:
+            col_count = conn.execute(text("""
+                SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+                WHERE TABLE_NAME = 't_MRPRunResults'
+                  AND COLUMN_NAME IN ('PromotedPONumber', 'PromotedMONumber', 'PromotedAt')
+            """)).scalar()
+            has_promoted = int(col_count or 0) == 3
+        except Exception:
+            has_promoted = False
+
+        promoted_select = (
+            "r.PromotedPONumber, r.PromotedMONumber, r.PromotedAt"
+            if has_promoted else
+            "CAST(NULL AS nvarchar(50)) AS PromotedPONumber, "
+            "CAST(NULL AS nvarchar(50)) AS PromotedMONumber, "
+            "CAST(NULL AS datetime2) AS PromotedAt"
+        )
+        sql = sql.replace('/* __PROMOTED__ */', promoted_select)
         rows = conn.execute(text(sql), params).fetchall()
 
     results = []
@@ -5228,6 +5254,18 @@ def material_planning_results():
             rel_int = None
 
         status = 'Planned' if receipts > 0 else 'On Track'
+
+        promoted_po = str(r[21]).strip() if r[21] is not None else None
+        if not promoted_po:
+            promoted_po = None
+        promoted_mo = str(r[22]).strip() if r[22] is not None else None
+        if not promoted_mo:
+            promoted_mo = None
+
+        # A planned order is firmed only when a real PO/MO has been created and
+        # linked. IsFirmed alone does not count, so rows without a promoted
+        # order keep the Firm action available.
+        is_firm = bool(promoted_po or promoted_mo)
 
         results.append({
             'rowid': r[0],
@@ -5252,10 +5290,98 @@ def material_planning_results():
             'projectId': r[17],
             'projectName': r[18],
             'poActionCount': int(r[19] or 0),
+            'isFirm': is_firm,
+            'netRequirements': float(r[20] or 0),
+            'promotedPONumber': promoted_po,
+            'promotedMONumber': promoted_mo,
+            'promotedAt': r[23].isoformat() if hasattr(r[23], 'isoformat') else (str(r[23]) if r[23] else None),
             'status': status,
         })
 
     return jsonify({'runId': run_id, 'results': results, 'total': len(results)})
+
+
+@api_bp.route('/supplier-part-lead-times', methods=['GET'])
+@login_required
+def list_supplier_part_lead_times():
+    """Read-only list of supplier-specific lead times (t_SupplierPartLeadTime).
+
+    Optional query filters: supplier_id, product_id. Tenant-scoped.
+    The table is created by manual SQL; until then returns an empty list with
+    migration_required=true.
+    """
+    tenant_id = _tenant_id()
+    supplier_id = (request.args.get('supplier_id') or '').strip()
+    product_id = (request.args.get('product_id') or '').strip()
+    engine = get_engine()
+
+    def _safe_int(value):
+        if value is None:
+            return None
+        try:
+            s = str(value).strip()
+            return int(float(s)) if s else None
+        except (TypeError, ValueError):
+            return None
+
+    with engine.connect() as conn:
+        try:
+            has_table = conn.execute(text("""
+                SELECT 1 FROM INFORMATION_SCHEMA.TABLES
+                WHERE TABLE_NAME = 't_SupplierPartLeadTime'
+            """)).first()
+        except Exception:
+            has_table = None
+
+        if not has_table:
+            return jsonify({
+                'success': True,
+                'items': [],
+                'count': 0,
+                'migration_required': True,
+                'message': 'Run the manual CREATE TABLE SQL for t_SupplierPartLeadTime.',
+            })
+
+        params = {'tid': tenant_id}
+        where = ["(l.TenantID = :tid OR :tid = 0)"]
+        if supplier_id:
+            where.append("l.SupplierID = :sid")
+            params['sid'] = supplier_id
+        if product_id:
+            where.append("l.ProductID = :pid")
+            params['pid'] = product_id
+
+        rows = conn.execute(text(f"""
+            SELECT l.SupplierPartLeadTimeID, l.SupplierID,
+                   s.SupplierName, s.SupplierNameLocal,
+                   l.ProductID, p.descEnglish AS ProductName,
+                   p.descFarsi AS ProductNameLocal,
+                   l.LeadTimeDays, l.IsDefault, l.EffectiveDateKey, l.TenantID,
+                   p.ProcurementLeadTimeDays AS ProductLeadTimeRaw
+            FROM t_SupplierPartLeadTime l
+            LEFT JOIN t_Suppliers s ON s.SupplierID = l.SupplierID
+            LEFT JOIN t_Product p ON p.ProductId = l.ProductID
+            WHERE {' AND '.join(where)}
+            ORDER BY l.ProductID, CAST(l.IsDefault AS INT) DESC,
+                     l.EffectiveDateKey DESC, l.SupplierID
+        """), params).mappings().all()
+
+    items = [{
+        'id': r['SupplierPartLeadTimeID'],
+        'supplier_id': r['SupplierID'],
+        'supplier_name': r['SupplierName'],
+        'supplier_name_local': r['SupplierNameLocal'],
+        'product_id': r['ProductID'],
+        'product_name': r['ProductName'],
+        'product_name_local': r['ProductNameLocal'],
+        'lead_time_days': int(r['LeadTimeDays']) if r['LeadTimeDays'] is not None else None,
+        'is_default': bool(r['IsDefault']),
+        'effective_date_key': r['EffectiveDateKey'],
+        'tenant_id': r['TenantID'],
+        'product_lead_time_days': _safe_int(r['ProductLeadTimeRaw']),
+    } for r in rows]
+
+    return jsonify({'success': True, 'items': items, 'count': len(items)})
 
 
 
@@ -5426,6 +5552,19 @@ def run_mrp():
 
 
 
+# ============================================================================
+# SQL YOU MUST RUN MANUALLY (do not run from application code)
+# ----------------------------------------------------------------------------
+# ALTER TABLE t_MRPRunResults
+#     ADD PromotedPONumber nvarchar(50) NULL,
+#         PromotedMONumber nvarchar(50) NULL,
+#         PromotedAt       datetime2    NULL;
+#
+# firm_planned_order writes the created PO/MO ID into these columns. Until
+# the ALTER TABLE is applied the trace update is skipped safely (logged) and
+# firming still succeeds.
+# ============================================================================
+
 @api_bp.route('/material-planning/firm/<int:result_id>', methods=['POST'])
 @login_required
 def firm_planned_order(result_id):
@@ -5503,23 +5642,50 @@ def firm_planned_order(result_id):
             )
         else:
             po_id = str(uuid.uuid4()).upper()
+            # t_PurchaseOrder is a compatibility view over
+            # t_PurchaseOrderHeader + t_PurchaseOrderLine (not insertable), so
+            # write the current header/line schema and use po_id as PONumber.
             conn.execute(
                 text("""
-                    INSERT INTO t_PurchaseOrder (
-                        PurchaseOrderID, ProductID, Qty, Status,
-                        OrderDateKey, ExpectedDeliveryDateKey, OrderSource,
+                    INSERT INTO t_PurchaseOrderHeader (
+                        POHeaderID, PONumber, OrderDateKey, Status,
+                        SourceSystem, IsExternal, CreatedBy, UpdatedDate,
                         TenantID
                     ) VALUES (
-                        :oid, :pid, :qty, 'Draft',
-                        :today, :date, 'MRP', :tenant_id
+                        :hid, :pnum, :odate, 'Draft',
+                        'MRP', 0, :user, :now,
+                        :tenant_id
                     )
                 """),
                 {
-                    'oid': po_id,
+                    'hid': po_id,
+                    'pnum': po_id,
+                    'odate': today_key,
+                    'user': current_user.get_id(),
+                    'now': datetime.now(),
+                    'tenant_id': tenant_id,
+                }
+            )
+            conn.execute(
+                text("""
+                    INSERT INTO t_PurchaseOrderLine (
+                        POLineID, POHeaderID, LineNumber, ProductID,
+                        Quantity, UnitPrice, ReceivedQuantity,
+                        ExpectedDeliveryDateKey, SourceSystem, IsExternal,
+                        TenantID
+                    ) VALUES (
+                        :lid, :hid, 1, :pid,
+                        :qty, 0, 0,
+                        :edate, 'MRP', 0,
+                        :tenant_id
+                    )
+                """),
+                {
+                    'lid': str(uuid.uuid4()).upper(),
+                    'hid': po_id,
                     'pid': product_id,
                     'qty': qty,
-                    'today': str(today_key),
-                    'date': str(date_int),
+                    'edate': date_int,
                     'tenant_id': tenant_id,
                 }
             )
@@ -5537,6 +5703,27 @@ def firm_planned_order(result_id):
         final_qty = float(final_row[0] or 0) if final_row else 0
         was_overridden = bool(final_row[1]) if final_row and final_row[1] is not None else False
         override_reason = final_row[2] if final_row else None
+
+    # --- Promoted-to-order trace: link the MRP result row to the PO/MO ---
+    # Run in its own transaction so a missing column (manual SQL not applied
+    # yet) never rolls back the order creation above.
+    trace_column = 'PromotedMONumber' if order_type == 'Manufacturing' else 'PromotedPONumber'
+    try:
+        with engine.begin() as trace_conn:
+            trace_conn.execute(
+                text(f"""
+                    UPDATE t_MRPRunResults
+                    SET {trace_column} = :order_num,
+                        PromotedAt = SYSUTCDATETIME()
+                    WHERE rowid = :rid
+                """),
+                {'order_num': order_id, 'rid': result_id}
+            )
+    except Exception as trace_exc:
+        current_app.logger.warning(
+            'Promoted order trace update skipped (run the manual ALTER TABLE '
+            'for PromotedPONumber/PromotedMONumber/PromotedAt): %s', trace_exc
+        )
 
     return jsonify({
         'message': 'Planned order firmed',
@@ -8133,6 +8320,213 @@ def run_scenario():
     
     
 
+# ============================================================================
+# SQL YOU MUST RUN MANUALLY (do not run from application code)
+# ----------------------------------------------------------------------------
+# ALTER TABLE t_PlanningRuns
+#     ADD PromotedFromPlanningNumber nvarchar(50) NULL;
+#
+# The promotion endpoint below writes this column after a promoted live run
+# reaches Status='Completed'. Until the ALTER TABLE is applied, the update is
+# skipped safely (the live run still completes normally).
+# ============================================================================
+
+
+@api_bp.route('/scenarios/<string:sim_planning_number>/promote', methods=['POST'])
+@login_required
+def promote_scenario_to_live(sim_planning_number):
+    """Promote a simulation run to a new live MRP run.
+
+    Copies the simulation's planning parameters (horizon, start date,
+    forecast_scenario_id, tenant_id) and launches the existing async MRP path
+    with isSimulation=False. Idempotent: if a non-failed live run with the same
+    parameters already exists for the tenant, returns it instead of creating a
+    duplicate. The simulation row is left untouched in history.
+    """
+    tenant_id = _tenant_id()
+    if tenant_id == 0:
+        return jsonify({'error': 'Super Admin cannot promote scenarios. Switch to a tenant first.'}), 400
+
+    engine = get_engine()
+
+    with engine.connect() as conn:
+        sim = conn.execute(text("""
+            SELECT PlanningNumber, RunDate, Status, Mode, IsSimulation,
+                   TenantID, PlanningHorizonDays, HorizonDays,
+                   PlanningStartDateKey, PlanningEndDateKey,
+                   ForecastScenarioID, Description
+            FROM t_PlanningRuns
+            WHERE PlanningNumber = :pn
+        """), {'pn': sim_planning_number}).mappings().first()
+
+    if not sim:
+        return jsonify({'error': 'Simulation run not found'}), 404
+
+    sim_tenant = sim.get('TenantID')
+    if sim_tenant not in (None, tenant_id, 0):
+        return jsonify({'error': 'Run not found for this tenant'}), 404
+
+    is_sim = (
+        str(sim.get('IsSimulation') or '').strip().lower() in ('1', 'true')
+        or str(sim.get('Mode') or '').strip().lower() == 'simulation'
+    )
+    if not is_sim:
+        return jsonify({'error': 'Only simulation runs can be promoted to live.'}), 400
+
+    def _as_int(value, default=None):
+        if value is None or str(value).strip() == '':
+            return default
+        try:
+            return int(float(value))
+        except (TypeError, ValueError):
+            return default
+
+    horizon = _as_int(sim.get('PlanningHorizonDays'))
+    if horizon is None:
+        horizon = _as_int(sim.get('HorizonDays'), 90)
+    if horizon is None or horizon <= 0:
+        horizon = 90
+
+    start_key = _as_int(sim.get('PlanningStartDateKey'))
+    if start_key is None and sim.get('RunDate'):
+        try:
+            start_key = int(str(sim.get('RunDate'))[:10].replace('-', ''))
+        except (TypeError, ValueError):
+            start_key = None
+    if start_key is None:
+        start_key = int(datetime.now().strftime('%Y%m%d'))
+
+    raw_scenario = sim.get('ForecastScenarioID')
+    forecast_scenario_id = str(raw_scenario).strip() if raw_scenario not in (None, '') else None
+    if forecast_scenario_id == '':
+        forecast_scenario_id = None
+
+    run_tenant_id = sim_tenant if sim_tenant not in (None, 0) else tenant_id
+    description = sim.get('Description') or f"Promoted from {sim_planning_number}"
+
+    # Idempotency: find an existing live run with the same planning parameters.
+    with engine.connect() as conn:
+        live_rows = conn.execute(text("""
+            SELECT PlanningNumber, Status, PlanningHorizonDays, HorizonDays,
+                   PlanningStartDateKey, ForecastScenarioID
+            FROM t_PlanningRuns
+            WHERE TenantID = :tid
+              AND LOWER(ISNULL(CAST(Mode AS VARCHAR(30)), 'live')) <> 'simulation'
+              AND LOWER(ISNULL(CAST(IsSimulation AS VARCHAR(10)), '0')) NOT IN ('1', 'true')
+              AND LOWER(ISNULL(CAST(Status AS VARCHAR(30)), '')) <> 'failed'
+            ORDER BY RunDate DESC, PlanningNumber DESC
+        """), {'tid': run_tenant_id}).mappings().all()
+
+    for row in live_rows:
+        row_horizon = _as_int(row.get('PlanningHorizonDays'))
+        if row_horizon is None:
+            row_horizon = _as_int(row.get('HorizonDays'))
+        row_start = _as_int(row.get('PlanningStartDateKey'))
+        row_scenario = row.get('ForecastScenarioID')
+        row_scenario = str(row_scenario).strip() if row_scenario not in (None, '') else None
+        if (row_horizon == horizon and row_start == start_key
+                and (row_scenario or '').lower() == (forecast_scenario_id or '').lower()):
+            return jsonify({
+                'new_planning_number': row['PlanningNumber'],
+                'status': row.get('Status') or 'Running',
+            }), 200
+
+    # Generate a unique live planning number (MRP-YYYYMMDDHHMMSS).
+    now = datetime.now()
+    base_pn = f"MRP-{now.strftime('%Y%m%d%H%M%S')}"
+    planning_number = base_pn
+    with engine.connect() as conn:
+        suffix = 1
+        while conn.execute(
+            text("SELECT 1 FROM t_PlanningRuns WHERE PlanningNumber = :pn"),
+            {'pn': planning_number}
+        ).first():
+            planning_number = f"{base_pn}-P{suffix}"
+            suffix += 1
+
+    try:
+        start_date = datetime.strptime(str(start_key), '%Y%m%d')
+        end_key = int((start_date + timedelta(days=horizon)).strftime('%Y%m%d'))
+    except ValueError:
+        end_key = start_key
+
+    with engine.begin() as conn:
+        conn.execute(text("""
+            INSERT INTO t_PlanningRuns (
+                PlanningNumber, RunDate, IsSimulation, Priority,
+                Description, PlanningHorizonDays,
+                PlanningStartDateKey, PlanningEndDateKey,
+                Status, CreatedBy, TenantID, Mode, HorizonDays,
+                ForecastScenarioID
+            ) VALUES (
+                :pn, :date, '0', '2',
+                :desc, :horizon,
+                :start, :end,
+                'Running', :user, :tid, 'Live', :horizon,
+                :fcsid
+            )
+        """), {
+            'pn': planning_number,
+            'date': now.strftime('%Y-%m-%d %H:%M:%S'),
+            'desc': description,
+            'horizon': str(horizon),
+            'start': str(start_key),
+            'end': str(end_key),
+            'user': current_user.get_id(),
+            'tid': run_tenant_id,
+            'fcsid': forecast_scenario_id,
+        })
+
+    try:
+        from app.services.mrp_service import run_mrp_async
+        import threading
+
+        params = {
+            'planningHorizonDays': horizon,
+            'planningStartDateKey': start_key,
+            'tenant_id': run_tenant_id,
+            'isSimulation': False,
+            'description': description,
+            'forecast_scenario_id': forecast_scenario_id,
+        }
+
+        def _run_promoted_live():
+            try:
+                run_mrp_async(planning_number, params, engine)
+                # Record provenance only after the live run actually completes.
+                # Column PromotedFromPlanningNumber is added via manual SQL.
+                try:
+                    with engine.begin() as conn:
+                        conn.execute(text("""
+                            UPDATE t_PlanningRuns
+                            SET PromotedFromPlanningNumber = :sim_pn
+                            WHERE PlanningNumber = :live_pn
+                              AND Status = 'Completed'
+                        """), {
+                            'sim_pn': sim_planning_number,
+                            'live_pn': planning_number,
+                        })
+                except Exception as upd_err:
+                    print(f"⚠️ PromotedFromPlanningNumber update skipped: {upd_err}")
+            except Exception as exc:
+                print(f"⚠️ Promoted live run {planning_number} failed: {exc}")
+
+        thread = threading.Thread(target=_run_promoted_live, daemon=True)
+        thread.start()
+    except Exception as e:
+        with engine.begin() as conn:
+            conn.execute(
+                text("UPDATE t_PlanningRuns SET Status = 'Failed' WHERE PlanningNumber = :pn"),
+                {'pn': planning_number}
+            )
+        return jsonify({'error': str(e)}), 500
+
+    return jsonify({
+        'new_planning_number': planning_number,
+        'status': 'Running',
+    }), 200
+
+
 @api_bp.route('/scenario-analysis/<string:run_id>', methods=['DELETE'])
 @login_required
 def delete_scenario_run(run_id):
@@ -8517,3 +8911,353 @@ def planned_order_ai_explain(rowid):
             'success': False,
             'error': f'AI service error: {str(e)}',
         }), 500
+
+
+# ============================================================================
+# MRP — CHANGES SINCE LAST RUN
+# ============================================================================
+
+_MRP_CHANGE_TOLERANCE = 0.0001
+
+
+def _mrp_changes_to_int(value):
+    if value is None or value == '':
+        return None
+    try:
+        return int(float(value))
+    except (TypeError, ValueError):
+        return None
+
+
+def _mrp_changes_to_float(value):
+    if value is None or value == '':
+        return 0.0
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _mrp_changes_num(value):
+    value = round(float(value or 0), 4)
+    if abs(value) < 1e-9:
+        return 0
+    return int(value) if value == int(value) else value
+
+
+def _mrp_changes_truthy(value):
+    return str(value or '').strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def _mrp_changes_is_sim(value):
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return int(value) != 0
+    return _mrp_changes_truthy(value)
+
+
+def _mrp_changes_run_dict(row):
+    is_sim = _mrp_changes_is_sim(row.get('IsSimulation'))
+    mode = row.get('Mode') or ('Simulation' if is_sim else 'Live')
+    planning_number = row.get('PlanningNumber')
+    return {
+        'id': planning_number,
+        'run_id': planning_number,
+        'planning_number': planning_number,
+        'run_date': row.get('RunDate'),
+        'status': row.get('Status'),
+        'mode': mode,
+        'is_simulation': is_sim or str(mode).lower() == 'simulation',
+        'description': row.get('Description') or '',
+        'tenant_id': row.get('TenantID'),
+    }
+
+
+def _mrp_changes_aggregate(rows):
+    """Group result rows by ProductID and summarize qty / dates per product."""
+    products = {}
+    for row in rows:
+        product_id = row.get('ProductID')
+        if not product_id:
+            continue
+        entry = products.setdefault(product_id, {
+            'product_id': product_id,
+            'product_name': row.get('ProductName') or product_id,
+            'product_name_local': (row.get('ProductNameLocal')
+                                   or row.get('ProductName') or product_id),
+            'qty': 0.0,
+            'planned_order_receipts': 0.0,
+            'gross_requirement': 0.0,
+            'date_keys': [],
+            'release_date_keys': [],
+            'order_types': [],
+            'bom_levels': [],
+            'schedule_keys': [],
+        })
+
+        receipt_qty = _mrp_changes_to_float(row.get('PlannedOrderReceipts'))
+        gross_qty = _mrp_changes_to_float(row.get('GrossRequirement'))
+        entry['qty'] += receipt_qty
+        entry['planned_order_receipts'] += receipt_qty
+        entry['gross_requirement'] += gross_qty
+
+        date_key = _mrp_changes_to_int(row.get('DateKey'))
+        release_key = _mrp_changes_to_int(row.get('ReleaseDateKey'))
+        if date_key is not None:
+            entry['date_keys'].append(date_key)
+        if release_key is not None:
+            entry['release_date_keys'].append(release_key)
+        entry['schedule_keys'].append((date_key, release_key))
+
+        order_type = row.get('OrderType')
+        if order_type and order_type not in entry['order_types']:
+            entry['order_types'].append(order_type)
+
+        bom_level = row.get('BOMLevel')
+        if bom_level is not None and bom_level != '':
+            try:
+                bom_level = int(float(bom_level))
+                if bom_level not in entry['bom_levels']:
+                    entry['bom_levels'].append(bom_level)
+            except (TypeError, ValueError):
+                pass
+
+    for entry in products.values():
+        entry['date_keys'].sort()
+        entry['release_date_keys'].sort()
+        entry['schedule_keys'].sort(key=lambda pair: (
+            pair[0] is None, pair[0], pair[1] is None, pair[1]))
+        entry['order_types'].sort()
+        entry['bom_levels'].sort()
+        entry['date_key'] = entry['date_keys'][0] if entry['date_keys'] else None
+        entry['release_date_key'] = (
+            entry['release_date_keys'][0] if entry['release_date_keys'] else None)
+        entry['order_type'] = ', '.join(entry['order_types']) if entry['order_types'] else ''
+        entry['bom_level'] = entry['bom_levels'][0] if entry['bom_levels'] else None
+
+    return products
+
+
+def _mrp_changes_summary(entry):
+    return {
+        'product_id': entry['product_id'],
+        'product_name': entry['product_name'],
+        'product_name_local': entry['product_name_local'],
+        'qty': _mrp_changes_num(entry['qty']),
+        'planned_order_receipts': _mrp_changes_num(entry['planned_order_receipts']),
+        'gross_requirement': _mrp_changes_num(entry['gross_requirement']),
+        'date_key': entry['date_key'],
+        'release_date_key': entry['release_date_key'],
+        'date_keys': entry['date_keys'],
+        'release_date_keys': entry['release_date_keys'],
+        'order_type': entry['order_type'],
+        'bom_level': entry['bom_level'],
+    }
+
+
+def _mrp_changes_diff_reasons(previous, current):
+    reasons = []
+    if abs(current['qty'] - previous['qty']) > _MRP_CHANGE_TOLERANCE:
+        reasons.append('qty')
+    if (abs(current['planned_order_receipts'] - previous['planned_order_receipts'])
+            > _MRP_CHANGE_TOLERANCE):
+        reasons.append('planned_order_receipts')
+    if (abs(current['gross_requirement'] - previous['gross_requirement'])
+            > _MRP_CHANGE_TOLERANCE):
+        reasons.append('gross_requirement')
+    if current['date_keys'] != previous['date_keys']:
+        reasons.append('date_key')
+    if current['release_date_keys'] != previous['release_date_keys']:
+        reasons.append('release_date_key')
+    if (current['schedule_keys'] != previous['schedule_keys']):
+        if (current['date_keys'] == previous['date_keys']
+                and current['release_date_keys'] == previous['release_date_keys']):
+            # Same individual dates, but the date/release pairing shifted.
+            if 'date_key' not in reasons:
+                reasons.append('date_key')
+            if 'release_date_key' not in reasons:
+                reasons.append('release_date_key')
+    return reasons
+
+
+def _mrp_changes_compare(previous, current):
+    added, removed, changed, unchanged = [], [], [], []
+    unique_ids = sorted(set(previous) | set(current))
+    total_added = 0.0
+    total_removed = 0.0
+    total_changed = 0.0
+
+    for product_id in unique_ids:
+        prev = previous.get(product_id)
+        curr = current.get(product_id)
+        if prev is None and curr is not None:
+            item = _mrp_changes_summary(curr)
+            item['change_type'] = 'added'
+            added.append(item)
+            total_added += curr['qty']
+        elif curr is None and prev is not None:
+            item = _mrp_changes_summary(prev)
+            item['change_type'] = 'removed'
+            removed.append(item)
+            total_removed += prev['qty']
+        else:
+            reasons = _mrp_changes_diff_reasons(prev, curr)
+            if reasons:
+                item = _mrp_changes_summary(curr)
+                item.update({
+                    'change_type': 'changed',
+                    'changed_fields': reasons,
+                    'previous_qty': _mrp_changes_num(prev['qty']),
+                    'previous_planned_order_receipts': _mrp_changes_num(
+                        prev['planned_order_receipts']),
+                    'previous_gross_requirement': _mrp_changes_num(
+                        prev['gross_requirement']),
+                    'previous_date_key': prev['date_key'],
+                    'previous_release_date_key': prev['release_date_key'],
+                    'previous_date_keys': prev['date_keys'],
+                    'previous_release_date_keys': prev['release_date_keys'],
+                    'qty_delta': _mrp_changes_num(curr['qty'] - prev['qty']),
+                    'planned_order_receipts_delta': _mrp_changes_num(
+                        curr['planned_order_receipts'] - prev['planned_order_receipts']),
+                    'gross_requirement_delta': _mrp_changes_num(
+                        curr['gross_requirement'] - prev['gross_requirement']),
+                })
+                changed.append(item)
+                total_changed += abs(curr['qty'] - prev['qty'])
+            else:
+                item = _mrp_changes_summary(curr)
+                item['change_type'] = 'unchanged'
+                unchanged.append(item)
+
+    return {
+        'added': added,
+        'removed': removed,
+        'changed': changed,
+        'unchanged': unchanged,
+        'counts': {
+            'added': len(added),
+            'removed': len(removed),
+            'changed': len(changed),
+            'unchanged': len(unchanged),
+        },
+        'totals': {
+            'total_added_qty': _mrp_changes_num(total_added),
+            'total_removed_qty': _mrp_changes_num(total_removed),
+            'total_changed_qty': _mrp_changes_num(total_changed),
+        },
+    }
+
+
+@api_bp.route('/mrp/changes', methods=['GET'])
+@login_required
+def mrp_changes_since_last_run():
+    """Compare the latest completed live MRP run with the previous one."""
+    tenant_id = _tenant_id()
+    include_simulations = _mrp_changes_truthy(request.args.get('include_simulations'))
+    engine = get_engine()
+
+    conditions = ["(TenantID = :tid OR :tid = 0)"]
+    if include_simulations:
+        conditions.append("Status IN ('Completed', 'Simulation')")
+    else:
+        conditions.append("Status = 'Completed'")
+        conditions.append(
+            "LOWER(ISNULL(CAST(Mode AS VARCHAR(30)), 'live')) <> 'simulation'")
+        conditions.append(
+            "LOWER(ISNULL(CAST(IsSimulation AS VARCHAR(10)), '0')) NOT IN ('1', 'true')")
+    where_clause = " AND ".join(conditions)
+
+    with engine.connect() as conn:
+        runs = conn.execute(
+            text(f"""
+                SELECT PlanningNumber, RunDate, Status, Mode, IsSimulation,
+                       Description, TenantID
+                FROM t_PlanningRuns
+                WHERE {where_clause}
+                ORDER BY RunDate DESC, PlanningNumber DESC
+            """),
+            {'tid': tenant_id},
+        ).mappings().all()
+
+        current_run_row = runs[0] if len(runs) >= 1 else None
+        previous_run_row = runs[1] if len(runs) >= 2 else None
+
+        if len(runs) < 2:
+            current_run = _mrp_changes_run_dict(current_run_row) if current_run_row else None
+            return jsonify({
+                'no_previous_run': True,
+                'message': 'At least two completed live MRP runs are required to compare changes.',
+                'include_simulations': include_simulations,
+                'current_run': current_run,
+                'previous_run': None,
+                'current_run_id': current_run['planning_number'] if current_run else None,
+                'previous_run_id': None,
+                'added': [],
+                'removed': [],
+                'changed': [],
+                'unchanged': [],
+                'counts': {'added': 0, 'removed': 0, 'changed': 0, 'unchanged': 0},
+                'totals': {
+                    'total_added_qty': 0,
+                    'total_removed_qty': 0,
+                    'total_changed_qty': 0,
+                },
+                'total_added_qty': 0,
+                'total_removed_qty': 0,
+                'total_changed_qty': 0,
+            })
+
+        current_run = _mrp_changes_run_dict(current_run_row)
+        previous_run = _mrp_changes_run_dict(previous_run_row)
+        current_run_id = current_run['planning_number']
+        previous_run_id = previous_run['planning_number']
+
+        result_rows = conn.execute(
+            text("""
+                SELECT
+                    r.RunID,
+                    r.ProductID,
+                    r.DateKey,
+                    r.ReleaseDateKey,
+                    r.OrderType,
+                    r.BOMLevel,
+                    r.GrossRequirement,
+                    r.PlannedOrderReceipts,
+                    p.descEnglish AS ProductName,
+                    p.descFarsi AS ProductNameLocal
+                FROM t_MRPRunResults r
+                LEFT JOIN t_Product p ON p.ProductId = r.ProductID
+                WHERE r.RunID IN (:current_run, :previous_run)
+                ORDER BY r.ProductID, r.rowid
+            """),
+            {'current_run': current_run_id, 'previous_run': previous_run_id},
+        ).mappings().all()
+
+    current_rows = [r for r in result_rows if r.get('RunID') == current_run_id]
+    previous_rows = [r for r in result_rows if r.get('RunID') == previous_run_id]
+    current_by_product = _mrp_changes_aggregate(current_rows)
+    previous_by_product = _mrp_changes_aggregate(previous_rows)
+    diff = _mrp_changes_compare(previous_by_product, current_by_product)
+
+    totals = diff['totals']
+    counts = diff['counts']
+    counts['total'] = sum(counts.values())
+
+    return jsonify({
+        'no_previous_run': False,
+        'include_simulations': include_simulations,
+        'current_run': current_run,
+        'previous_run': previous_run,
+        'current_run_id': current_run_id,
+        'previous_run_id': previous_run_id,
+        'added': diff['added'],
+        'removed': diff['removed'],
+        'changed': diff['changed'],
+        'unchanged': diff['unchanged'],
+        'counts': counts,
+        'totals': totals,
+        'total_added_qty': totals['total_added_qty'],
+        'total_removed_qty': totals['total_removed_qty'],
+        'total_changed_qty': totals['total_changed_qty'],
+    })

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 
 {% block title %}{{ get_translation('quality.ncr_register.title', 'NCR Register - Quality Management') }}{% endblock %}
 
@@ -8,6 +9,11 @@
 
 {% block content %}
 <div class="container-fluid px-2 px-md-3">
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('sidebar.quality.title', 'Quality'), None),
+            (get_translation('auto.5aadfcec', 'NCR Register'), None)
+        ]) }}
 <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 mb-3">
 <h2 class="page-title mb-0"><i class="fas fa-file-alt me-2"></i>{{ get_translation('auto.5aadfcec', 'NCR Register') }}</h2>
 <div>
@@ -21,32 +27,32 @@
 <div class="col-md-3 mb-2">
 <div class="card border-warning h-100">
 <div class="card-body text-center">
-<h5 class="text-warning">{{ get_translation('auto.31f747ee', 'Open') }}</h5>
-<p class="display-6" id="kpiOpen">{{ get_translation('auto.2c5882a0', '-') }}</p>
+<h5 class="card-title text-warning">{{ get_translation('auto.31f747ee', 'Open') }}</h5>
+<p class="card-text display-6" id="kpiOpen">{{ get_translation('auto.2c5882a0', '-') }}</p>
 </div>
 </div>
 </div>
 <div class="col-md-3 mb-2">
 <div class="card border-success h-100">
 <div class="card-body text-center">
-<h5 class="text-success">{{ get_translation('auto.8d8ca004', 'Closed') }}</h5>
-<p class="display-6" id="kpiClosed">{{ get_translation('auto.0362bec8', '-') }}</p>
+<h5 class="card-title text-success">{{ get_translation('auto.8d8ca004', 'Closed') }}</h5>
+<p class="card-text display-6" id="kpiClosed">{{ get_translation('auto.0362bec8', '-') }}</p>
 </div>
 </div>
 </div>
 <div class="col-md-3 mb-2">
 <div class="card border-danger h-100">
 <div class="card-body text-center">
-<h5 class="text-danger">{{ get_translation('auto.31da1fa8', 'Critical / Major / Minor') }}</h5>
-<p class="h6" id="kpiSeverity">{{ get_translation('auto.426b11ca', '- / - / -') }}</p>
+<h5 class="card-title text-danger">{{ get_translation('auto.31da1fa8', 'Critical / Major / Minor') }}</h5>
+<p class="card-text display-6" id="kpiSeverity">{{ get_translation('auto.426b11ca', '- / - / -') }}</p>
 </div>
 </div>
 </div>
 <div class="col-md-3 mb-2">
 <div class="card border-danger h-100">
 <div class="card-body text-center">
-<h5 class="text-danger">{{ get_translation('auto.ea05343d', 'Unsigned Critical') }}</h5>
-<p class="display-6" id="kpiUnsignedCritical">{{ get_translation('auto.ad4f7b3f', '-') }}</p>
+<h5 class="card-title text-danger">{{ get_translation('auto.ea05343d', 'Unsigned Critical') }}</h5>
+<p class="card-text display-6" id="kpiUnsignedCritical">{{ get_translation('auto.ad4f7b3f', '-') }}</p>
 </div>
 </div>
 </div>

@@ -1,15 +1,15 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 
 {% block title %}{{ get_translation('finance.purchase_forecast.title', 'Purchase Forecast') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid mt-4">
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="#">{{ get_translation('nav.finance', 'Finance') }}</a></li>
-            <li class="breadcrumb-item active">{{ get_translation('finance.purchase_forecast.title', 'Purchase Forecast') }}</li>
-        </ol>
-    </nav>
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('nav.finance', 'Finance'), None),
+            (get_translation('finance.purchase_forecast.title', 'Purchase Forecast'), None)
+        ]) }}
 
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h2 class="page-title mb-0"><i class="fas fa-shopping-cart me-2"></i>{{ get_translation('finance.purchase_forecast.title', 'Purchase Forecast') }}</h2>
@@ -23,34 +23,34 @@
     <!-- KPI Cards -->
     <div class="row mb-4 g-3" id="kpiCards">
         <div class="col-md-3 col-sm-6">
-            <div class="card text-white bg-primary">
-                <div class="card-body">
-                    <h6>{{ get_translation('finance.purchase_forecast.kpi.total', 'Total Forecasts') }}</h6>
-                    <h3 id="kpiTotal">-</h3>
+            <div class="card border-primary h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-primary">{{ get_translation('finance.purchase_forecast.kpi.total', 'Total Forecasts') }}</h5>
+                    <p class="card-text display-6" id="kpiTotal">-</p>
                 </div>
             </div>
         </div>
         <div class="col-md-3 col-sm-6">
-            <div class="card text-white bg-success">
-                <div class="card-body">
-                    <h6>{{ get_translation('finance.purchase_forecast.kpi.approved', 'Approved') }}</h6>
-                    <h3 id="kpiApproved">-</h3>
+            <div class="card border-success h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-success">{{ get_translation('finance.purchase_forecast.kpi.approved', 'Approved') }}</h5>
+                    <p class="card-text display-6" id="kpiApproved">-</p>
                 </div>
             </div>
         </div>
         <div class="col-md-3 col-sm-6">
-            <div class="card text-white bg-warning">
-                <div class="card-body">
-                    <h6>{{ get_translation('finance.purchase_forecast.kpi.draft', 'Draft') }}</h6>
-                    <h3 id="kpiDraft">-</h3>
+            <div class="card border-warning h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-warning">{{ get_translation('finance.purchase_forecast.kpi.draft', 'Draft') }}</h5>
+                    <p class="card-text display-6" id="kpiDraft">-</p>
                 </div>
             </div>
         </div>
         <div class="col-md-3 col-sm-6">
-            <div class="card text-white bg-info">
-                <div class="card-body">
-                    <h6>{{ get_translation('finance.purchase_forecast.kpi.total_value', 'Total Purchase Value') }}</h6>
-                    <h3 id="kpiTotalValue">-</h3>
+            <div class="card border-info h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-info">{{ get_translation('finance.purchase_forecast.kpi.total_value', 'Total Purchase Value') }}</h5>
+                    <p class="card-text display-6" id="kpiTotalValue">-</p>
                 </div>
             </div>
         </div>
@@ -152,7 +152,8 @@ function getStatusText(status) {
     return texts[status] || status;
 }
 function formatCurrency(value) {
-    return (Number(value) || 0).toLocaleString() + ' ' + t('currency.irr', 'ریال');
+    if (value === null || value === undefined || value === '') return '—';
+    return Math.trunc(Number(value) || 0).toLocaleString('en-US') + ' IRR';
 }
 
 function loadForecasts() {

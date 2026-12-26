@@ -1,16 +1,15 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('engineering.documents.title', 'Engineering Documents') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid mt-3">
 
-  <nav aria-label="breadcrumb">
-    <ol class="breadcrumb">
-      <li class="breadcrumb-item"><a href="{{ url_for('dashboard.dashboard') }}">{{ get_translation('home', 'Home') }}</a></li>
-      <li class="breadcrumb-item">{{ get_translation('engineering', 'Engineering') }}</li>
-      <li class="breadcrumb-item active">{{ get_translation('engineering.documents.title', 'Engineering Documents') }}</li>
-    </ol>
-  </nav>
+  {{ breadcrumb([
+          (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+          (get_translation('engineering', 'Engineering'), None),
+          (get_translation('engineering.documents.title', 'Engineering Documents'), None)
+      ]) }}
 
   <div class="d-flex flex-column flex-md-row justify-content-md-between align-items-md-start mt-3 mb-3 gap-2">
     <h2 class="page-title mb-0">

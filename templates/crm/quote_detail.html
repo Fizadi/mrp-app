@@ -1,11 +1,18 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 
 {% block title %}{{ get_translation('crm.quote.detail.title', 'Quote Detail') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid px-2 px-md-3">
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('sidebar.crm.title', 'Sales & CRM'), None),
+            (get_translation('crm.quotes.title', 'Quotes & Estimates'), '/crm/quotes'),
+            (get_translation('crm.quote.detail.title', 'Quote Detail'), None)
+        ]) }}
     <div class="d-flex justify-content-between align-items-center mt-3 mb-3">
-        <h2 id="pageTitle">
+        <h2 id="pageTitle"><i class="fas fa-users me-2"></i>
             {{ get_translation('crm.quote.detail.title', 'Quote Detail') }}:
             <span id="quoteNumberSpan">{{ get_translation('global.loading', 'Loading...') }}</span>
         </h2>

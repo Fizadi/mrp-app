@@ -1,15 +1,15 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 
 {% block title %}{{ get_translation('service.title', 'Service Requests') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid mt-4">
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="/workflow/tasks">{{ get_translation('nav.workflow', 'Workflow') }}</a></li>
-            <li class="breadcrumb-item active">{{ get_translation('service.title', 'Service Requests') }}</li>
-        </ol>
-    </nav>
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('nav.workflow', 'Workflow'), url_for('workflow.workflow_tasks')),
+            (get_translation('service.title', 'Service Requests'), None)
+        ]) }}
 
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h2 class="page-title mb-0"><i class="fas fa-headset me-2"></i>{{ get_translation('service.title', 'Service Requests') }}</h2>
@@ -26,50 +26,50 @@
     <!-- KPI Cards -->
     <div class="row mb-4 g-3">
         <div class="col-md-2 col-sm-6">
-            <div class="card text-white bg-primary">
-                <div class="card-body">
-                    <h6>{{ get_translation('service.open', 'Open') }}</h6>
-                    <h3 id="kpiOpen">0</h3>
+            <div class="card border-primary h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-primary">{{ get_translation('service.open', 'Open') }}</h5>
+                    <p class="card-text display-6" id="kpiOpen">0</p>
                 </div>
             </div>
         </div>
         <div class="col-md-2 col-sm-6">
-            <div class="card text-white bg-info">
-                <div class="card-body">
-                    <h6>{{ get_translation('service.in_progress', 'In Progress') }}</h6>
-                    <h3 id="kpiInProgress">0</h3>
+            <div class="card border-info h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-info">{{ get_translation('service.in_progress', 'In Progress') }}</h5>
+                    <p class="card-text display-6" id="kpiInProgress">0</p>
                 </div>
             </div>
         </div>
         <div class="col-md-2 col-sm-6">
-            <div class="card text-white bg-success">
-                <div class="card-body">
-                    <h6>{{ get_translation('service.resolved', 'Resolved') }}</h6>
-                    <h3 id="kpiResolved">0</h3>
+            <div class="card border-success h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-success">{{ get_translation('service.resolved', 'Resolved') }}</h5>
+                    <p class="card-text display-6" id="kpiResolved">0</p>
                 </div>
             </div>
         </div>
         <div class="col-md-2 col-sm-6">
-            <div class="card text-white bg-secondary">
-                <div class="card-body">
-                    <h6>{{ get_translation('service.closed', 'Closed') }}</h6>
-                    <h3 id="kpiClosed">0</h3>
+            <div class="card border-secondary h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-secondary">{{ get_translation('service.closed', 'Closed') }}</h5>
+                    <p class="card-text display-6" id="kpiClosed">0</p>
                 </div>
             </div>
         </div>
         <div class="col-md-2 col-sm-6">
-            <div class="card text-white bg-success">
-                <div class="card-body">
-                    <h6>{{ get_translation('service.under_warranty', 'Under Warranty') }}</h6>
-                    <h3 id="kpiUnderWarranty">0</h3>
+            <div class="card border-success h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-success">{{ get_translation('service.under_warranty', 'Under Warranty') }}</h5>
+                    <p class="card-text display-6" id="kpiUnderWarranty">0</p>
                 </div>
             </div>
         </div>
         <div class="col-md-2 col-sm-6">
-            <div class="card text-white bg-danger">
-                <div class="card-body">
-                    <h6>{{ get_translation('service.out_of_warranty', 'Out of Warranty') }}</h6>
-                    <h3 id="kpiOutOfWarranty">0</h3>
+            <div class="card border-danger h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-danger">{{ get_translation('service.out_of_warranty', 'Out of Warranty') }}</h5>
+                    <p class="card-text display-6" id="kpiOutOfWarranty">0</p>
                 </div>
             </div>
         </div>

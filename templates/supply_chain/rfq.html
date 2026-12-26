@@ -1,9 +1,15 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 
 {% block title %}{{ get_translation('supply_chain.rfq.title', 'RFQ Management') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid">
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('supply_chain.supply_chain', 'Supply Chain'), None),
+            (get_translation('supply_chain.rfq.title', 'RFQ Management'), None)
+        ]) }}
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h2 class="page-title mb-0"><i class="fas fa-file-signature me-2"></i>{{ get_translation('supply_chain.rfq.title', 'RFQ Management') }}</h2>
         <button class="btn btn-primary" onclick="openCreateRFQ()">
@@ -14,50 +20,50 @@
     <!-- KPI Cards -->
     <div class="row mb-3" id="kpiCards">
         <div class="col-md-2">
-            <div class="card text-white bg-primary">
-                <div class="card-body">
-                    <h5 class="card-title">{{ get_translation('supply_chain.rfq.open', 'Open') }}</h5>
-                    <h3 id="kpiOpen">0</h3>
+            <div class="card border-primary h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-primary">{{ get_translation('supply_chain.rfq.open', 'Open') }}</h5>
+                    <p class="card-text display-6" id="kpiOpen">0</p>
                 </div>
             </div>
         </div>
         <div class="col-md-2">
-            <div class="card text-white bg-info">
-                <div class="card-body">
-                    <h5 class="card-title">{{ get_translation('supply_chain.rfq.sent', 'Sent') }}</h5>
-                    <h3 id="kpiSent">0</h3>
+            <div class="card border-info h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-info">{{ get_translation('supply_chain.rfq.sent', 'Sent') }}</h5>
+                    <p class="card-text display-6" id="kpiSent">0</p>
                 </div>
             </div>
         </div>
         <div class="col-md-2">
-            <div class="card text-white bg-warning">
-                <div class="card-body">
-                    <h5 class="card-title">{{ get_translation('supply_chain.rfq.received', 'Received') }}</h5>
-                    <h3 id="kpiReceived">0</h3>
+            <div class="card border-warning h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-warning">{{ get_translation('supply_chain.rfq.received', 'Received') }}</h5>
+                    <p class="card-text display-6" id="kpiReceived">0</p>
                 </div>
             </div>
         </div>
         <div class="col-md-2">
-            <div class="card text-white bg-success">
-                <div class="card-body">
-                    <h5 class="card-title">{{ get_translation('supply_chain.rfq.converted', 'Converted') }}</h5>
-                    <h3 id="kpiConverted">0</h3>
+            <div class="card border-success h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-success">{{ get_translation('supply_chain.rfq.converted', 'Converted') }}</h5>
+                    <p class="card-text display-6" id="kpiConverted">0</p>
                 </div>
             </div>
         </div>
         <div class="col-md-2">
-            <div class="card text-white bg-secondary">
-                <div class="card-body">
-                    <h5 class="card-title">{{ get_translation('supply_chain.rfq.closed', 'Closed') }}</h5>
-                    <h3 id="kpiClosed">0</h3>
+            <div class="card border-secondary h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-secondary">{{ get_translation('supply_chain.rfq.closed', 'Closed') }}</h5>
+                    <p class="card-text display-6" id="kpiClosed">0</p>
                 </div>
             </div>
         </div>
         <div class="col-md-2">
-            <div class="card text-white bg-dark">
-                <div class="card-body">
-                    <h5 class="card-title">{{ get_translation('global.total', 'Total') }}</h5>
-                    <h3 id="kpiTotal">0</h3>
+            <div class="card border-dark h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-dark">{{ get_translation('global.total', 'Total') }}</h5>
+                    <p class="card-text display-6" id="kpiTotal">0</p>
                 </div>
             </div>
         </div>

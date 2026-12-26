@@ -1,18 +1,17 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('project.portfolio.title', 'Project Portfolio') }}{% endblock %}
 {% block content %}
 <div class="container-fluid px-3 py-3">
 
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ url_for('dashboard.dashboard') }}">{{ get_translation('global.home', 'Home') }}</a></li>
-            <li class="breadcrumb-item active">{{ get_translation('project.projects', 'Projects') }}</li>
-            <li class="breadcrumb-item active">{{ get_translation('project.portfolio.breadcrumb', 'Project Portfolio') }}</li>
-        </ol>
-    </nav>
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('project.projects', 'Projects'), '/project/project_portfolio'),
+            (get_translation('project.portfolio.breadcrumb', 'Project Portfolio'), None)
+        ]) }}
 
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2 class="page-title mb-0">
+        <h2 class="page-title mb-0"><i class="fas fa-tasks me-2"></i>
             {{ get_translation('project.portfolio.title', '📊 Project Portfolio') }}
             <span class="badge bg-secondary ms-2 ui-count-badge" id="portfolioCount"
                   data-count-for="#projects-table">0</span>
@@ -30,11 +29,11 @@
 
     <!-- KPI Cards -->
     <div class="row g-2 mb-4">
-        <div class="col-6 col-md-2"><div class="card border-primary h-100 text-center"><div class="card-body p-2"><h6 class="card-title text-primary">{{ get_translation('project.portfolio.kpi.active', 'Active') }}</h6><h3 class="text-primary" id="kpi-active">0</h3></div></div></div>
-        <div class="col-6 col-md-2"><div class="card border-warning h-100 text-center"><div class="card-body p-2"><h6 class="card-title text-warning">{{ get_translation('project.portfolio.kpi.on_hold', 'On Hold') }}</h6><h3 class="text-warning" id="kpi-onhold">0</h3></div></div></div>
-        <div class="col-6 col-md-2"><div class="card border-success h-100 text-center"><div class="card-body p-2"><h6 class="card-title text-success">{{ get_translation('project.portfolio.kpi.completed', 'Completed') }}</h6><h3 class="text-success" id="kpi-completed">0</h3></div></div></div>
-        <div class="col-6 col-md-2"><div class="card border-info h-100 text-center"><div class="card-body p-2"><h6 class="card-title text-info">{{ get_translation('project.portfolio.kpi.total_value', 'Total Value') }}</h6><h3 class="text-info" id="kpi-value">0</h3></div></div></div>
-        <div class="col-6 col-md-2"><div class="card border-danger h-100 text-center"><div class="card-body p-2"><h6 class="card-title text-danger">{{ get_translation('project.portfolio.kpi.lost', 'Lost') }}</h6><h3 class="text-danger" id="kpi-lost">0</h3></div></div></div>
+        <div class="col-6 col-md-2"><div class="card border-primary h-100"><div class="card-body text-center"><h5 class="card-title text-primary">{{ get_translation('project.portfolio.kpi.active', 'Active') }}</h5><p class="card-text display-6" id="kpi-active">0</p></div></div></div>
+        <div class="col-6 col-md-2"><div class="card border-warning h-100"><div class="card-body text-center"><h5 class="card-title text-warning">{{ get_translation('project.portfolio.kpi.on_hold', 'On Hold') }}</h5><p class="card-text display-6" id="kpi-onhold">0</p></div></div></div>
+        <div class="col-6 col-md-2"><div class="card border-success h-100"><div class="card-body text-center"><h5 class="card-title text-success">{{ get_translation('project.portfolio.kpi.completed', 'Completed') }}</h5><p class="card-text display-6" id="kpi-completed">0</p></div></div></div>
+        <div class="col-6 col-md-2"><div class="card border-info h-100"><div class="card-body text-center"><h5 class="card-title text-info">{{ get_translation('project.portfolio.kpi.total_value', 'Total Value') }}</h5><p class="card-text display-6" id="kpi-value">0</p></div></div></div>
+        <div class="col-6 col-md-2"><div class="card border-danger h-100"><div class="card-body text-center"><h5 class="card-title text-danger">{{ get_translation('project.portfolio.kpi.lost', 'Lost') }}</h5><p class="card-text display-6" id="kpi-lost">0</p></div></div></div>
     </div>
 
     <!-- Filters -->
@@ -193,7 +192,7 @@ function loadPortfolio() {
             document.getElementById('kpi-active').innerText = data.kpis.active;
             document.getElementById('kpi-onhold').innerText = data.kpis.on_hold;
             document.getElementById('kpi-completed').innerText = data.kpis.completed;
-            document.getElementById('kpi-value').innerText = formatNumber(data.kpis.total_value);
+            document.getElementById('kpi-value').innerText = Math.trunc(Number(data.kpis.total_value || 0)).toLocaleString('en-US') + ' IRR';
             document.getElementById('kpi-lost').innerText = data.kpis.lost_count;
 
             // Table rows

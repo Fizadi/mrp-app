@@ -1,42 +1,41 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 
 {% block title %}{{ get_translation('engineering.handover.title', 'Engineering Handover') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid mt-3">
-<nav aria-label="breadcrumb">
-<ol class="breadcrumb">
-<li class="breadcrumb-item"><a href="{{ url_for('dashboard.dashboard') }}">{{ get_translation('auto.a250577b', 'Home') }}</a></li>
-<li class="breadcrumb-item">{{ get_translation('auto.8eb17fd1', 'Engineering') }}</li>
-<li class="breadcrumb-item active">{{ get_translation('auto.d939d12b', 'Engineering Handover') }}</li>
-</ol>
-</nav>
+{{ breadcrumb([
+        (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+        (get_translation('engineering', 'Engineering'), None),
+        (get_translation('engineering.handover.title', 'Engineering Handover'), None)
+    ]) }}
 <h2 class="page-title mb-0">
-<i class="fas fa-handshake"></i>
+<i class="fas fa-handshake me-2"></i>
 {{ get_translation('auto.d939d12b', 'Engineering Handover') }}
 </h2>
 <!-- KPI Cards -->
 <div class="row mb-4">
 <div class="col-md-4 col-sm-6 mb-2">
-<div class="card text-white bg-info">
-<div class="card-body">
-<h5 class="card-title">{{ get_translation('auto.95837969', 'Finalized Engineering Items') }}</h5>
+<div class="card border-info h-100">
+<div class="card-body text-center">
+<h5 class="card-title text-info">{{ get_translation('auto.95837969', 'Finalized Engineering Items') }}</h5>
 <p class="card-text display-6" id="kpiFinalized">{{ get_translation('auto.24c40c7e', '0') }}</p>
 </div>
 </div>
 </div>
 <div class="col-md-4 col-sm-6 mb-2">
-<div class="card text-white bg-success">
-<div class="card-body">
-<h5 class="card-title">{{ get_translation('auto.9e585c6b', 'Products Created') }}</h5>
+<div class="card border-success h-100">
+<div class="card-body text-center">
+<h5 class="card-title text-success">{{ get_translation('auto.9e585c6b', 'Products Created') }}</h5>
 <p class="card-text display-6" id="kpiProducts">{{ get_translation('auto.e9e8a02c', '0') }}</p>
 </div>
 </div>
 </div>
 <div class="col-md-4 col-sm-6 mb-2">
-<div class="card text-white bg-warning">
-<div class="card-body">
-<h5 class="card-title">{{ get_translation('auto.02761cce', 'BOMs Pending') }}</h5>
+<div class="card border-warning h-100">
+<div class="card-body text-center">
+<h5 class="card-title text-warning">{{ get_translation('auto.02761cce', 'BOMs Pending') }}</h5>
 <p class="card-text display-6" id="kpiBomsPending">{{ get_translation('auto.fe803c4d', '0') }}</p>
 </div>
 </div>

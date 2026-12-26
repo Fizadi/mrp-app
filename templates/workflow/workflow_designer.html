@@ -1,8 +1,14 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('workflow.designer.title', 'Workflow Designer') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid px-4 py-3">
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('nav.workflow', 'Workflow'), url_for('workflow.workflow_tasks')),
+            (get_translation('workflow.designer.title', 'Workflow Designer'), None)
+        ]) }}
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h1 class="page-title h3"><i class="fas fa-project-diagram me-2"></i>{{ get_translation('workflow.designer.title', 'Workflow Designer') }}</h1>
         <div>
@@ -14,40 +20,40 @@
     <!-- KPI Cards -->
     <div class="row g-3 mb-4">
         <div class="col-md-3">
-            <div class="card text-white bg-primary">
-                <div class="card-body">
+            <div class="card border-primary h-100">
+                <div class="card-body text-center">
                     <div class="d-flex justify-content-between">
-                        <div><h6>{{ get_translation('workflow.designer.total', 'Total Workflows') }}</h6><h2 class="mb-0" id="kpiTotal">0</h2></div>
+                        <div><h5 class="card-title text-primary">{{ get_translation('workflow.designer.total', 'Total Workflows') }}</h5><p class="card-text display-6" id="kpiTotal">0</p></div>
                         <i class="fas fa-list fa-2x opacity-50"></i>
                     </div>
                 </div>
             </div>
         </div>
         <div class="col-md-3">
-            <div class="card text-white bg-success">
-                <div class="card-body">
+            <div class="card border-success h-100">
+                <div class="card-body text-center">
                     <div class="d-flex justify-content-between">
-                        <div><h6>{{ get_translation('workflow.designer.active', 'Active Workflows') }}</h6><h2 class="mb-0" id="kpiActive">0</h2></div>
+                        <div><h5 class="card-title text-success">{{ get_translation('workflow.designer.active', 'Active Workflows') }}</h5><p class="card-text display-6" id="kpiActive">0</p></div>
                         <i class="fas fa-check-circle fa-2x opacity-50"></i>
                     </div>
                 </div>
             </div>
         </div>
         <div class="col-md-3">
-            <div class="card text-white bg-warning">
-                <div class="card-body">
+            <div class="card border-warning h-100">
+                <div class="card-body text-center">
                     <div class="d-flex justify-content-between">
-                        <div><h6>{{ get_translation('workflow.designer.pending', 'Pending Activations') }}</h6><h2 class="mb-0" id="kpiPending">0</h2></div>
+                        <div><h5 class="card-title text-warning">{{ get_translation('workflow.designer.pending', 'Pending Activations') }}</h5><p class="card-text display-6" id="kpiPending">0</p></div>
                         <i class="fas fa-clock fa-2x opacity-50"></i>
                     </div>
                 </div>
             </div>
         </div>
         <div class="col-md-3">
-            <div class="card text-white bg-secondary">
-                <div class="card-body">
+            <div class="card border-secondary h-100">
+                <div class="card-body text-center">
                     <div class="d-flex justify-content-between">
-                        <div><h6>{{ get_translation('workflow.designer.steps_total', 'Total Steps') }}</h6><h2 class="mb-0" id="kpiSteps">0</h2></div>
+                        <div><h5 class="card-title text-secondary">{{ get_translation('workflow.designer.steps_total', 'Total Steps') }}</h5><p class="card-text display-6" id="kpiSteps">0</p></div>
                         <i class="fas fa-list-ol fa-2x opacity-50"></i>
                     </div>
                 </div>

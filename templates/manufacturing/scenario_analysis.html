@@ -1,16 +1,16 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('manufacturing.scenario_analysis.title', 'Scenario Analysis') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid mt-4">
 
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ url_for('manufacturing.production_orders') }}">{{ get_translation('nav.manufacturing', 'Manufacturing') }}</a></li>
-            <li class="breadcrumb-item"><a href="{{ url_for('manufacturing.material_planning') }}">{{ get_translation('manufacturing.material_planning.title', 'Material Planning') }}</a></li>
-            <li class="breadcrumb-item active">{{ get_translation('manufacturing.scenario_analysis.title', 'Scenario Analysis') }}</li>
-        </ol>
-    </nav>
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('nav.manufacturing', 'Manufacturing'), url_for('manufacturing.production_orders')),
+            (get_translation('manufacturing.material_planning.title', 'Material Planning'), url_for('manufacturing.material_planning')),
+            (get_translation('manufacturing.scenario_analysis.title', 'Scenario Analysis'), None)
+        ]) }}
 
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h2 class="page-title mb-0">
@@ -111,9 +111,9 @@
             <div class="row g-3 mb-3">
                 <div class="col-md-3">
                     <div class="card border-primary h-100">
-                        <div class="card-body">
-                            <small class="text-muted">{{ get_translation('manufacturing.scenario_analysis.compare.planned_orders', 'Planned Orders') }}</small>
-                            <h3 class="mb-1" id="kpiPlannedOrders">—</h3>
+                        <div class="card-body text-center">
+                            <h5 class="card-title text-primary">{{ get_translation('manufacturing.scenario_analysis.compare.planned_orders', 'Planned Orders') }}</h5>
+                            <p class="card-text display-6" id="kpiPlannedOrders">—</p>
                             <div class="small">
                                 <span class="text-muted" id="kpiPlannedOrdersBase">base: —</span>
                             </div>
@@ -123,9 +123,9 @@
                 </div>
                 <div class="col-md-3">
                     <div class="card border-warning h-100">
-                        <div class="card-body">
-                            <small class="text-muted">{{ get_translation('manufacturing.scenario_analysis.compare.total_qty', 'Total Qty') }}</small>
-                            <h3 class="mb-1" id="kpiTotalQty">—</h3>
+                        <div class="card-body text-center">
+                            <h5 class="card-title text-warning">{{ get_translation('manufacturing.scenario_analysis.compare.total_qty', 'Total Qty') }}</h5>
+                            <p class="card-text display-6" id="kpiTotalQty">—</p>
                             <div class="small">
                                 <span class="text-muted" id="kpiTotalQtyBase">base: —</span>
                             </div>
@@ -135,9 +135,9 @@
                 </div>
                 <div class="col-md-3">
                     <div class="card border-danger h-100">
-                        <div class="card-body">
-                            <small class="text-muted">{{ get_translation('manufacturing.scenario_analysis.compare.total_spend', 'Total Spend (IRR)') }}</small>
-                            <h3 class="mb-1" id="kpiSpend">—</h3>
+                        <div class="card-body text-center">
+                            <h5 class="card-title text-danger">{{ get_translation('manufacturing.scenario_analysis.compare.total_spend', 'Total Spend (IRR)') }}</h5>
+                            <p class="card-text display-6" id="kpiSpend">—</p>
                             <div class="small">
                                 <span class="text-muted" id="kpiSpendBase">base: —</span>
                             </div>
@@ -147,9 +147,9 @@
                 </div>
                 <div class="col-md-3">
                     <div class="card border-success h-100">
-                        <div class="card-body">
-                            <small class="text-muted">{{ get_translation('manufacturing.scenario_analysis.compare.new_items', 'New / Changed Items') }}</small>
-                            <h3 class="mb-1" id="kpiItemCount">—</h3>
+                        <div class="card-body text-center">
+                            <h5 class="card-title text-success">{{ get_translation('manufacturing.scenario_analysis.compare.new_items', 'New / Changed Items') }}</h5>
+                            <p class="card-text display-6" id="kpiItemCount">—</p>
                             <div class="small">
                                 <span class="text-muted">{{ get_translation('manufacturing.scenario_analysis.compare.vs_base', 'vs. baseline') }}</span>
                             </div>
@@ -286,11 +286,7 @@ function esc(s) {
 function fmtIrr(v) {
     var n = Number(v || 0);
     if (!isFinite(n)) return '0 IRR';
-    var abs = Math.abs(n);
-    if (abs >= 1e9) return (n/1e9).toFixed(2) + ' B IRR';
-    if (abs >= 1e6) return (n/1e6).toFixed(2) + ' M IRR';
-    if (abs >= 1e3) return (n/1e3).toFixed(1) + ' K IRR';
-    return n.toLocaleString('en-US') + ' IRR';
+    return Math.trunc(n).toLocaleString('en-US') + ' IRR';
 }
 function fmtQty(v) {
     var n = Number(v || 0);
@@ -657,8 +653,11 @@ function renderSimulations(sims) {
                 '<button class="btn btn-sm btn-outline-primary compare-btn me-1" data-sim="' + esc(s.id) + '" data-base="' + esc(s.baselineRunId || '') + '">' +
                     '<i class="fas fa-exchange-alt me-1"></i>' + '{{ get_translation("manufacturing.scenario_analysis.actions.compare", "Compare") }}' +
                 '</button>' +
-                (s.isSimulation
-                    ? '<button class="btn btn-sm btn-outline-danger delete-sim-btn" data-id="' + esc(s.id) + '" title="' + esc(t('manufacturing.scenario_analysis.actions.delete', 'Delete simulation')) + '">' +
+                ((s.isSimulation || s.status === 'Simulation')
+                    ? '<button class="btn btn-sm btn-outline-success promote-sim-btn me-1" data-id="' + esc(s.id) + '" title="' + esc(t('manufacturing.scenario_analysis.actions.promote', 'Promote to Live')) + '">' +
+                        '<i class="fas fa-arrow-up me-1"></i>' + esc(t('manufacturing.scenario_analysis.actions.promote', 'Promote to Live')) +
+                      '</button>' +
+                      '<button class="btn btn-sm btn-outline-danger delete-sim-btn" data-id="' + esc(s.id) + '" title="' + esc(t('manufacturing.scenario_analysis.actions.delete', 'Delete simulation')) + '">' +
                         '<i class="fas fa-trash"></i>' +
                       '</button>'
                     : '') +
@@ -952,7 +951,7 @@ function renderComparison(d) {
     // Total Spend heading — avoid "+0" display
     document.getElementById('kpiSpend').textContent =
         dl.total_spend_irr > 0 ? '+' + fmtIrr(dl.total_spend_irr) :
-        (dl.total_spend_irr < 0 ? fmtIrr(dl.total_spend_irr) : '0');
+        (dl.total_spend_irr < 0 ? fmtIrr(dl.total_spend_irr) : fmtIrr(0));
     document.getElementById('kpiSpendBase').textContent = 'base: ' + fmtIrr(d.base_run.total_spend_irr) + ' → sim: ' + fmtIrr(d.sim_run.total_spend_irr);
     var _elSP = document.getElementById('kpiSpendDelta');
     if (_elSP) _elSP.innerHTML = deltaBadge(dl.total_spend_irr, v => fmtIrr(Math.abs(v)));
@@ -1308,6 +1307,47 @@ document.addEventListener('DOMContentLoaded', function() {
         if (detailBtn) {
             openItemDetailModal(detailBtn.dataset.productId);
         }
+    });
+
+    // Promote simulation to live handler
+    document.addEventListener('click', function(e) {
+        var proBtn = e.target.closest('.promote-sim-btn');
+        if (!proBtn) return;
+
+        var runId = proBtn.dataset.id;
+        if (!confirm(t('manufacturing.scenario_analysis.confirm_promote',
+                       'Promote this simulation to a live MRP run? The simulation remains in history.'))) return;
+
+        var origHtml = proBtn.innerHTML;
+        proBtn.disabled = true;
+        proBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+        fetch('/api/manufacturing/scenarios/' + encodeURIComponent(runId) + '/promote', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {'Content-Type': 'application/json'}
+        })
+        .then(r => r.json().then(d => ({ok: r.ok, data: d})))
+        .then(function(res) {
+            var d = res.data || {};
+            if (!res.ok || d.error) {
+                alert('Error: ' + (d.error || 'Promote failed'));
+                proBtn.disabled = false;
+                proBtn.innerHTML = origHtml;
+                return;
+            }
+            alert(t('manufacturing.scenario_analysis.promote_started',
+                    'Live MRP run created: ') + d.new_planning_number +
+                  ' (' + (d.status || '') + ')');
+            // Reload runs; Material Planning reads the new latest live run,
+            // while the simulation stays listed in history.
+            loadRuns();
+        })
+        .catch(function(err) {
+            alert('Error: ' + err.message);
+            proBtn.disabled = false;
+            proBtn.innerHTML = origHtml;
+        });
     });
 
     // Delete simulation handler

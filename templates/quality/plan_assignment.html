@@ -1,9 +1,15 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 
 {% block title %}{{ get_translation('auto.qlt_title', 'Product Quality Plans') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid px-4">
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('sidebar.quality.title', 'Quality'), None),
+            (get_translation('auto.qlt_title', 'Product Quality Plans'), None)
+        ]) }}
     <!-- Page Header -->
     <div class="page-header">
         <div>
@@ -74,7 +80,7 @@
     <!-- Statistics Cards -->
     <div class="row mb-4">
         <div class="col-md-3">
-            <div class="card bg-primary text-white">
+            <div class="card border-primary h-100">
                 <div class="card-body">
                     <div class="d-flex justify-content-between">
                         <div>
@@ -87,7 +93,7 @@
             </div>
         </div>
         <div class="col-md-3">
-            <div class="card bg-warning text-white">
+            <div class="card border-warning h-100">
                 <div class="card-body">
                     <div class="d-flex justify-content-between">
                         <div>
@@ -100,7 +106,7 @@
             </div>
         </div>
         <div class="col-md-3">
-            <div class="card bg-info text-white">
+            <div class="card border-info h-100">
                 <div class="card-body">
                     <div class="d-flex justify-content-between">
                         <div>
@@ -113,7 +119,7 @@
             </div>
         </div>
         <div class="col-md-3">
-            <div class="card bg-success text-white">
+            <div class="card border-success h-100">
                 <div class="card-body">
                     <div class="d-flex justify-content-between">
                         <div>

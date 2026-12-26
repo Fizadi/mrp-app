@@ -1,9 +1,15 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 
 {% block title %}{{ get_translation('crm.customer_pricing.title', 'Customer Pricing Overrides') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid px-2 px-md-3">
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('sidebar.crm.title', 'Sales & CRM'), None),
+            (get_translation('crm.customer_pricing.title', 'Customer Pricing Overrides'), None)
+        ]) }}
 
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mt-3 mb-3 gap-2">
         <h2 class="page-title mb-0">

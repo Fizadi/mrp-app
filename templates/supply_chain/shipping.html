@@ -1,13 +1,13 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('supply_chain.shipping_management', 'Shipping Management') }}{% endblock %}
 {% block content %}
 <div class="container-fluid mt-4">
-<nav aria-label="breadcrumb">
-<ol class="breadcrumb">
-<li class="breadcrumb-item"><a href="#">{{ get_translation('supply_chain.supply_chain', 'Supply Chain') }}</a></li>
-<li class="breadcrumb-item active">{{ get_translation('supply_chain.shipping', 'Shipping') }}</li>
-</ol>
-</nav>
+{{ breadcrumb([
+        (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+        (get_translation('supply_chain.supply_chain', 'Supply Chain'), None),
+        (get_translation('supply_chain.shipping', 'Shipping'), None)
+    ]) }}
 <h2 class="page-title mb-0"><i class="fas fa-ship me-2"></i>{{ get_translation('supply_chain.shipping', 'Shipping') }}</h2>
 <!-- Filters -->
 <div class="row mb-3">
@@ -41,9 +41,9 @@
 </div>
 <!-- KPI Cards -->
 <div class="row mb-4">
-<div class="col-md-4"><div class="card text-white bg-primary"><div class="card-body"><h6>{{ get_translation('supply_chain.today_s_shipments', "Today's Shipments") }}</h6><h3 id="kpiToday">0</h3></div></div></div>
-<div class="col-md-4"><div class="card text-white bg-warning"><div class="card-body"><h6>{{ get_translation('supply_chain.pending_shipments', 'Pending Shipments') }}</h6><h3 id="kpiPending">0</h3></div></div></div>
-<div class="col-md-4"><div class="card text-white bg-success"><div class="card-body"><h6>{{ get_translation('supply_chain.by_carrier', 'By Carrier') }}</h6><div id="kpiCarrier"></div></div></div></div>
+<div class="col-md-4"><div class="card border-primary h-100"><div class="card-body text-center"><h5 class="card-title text-primary">{{ get_translation('supply_chain.today_s_shipments', "Today's Shipments") }}</h5><p class="card-text display-6" id="kpiToday">0</p></div></div></div>
+<div class="col-md-4"><div class="card border-warning h-100"><div class="card-body text-center"><h5 class="card-title text-warning">{{ get_translation('supply_chain.pending_shipments', 'Pending Shipments') }}</h5><p class="card-text display-6" id="kpiPending">0</p></div></div></div>
+<div class="col-md-4"><div class="card border-success h-100"><div class="card-body text-center"><h5 class="card-title text-success">{{ get_translation('supply_chain.by_carrier', 'By Carrier') }}</h5><div id="kpiCarrier"></div></div></div></div>
 </div>
 <!-- Main Card -->
 <div class="card">

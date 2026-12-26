@@ -1,13 +1,13 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('supply_chain.stock_overview', 'Stock Overview') }}{% endblock %}
 {% block content %}
 <div class="container-fluid mt-4">
-<nav aria-label="breadcrumb">
-<ol class="breadcrumb">
-<li class="breadcrumb-item"><a href="#">{{ get_translation('supply_chain.supply_chain', 'Supply Chain') }}</a></li>
-<li class="breadcrumb-item active">{{ get_translation('supply_chain.stock_overview', 'Stock Overview') }}</li>
-</ol>
-</nav>
+{{ breadcrumb([
+        (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+        (get_translation('supply_chain.supply_chain', 'Supply Chain'), None),
+        (get_translation('supply_chain.stock_overview', 'Stock Overview'), None)
+    ]) }}
 <h2 class="page-title mb-0"><i class="fas fa-boxes me-2"></i>{{ get_translation('supply_chain.stock_overview', 'Stock Overview') }}</h2>
 <!-- Filters -->
 <div class="row mb-3">
@@ -38,9 +38,9 @@
 </div>
 <!-- KPI Cards -->
 <div class="row mb-4">
-<div class="col-md-4"><div class="card text-white bg-primary"><div class="card-body"><h6>{{ get_translation('supply_chain.total_quantity_on_hand', 'Total Quantity On Hand') }}</h6><h3 id="kpiTotalItems">0</h3></div></div></div>
-<div class="col-md-4"><div class="card text-white bg-success"><div class="card-body"><h6>{{ get_translation('supply_chain.total_inventory_value', 'Total Inventory Value') }}</h6><h3 id="kpiTotalValue">0</h3></div></div></div>
-<div class="col-md-4"><div class="card text-white bg-danger"><div class="card-body"><h6>{{ get_translation('supply_chain.low_stock_products', 'Low Stock Products') }}</h6><h3 id="kpiLowStock">0</h3></div></div></div>
+<div class="col-md-4"><div class="card border-primary h-100"><div class="card-body text-center"><h5 class="card-title text-primary">{{ get_translation('supply_chain.total_quantity_on_hand', 'Total Quantity On Hand') }}</h5><p class="card-text display-6" id="kpiTotalItems">0</p></div></div></div>
+<div class="col-md-4"><div class="card border-success h-100"><div class="card-body text-center"><h5 class="card-title text-success">{{ get_translation('supply_chain.total_inventory_value', 'Total Inventory Value') }}</h5><p class="card-text display-6" id="kpiTotalValue">0</p></div></div></div>
+<div class="col-md-4"><div class="card border-danger h-100"><div class="card-body text-center"><h5 class="card-title text-danger">{{ get_translation('supply_chain.low_stock_products', 'Low Stock Products') }}</h5><p class="card-text display-6" id="kpiLowStock">0</p></div></div></div>
 </div>
 <!-- Main Card -->
 <div class="card">
@@ -155,7 +155,7 @@ $(document).ready(function() {
         // âœ… Fixed: /api/stock/kpi â†’ /api/supply-chain/stock/kpi
         $.get('/api/supply-chain/stock/kpi', function(data) {
             $('#kpiTotalItems').text(data.total_items);
-            $('#kpiTotalValue').text(fmtNum(data.total_value || 0));
+            $('#kpiTotalValue').text(Math.trunc(Number(data.total_value || 0)).toLocaleString('en-US') + ' IRR');
             $('#kpiLowStock').text(data.low_stock);
         });
     }

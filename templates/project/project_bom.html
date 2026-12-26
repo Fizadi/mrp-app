@@ -1,17 +1,16 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('project.bom.title', 'Project BOM') }}{% endblock %}
 {% block content %}
 <div class="container-fluid px-3 py-3">
-<nav aria-label="breadcrumb">
-<ol class="breadcrumb">
-<li class="breadcrumb-item"><a href="{{ url_for('dashboard.dashboard') }}">{{ get_translation('auto.57ca5da3', 'Home') }}</a></li>
-<li class="breadcrumb-item"><a href="/project/project_portfolio">{{ get_translation('auto.2238e59b', 'Projects') }}</a></li>
-<li class="breadcrumb-item"><a href="/project/dashboard/{{ project_id }}">{{ project_id }}</a></li>
-<li class="breadcrumb-item active">{{ get_translation('auto.bb275b98', 'Project BOM') }}</li>
-</ol>
-</nav>
+{{ breadcrumb([
+        (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+        (get_translation('project.projects', 'Projects'), '/project/project_portfolio'),
+        (project_id, '/project/dashboard/' ~ project_id),
+        (get_translation('project.bom.title', 'Project BOM'), None)
+    ]) }}
 <div class="d-flex justify-content-between align-items-center mb-3">
-<h2>{{ get_translation('auto.a4a1025f', '📋 Project BOM') }}</h2>
+<h2 class="page-title mb-0"><i class="fas fa-tasks me-2"></i>{{ get_translation('auto.a4a1025f', '📋 Project BOM') }}</h2>
 <div>
 <button class="btn btn-outline-primary me-2" id="bom-import-btn">{{ get_translation('auto.12347074', '📂 Import CSV') }}</button>
 <button class="btn btn-outline-secondary me-2" id="bom-export-btn">{{ get_translation('auto.b02023ba', '📎 Export CSV') }}</button>
@@ -21,8 +20,8 @@
 </div>
 <!-- KPI Cards -->
 <div class="row g-2 mb-4">
-<div class="col-md-4"><div class="card text-center p-2 bg-primary text-white"><h6>{{ get_translation('auto.a885cc03', 'Total Components') }}</h6><h3 id="kpi-total">{{ get_translation('auto.d9defc45', '0') }}</h3></div></div>
-<div class="col-md-4"><div class="card text-center p-2 bg-warning text-white"><h6>{{ get_translation('auto.3a0eab03', 'Custom Components') }}</h6><h3 id="kpi-custom">{{ get_translation('auto.8ccdfb0f', '0') }}</h3></div></div>
+<div class="col-md-4"><div class="card border-primary h-100"><div class="card-body text-center"><h5 class="card-title text-primary">{{ get_translation('auto.a885cc03', 'Total Components') }}</h5><p class="card-text display-6" id="kpi-total">{{ get_translation('auto.d9defc45', '0') }}</p></div></div></div>
+<div class="col-md-4"><div class="card border-warning h-100"><div class="card-body text-center"><h5 class="card-title text-warning">{{ get_translation('auto.3a0eab03', 'Custom Components') }}</h5><p class="card-text display-6" id="kpi-custom">{{ get_translation('auto.8ccdfb0f', '0') }}</p></div></div></div>
 <div class="col-md-4 d-flex align-items-stretch">
 <button class="btn btn-success w-100" id="bom-add-btn" type="button">{{ get_translation('auto.b323ff71', '+ Add Custom Component') }}</button>
 </div>

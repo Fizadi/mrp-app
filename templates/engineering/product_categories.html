@@ -1,44 +1,43 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 
 {% block title %}{{ get_translation('engineering.product_categories.title', 'Product Categories') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid mt-3">
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ url_for('dashboard.dashboard') }}">{{ get_translation('auto.f4b2ca44', 'Home') }}</a></li>
-            <li class="breadcrumb-item">{{ get_translation('auto.e4a0f8ea', 'Engineering') }}</li>
-            <li class="breadcrumb-item active">{{ get_translation('engineering.product_categories', 'Product Categories') }}</li>
-        </ol>
-    </nav>
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('engineering', 'Engineering'), None),
+            (get_translation('engineering.product_categories.title', 'Product Categories'), None)
+        ]) }}
 
     <h2 class="page-title mb-0">
-        <i class="fas fa-tags"></i>
+        <i class="fas fa-tags me-2"></i>
         {{ get_translation('engineering.product_categories', 'Product Categories') }}
     </h2>
 
     <!-- KPI Cards -->
     <div class="row mb-4">
         <div class="col-md-4 col-sm-6 mb-2">
-            <div class="card text-white bg-primary">
-                <div class="card-body">
-                    <h5 class="card-title">{{ get_translation('engineering.categories.total', 'Total Categories') }}</h5>
+            <div class="card border-primary h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-primary">{{ get_translation('engineering.categories.total', 'Total Categories') }}</h5>
                     <p class="card-text display-6" id="kpiTotal">{{ get_translation('auto.251a501c', '0') }}</p>
                 </div>
             </div>
         </div>
         <div class="col-md-4 col-sm-6 mb-2">
-            <div class="card text-white bg-success">
-                <div class="card-body">
-                    <h5 class="card-title">{{ get_translation('engineering.categories.active', 'Active Categories') }}</h5>
+            <div class="card border-success h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-success">{{ get_translation('engineering.categories.active', 'Active Categories') }}</h5>
                     <p class="card-text display-6" id="kpiActive">{{ get_translation('auto.251a501c', '0') }}</p>
                 </div>
             </div>
         </div>
         <div class="col-md-4 col-sm-6 mb-2">
-            <div class="card text-white bg-info">
-                <div class="card-body">
-                    <h5 class="card-title">{{ get_translation('engineering.categories.with_parameters', 'With Parameters') }}</h5>
+            <div class="card border-info h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-info">{{ get_translation('engineering.categories.with_parameters', 'With Parameters') }}</h5>
                     <p class="card-text display-6" id="kpiWithParams">{{ get_translation('auto.251a501c', '0') }}</p>
                 </div>
             </div>

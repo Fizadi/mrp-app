@@ -1,9 +1,15 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 
 {% block title %}{{ get_translation('engineering.parameters.title', 'Engineering Parameters') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid mt-3">
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('engineering', 'Engineering'), None),
+            (get_translation('engineering.parameters.title', 'Engineering Parameters'), None)
+        ]) }}
 
     <!-- ✅ FIXED: Page Header -->
     <div class="d-flex flex-column flex-md-row justify-content-md-between align-items-md-center mb-4 gap-2">
@@ -12,44 +18,36 @@
         </h2>
     </div>
 
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ url_for('dashboard.dashboard') }}">{{ get_translation('home', 'Home') }}</a></li>
-            <li class="breadcrumb-item">{{ get_translation('engineering', 'Engineering') }}</li>
-            <li class="breadcrumb-item active">{{ get_translation('engineering.parameters.title', 'Engineering Parameters') }}</li>
-        </ol>
-    </nav>
-
     <!-- KPI Cards -->
     <div class="row mb-4">
         <div class="col-md-3 col-sm-6 mb-2">
-            <div class="card text-white bg-primary">
-                <div class="card-body">
-                    <h5 class="card-title">{{ get_translation('engineering.parameters.kpi.total', 'Total Parameters') }}</h5>
+            <div class="card border-primary h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-primary">{{ get_translation('engineering.parameters.kpi.total', 'Total Parameters') }}</h5>
                     <p class="card-text display-6" id="kpiTotal">0</p>
                 </div>
             </div>
         </div>
         <div class="col-md-3 col-sm-6 mb-2">
-            <div class="card text-white bg-success">
-                <div class="card-body">
-                    <h5 class="card-title">{{ get_translation('engineering.parameters.kpi.active', 'Active Parameters') }}</h5>
+            <div class="card border-success h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-success">{{ get_translation('engineering.parameters.kpi.active', 'Active Parameters') }}</h5>
                     <p class="card-text display-6" id="kpiActive">0</p>
                 </div>
             </div>
         </div>
         <div class="col-md-3 col-sm-6 mb-2">
-            <div class="card text-white bg-info">
-                <div class="card-body">
-                    <h5 class="card-title">{{ get_translation('engineering.parameters.kpi.by_category', 'By Category') }}</h5>
+            <div class="card border-info h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-info">{{ get_translation('engineering.parameters.kpi.by_category', 'By Category') }}</h5>
                     <p class="card-text display-6" id="kpiByCategory">0</p>
                 </div>
             </div>
         </div>
         <div class="col-md-3 col-sm-6 mb-2">
-            <div class="card text-white bg-secondary">
-                <div class="card-body">
-                    <h5 class="card-title">{{ get_translation('engineering.parameters.kpi.types', 'Parameter Types') }}</h5>
+            <div class="card border-secondary h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-secondary">{{ get_translation('engineering.parameters.kpi.types', 'Parameter Types') }}</h5>
                     <p class="card-text display-6" id="kpiByType">0</p>
                 </div>
             </div>

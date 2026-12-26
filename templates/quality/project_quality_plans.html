@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 
 {% block title %}{{ get_translation('quality.project_quality_plans.title', 'Project Quality Plans - Quality Management') }}{% endblock %}
 
@@ -8,6 +9,11 @@
 
 {% block content %}
 <div class="container-fluid px-2 px-md-3">
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('sidebar.quality.title', 'Quality'), None),
+            (get_translation('auto.f6ce022f', 'Project Quality Plans'), None)
+        ]) }}
 <!-- Header -->
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mt-3 mb-3 gap-2">
 <h2 class="page-title mb-0">
@@ -267,7 +273,7 @@ $(document).ready(function() {
         for (let d of details) {
             let card = $(`
                 <div class="card mb-2" data-assignment-id="${d.assignmentId || ''}" data-op-id="${d.operationId}">
-                    <div class="card-body p-2">
+                    <div class="card-body text-center">
                         <div class="row g-2 align-items-end">
                             <div class="col-md-2">
                                 <strong>${escapeHtml(d.code)}</strong><br>
@@ -487,7 +493,7 @@ $(document).ready(function() {
         if (!op) return;
         let newCard = $(`
             <div class="card mb-2" data-op-id="${op.id}">
-                <div class="card-body p-2">
+                <div class="card-body text-center">
                     <div class="row g-2 align-items-end">
                         <div class="col-md-2">
                             <strong>${escapeHtml(op.code)}</strong><br>

@@ -1,15 +1,15 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('finance.forecast_scenarios.edit_title', 'Edit Scenario') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid mt-4">
-<nav aria-label="breadcrumb">
-<ol class="breadcrumb">
-<li class="breadcrumb-item"><a href="#">{{ get_translation('nav.finance', 'Finance') }}</a></li>
-<li class="breadcrumb-item"><a href="/finance/sales-forecast">{{ get_translation('finance.forecast_scenarios.title', 'Forecast Scenarios') }}</a></li>
-<li class="breadcrumb-item active" id="bcName">...</li>
-</ol>
-</nav>
+{{ breadcrumb([
+        (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+        (get_translation('nav.finance', 'Finance'), None),
+        (get_translation('finance.forecast_scenarios.title', 'Forecast Scenarios'), '/finance/sales-forecast'),
+        (get_translation('finance.forecast_scenarios.edit_title', 'Edit Scenario'), None, 'bcName')
+    ]) }}
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h2 class="page-title mb-0"><i class="fas fa-edit me-2"></i><span id="scenarioName">...</span></h2>
@@ -137,9 +137,8 @@ function esc(s) { if (s == null) return ''; return String(s).replace(/[&<>"']/g,
 function fmt(v) { var n = Number(v||0); return isFinite(n) ? n.toLocaleString('en-US', {maximumFractionDigits: 1}) : '0'; }
 function fmtIrr(v) {
     var n = Number(v||0);
-    if (n >= 1e9) return (n/1e9).toFixed(2) + 'B IRR';
-    if (n >= 1e6) return (n/1e6).toFixed(2) + 'M IRR';
-    return n.toLocaleString('en-US') + ' IRR';
+    if (!isFinite(n)) return '0 IRR';
+    return Math.trunc(n).toLocaleString('en-US') + ' IRR';
 }
 function stageLabel(s) {
     if (!s) return '';
@@ -276,14 +275,14 @@ function renderDemandPreviewFromCache() {
                 weighted_qty: 0,
                 raw_value: 0,
                 weighted_value: 0,
-                standard_cost: Number(l.StandardCost || 0),
+                standard_cost: Number(l.StandardCostIrr || 0),
                 has_close_date: true,
                 is_overdue: false,
             };
         }
         var rawQ = Number(l.RawQuantity || 0);
         var wgtQ = Number(l.WeightedQuantity || 0);
-        var cost = Number(l.StandardCost || 0);
+        var cost = Number(l.StandardCostIrr || 0);
         byProd[pid].raw_qty += rawQ;
         byProd[pid].weighted_qty += wgtQ;
         byProd[pid].raw_value += rawQ * cost;

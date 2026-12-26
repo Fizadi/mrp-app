@@ -17,6 +17,7 @@ from . import api_bp
 from flask import request, jsonify, current_app, session
 from flask_login import login_required, current_user
 from sqlalchemy.sql import text
+from app.core.fx import convert_amount, get_irr_rate
 from datetime import datetime
 import os
 import csv
@@ -1645,20 +1646,33 @@ def products_dropdown():
 @login_required
 def stock_kpi():
     demo_industry = _current_industry()
+    tenant_id = session.get('tenant_id', 1)
     engine = get_engine()
     with engine.connect() as conn:
-        row = conn.execute(text("""
+        rows = conn.execute(text("""
             SELECT
+                UPPER(LTRIM(RTRIM(ISNULL(ioh.Currency, '')))) AS Currency,
                 ISNULL(SUM(TRY_CAST(ioh.Qty AS DECIMAL(18,4))), 0) AS total_qty,
                 ISNULL(SUM(TRY_CAST(ioh.Qty AS DECIMAL(18,4)) *
                             TRY_CAST(ioh.UnitCost AS DECIMAL(18,4))), 0) AS total_value
             FROM t_InventoryOnHand ioh
             JOIN t_Product p ON ioh.ProductID = p.ProductId
             WHERE p.DemoIndustryCode = :industry
-        """), {'industry': demo_industry}).fetchone()
+              AND (ioh.TenantID = :tenant_id OR :tenant_id = 0)
+            GROUP BY UPPER(LTRIM(RTRIM(ISNULL(ioh.Currency, ''))))
+        """), {'industry': demo_industry, 'tenant_id': tenant_id}).fetchall()
 
-        total_qty = float(row._mapping['total_qty']) if row._mapping['total_qty'] is not None else 0
-        total_value = float(row._mapping['total_value']) if row._mapping['total_value'] is not None else 0
+        fx_cache = {}
+        total_qty = 0.0
+        total_value = 0.0
+        for row in rows:
+            m = row._mapping
+            total_qty += float(m['total_qty'] or 0)
+            rate = get_irr_rate(conn, m['Currency'], tenant_id, None, fx_cache)
+            conv = convert_amount(m['total_value'], rate)
+            if conv is not None:
+                total_value += conv
+        total_value = round(total_value, 2)
 
         low_stock = conn.execute(text("""
             SELECT COUNT(*) FROM (
@@ -1666,11 +1680,12 @@ def stock_kpi():
                 FROM t_InventoryOnHand ioh
                 JOIN t_Product p ON ioh.ProductID = p.ProductId
                 WHERE p.DemoIndustryCode = :industry
+                  AND (ioh.TenantID = :tenant_id OR :tenant_id = 0)
                 GROUP BY ioh.ProductID, p.SafetyStock
                 HAVING SUM(TRY_CAST(ioh.Qty AS DECIMAL(18,4))) < TRY_CAST(ISNULL(p.SafetyStock, 0) AS DECIMAL(18,4))
                    AND SUM(TRY_CAST(ioh.Qty AS DECIMAL(18,4))) > 0
             ) AS low
-        """), {'industry': demo_industry}).scalar() or 0
+        """), {'industry': demo_industry, 'tenant_id': tenant_id}).scalar() or 0
 
     return jsonify({
         'total_items': total_qty,
@@ -1687,6 +1702,7 @@ def stock_list():
     low_stock = request.args.get('low_stock', '').lower() == 'true'
 
     demo_industry = _current_industry()
+    tenant_id = session.get('tenant_id', 1)
 
     query = """
         SELECT
@@ -1702,8 +1718,9 @@ def stock_list():
         JOIN t_Product p ON ioh.ProductID = p.ProductId
         LEFT JOIN t_Warehouses w ON ioh.WarehouseID = w.WarehouseID
         WHERE p.DemoIndustryCode = :industry
+          AND (ioh.TenantID = :tenant_id OR :tenant_id = 0)
     """
-    params = {'industry': demo_industry}
+    params = {'industry': demo_industry, 'tenant_id': tenant_id}
 
     if warehouse:
         query += " AND ioh.WarehouseID = :wh"

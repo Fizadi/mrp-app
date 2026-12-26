@@ -1,18 +1,17 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('project.product_tree.title', 'Project Product Tree') }}{% endblock %}
 {% block content %}
 <div class="container-fluid px-3 py-3">
 
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ url_for('dashboard.dashboard') }}">{{ get_translation('global.home', 'Home') }}</a></li>
-            <li class="breadcrumb-item"><a href="/project/project_portfolio">{{ get_translation('project.projects', 'Projects') }}</a></li>
-            <li class="breadcrumb-item active">{{ get_translation('project.product_tree.title', 'Project Product Tree') }}</li>
-        </ol>
-    </nav>
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('project.projects', 'Projects'), '/project/project_portfolio'),
+            (get_translation('project.product_tree.title', 'Project Product Tree'), None)
+        ]) }}
 
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2 class="mb-0">{{ get_translation('project.product_tree.title', 'Project Product Tree') }}</h2>
+        <h2 class="page-title mb-0"><i class="fas fa-tasks me-2"></i>{{ get_translation('project.product_tree.title', 'Project Product Tree') }}</h2>
         <div>
             <button class="btn btn-primary me-2" id="addProductBtn">{{ get_translation('project.product_tree.add_product', '+ Add Product') }}</button>
             <button class="btn btn-outline-secondary" id="refreshTreeBtn">{{ get_translation('global.refresh', 'Refresh') }}</button>
@@ -51,10 +50,10 @@
 
     <!-- KPI Cards -->
     <div class="row g-2 mb-4">
-        <div class="col-md-3"><div class="card text-center p-2 bg-secondary text-white"><h6>{{ get_translation('project.product_tree.total_products', 'Total Products') }}</h6><h3 id="kpi-total-products">0</h3></div></div>
-        <div class="col-md-3"><div class="card text-center p-2 bg-info text-white"><h6>{{ get_translation('project.product_tree.total_quantity', 'Total Quantity') }}</h6><h3 id="kpi-total-qty">0</h3></div></div>
-        <div class="col-md-3"><div class="card text-center p-2 bg-warning text-white"><h6>{{ get_translation('project.product_tree.low_stock', 'Low Stock Components') }}</h6><h3 id="kpi-low-stock">0</h3></div></div>
-        <div class="col-md-3"><div class="card text-center p-2 bg-danger text-white"><h6>{{ get_translation('project.product_tree.open_ncrs', 'Open NCRs') }}</h6><h3 id="kpi-ncr">0</h3></div></div>
+        <div class="col-md-3"><div class="card border-secondary h-100"><div class="card-body text-center"><h5 class="card-title text-secondary">{{ get_translation('project.product_tree.total_products', 'Total Products') }}</h5><p class="card-text display-6" id="kpi-total-products">0</p></div></div></div>
+        <div class="col-md-3"><div class="card border-info h-100"><div class="card-body text-center"><h5 class="card-title text-info">{{ get_translation('project.product_tree.total_quantity', 'Total Quantity') }}</h5><p class="card-text display-6" id="kpi-total-qty">0</p></div></div></div>
+        <div class="col-md-3"><div class="card border-warning h-100"><div class="card-body text-center"><h5 class="card-title text-warning">{{ get_translation('project.product_tree.low_stock', 'Low Stock Components') }}</h5><p class="card-text display-6" id="kpi-low-stock">0</p></div></div></div>
+        <div class="col-md-3"><div class="card border-danger h-100"><div class="card-body text-center"><h5 class="card-title text-danger">{{ get_translation('project.product_tree.open_ncrs', 'Open NCRs') }}</h5><p class="card-text display-6" id="kpi-ncr">0</p></div></div></div>
     </div>
 
     <!-- Tree and Side Panel -->

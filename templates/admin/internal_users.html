@@ -1,8 +1,14 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('admin.internal_users.title', 'Internal Users Administration') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid px-4 py-3">
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('sidebar.admin.title', 'Administration'), None),
+            (get_translation('auto.08ff309c', 'Internal Users'), None)
+        ]) }}
 <!-- Page header -->
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
 <h1 class="page-title h3 mb-0"><i class="fas fa-users-gear me-2"></i>{{ get_translation('auto.08ff309c', 'Internal Users') }}</h1>
@@ -15,12 +21,12 @@
 <!-- KPI Cards -->
 <div class="row g-3 mb-4">
 <div class="col-md-4 col-lg-3">
-<div class="card text-white bg-primary">
-<div class="card-body">
+<div class="card border-primary h-100">
+<div class="card-body text-center">
 <div class="d-flex justify-content-between align-items-center">
 <div>
-<h6 class="card-title">{{ get_translation('auto.a169a1bd', 'Active Users') }}</h6>
-<h2 class="mb-0" id="kpiActive">{{ get_translation('auto.147be47c', '0') }}</h2>
+<h5 class="card-title text-primary">{{ get_translation('auto.a169a1bd', 'Active Users') }}</h5>
+<p class="card-text display-6" id="kpiActive">{{ get_translation('auto.147be47c', '0') }}</p>
 </div>
 <i class="fas fa-user-check fa-2x opacity-50"></i>
 </div>
@@ -28,10 +34,10 @@
 </div>
 </div>
 <div class="col-md-8 col-lg-9">
-<div class="card">
-<div class="card-body">
-<h6 class="card-title"><i class="fas fa-chart-pie"></i>{{ get_translation('auto.66485857', 'Users by Role') }}</h6>
-<div class="d-flex flex-wrap gap-3" id="kpiRolesContainer">
+<div class="card border-info h-100">
+<div class="card-body text-center">
+<h5 class="card-title text-info"><i class="fas fa-chart-pie"></i>{{ get_translation('auto.66485857', 'Users by Role') }}</h5>
+<div class="d-flex flex-wrap gap-3 justify-content-center" id="kpiRolesContainer">
 <!-- roles will be injected -->
 </div>
 </div>

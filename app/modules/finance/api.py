@@ -7,6 +7,9 @@ from app.modules.auth import verify_password  # noqa: F401 — Playbook G5
 import logging
 import uuid
 from datetime import datetime
+from app.core.fx import (
+    convert_amount, get_irr_rate, is_closed_status, normalize_currency, resolve_rate
+)
 
 # ============================================================================
 # HELPERS
@@ -155,7 +158,11 @@ def _fc_scenario_kpi(engine, scenario, tenant_id):
             rows = conn.execute(text(f"""
                 SELECT o.OpportunityID, TRY_CAST(o.Probability AS INT) AS Prob,
                        op.ProductID, op.Quantity AS Qty,
-                       p.ProcurementType, p.StandardCost
+                       p.ProcurementType, p.StandardCost,
+                       o.Status AS OppStatus, o.ExpectedCloseDateKey AS CloseDateKey,
+                       o.CurrencyCode AS OppCurrency, o.ExchangeRate AS OppExchangeRate,
+                       o.TenantID AS OppTenantID,
+                       p.Currency AS ProductCurrency
                 FROM dbo.t_Opportunity o
                 JOIN dbo.t_OpportunityProduct op ON op.OpportunityID = o.OpportunityID
                 LEFT JOIN dbo.t_Product p ON p.ProductId = op.ProductID
@@ -169,6 +176,8 @@ def _fc_scenario_kpi(engine, scenario, tenant_id):
             service_unweighted = 0.0
             service_weighted = 0.0
             product_ids = set()
+            fx_cache = {}
+            missing_fx_count = 0
 
             for r in rows:
                 prob = int(r['Prob'] or 0)
@@ -176,7 +185,22 @@ def _fc_scenario_kpi(engine, scenario, tenant_id):
                     prob = int(scenario['UniformProbability'])
                 qty = float(r['Qty'] or 0)
                 cost = float(r['StandardCost'] or 0)
-                raw_val = qty * cost
+                ccy = normalize_currency(r['ProductCurrency'], None)
+                closed = is_closed_status(r['OppStatus'])
+                stored = (r['OppExchangeRate']
+                          if closed and ccy and normalize_currency(r['OppCurrency'], None) == ccy
+                          else None)
+                rate = resolve_rate(
+                    conn, ccy,
+                    r['OppTenantID'] if r['OppTenantID'] is not None else tenant_id,
+                    r['CloseDateKey'] if closed else None,
+                    stored_rate=stored, default_currency=None, cache=fx_cache,
+                )
+                conv = convert_amount(qty * cost, rate)
+                if conv is None:
+                    missing_fx_count += 1
+                    conv = 0.0
+                raw_val = conv
                 wgt_val = raw_val * prob / 100.0
 
                 unweighted_total += raw_val
@@ -205,6 +229,7 @@ def _fc_scenario_kpi(engine, scenario, tenant_id):
                 'material_weighted': round(material_weighted, 2),
                 'service_unweighted': round(service_unweighted, 2),
                 'service_weighted': round(service_weighted, 2),
+                'missing_fx_count': int(missing_fx_count),
             }
     except Exception as e:
         logging.error(f'_fc_scenario_kpi: {e}')
@@ -509,11 +534,13 @@ def preview_forecast_scenario(scenario_id):
                 SELECT o.OpportunityID, o.OpportunityName, o.Stage,
                        TRY_CAST(o.Probability AS INT) AS OpportunityProbability,
                        o.ExpectedCloseDateKey,
+                       o.Status AS OppStatus, o.CurrencyCode AS OppCurrency,
+                       o.ExchangeRate AS OppExchangeRate, o.TenantID AS OppTenantID,
                        op.ProductID, op.Quantity AS ProductQuantity,
                        fso.ProbabilityOverride,
                        p.descEnglish AS ProductName,
                        p.descFarsi AS ProductNameLocal,
-                       p.StandardCost
+                       p.StandardCost, p.Currency AS ProductCurrency
                 FROM dbo.t_Opportunity o
                 JOIN dbo.t_OpportunityProduct op ON op.OpportunityID = o.OpportunityID
                 LEFT JOIN dbo.t_ForecastScenarioOpportunities fso
@@ -525,31 +552,49 @@ def preview_forecast_scenario(scenario_id):
 
         # Apply probability mode
         out = []
-        for r in rows:
-            if scen['ProbabilityMode'] == 'Scenario' and r['ProbabilityOverride'] is not None:
-                prob = int(r['ProbabilityOverride'])
-            elif scen['ProbabilityMode'] == 'Uniform' and scen['UniformProbability'] is not None:
-                prob = int(scen['UniformProbability'])
-            else:
-                prob = int(r['OpportunityProbability'] or 0)
+        with engine.connect() as fx_conn:
+            fx_cache = {}
+            for r in rows:
+                if scen['ProbabilityMode'] == 'Scenario' and r['ProbabilityOverride'] is not None:
+                    prob = int(r['ProbabilityOverride'])
+                elif scen['ProbabilityMode'] == 'Uniform' and scen['UniformProbability'] is not None:
+                    prob = int(scen['UniformProbability'])
+                else:
+                    prob = int(r['OpportunityProbability'] or 0)
 
-            qty = float(r['ProductQuantity'] or 0)
-            weighted = qty * prob / 100.0
+                qty = float(r['ProductQuantity'] or 0)
+                weighted = qty * prob / 100.0
+                ccy = normalize_currency(r['ProductCurrency'], None)
+                closed = is_closed_status(r['OppStatus'])
+                stored = (r['OppExchangeRate']
+                          if closed and ccy and normalize_currency(r['OppCurrency'], None) == ccy
+                          else None)
+                rate = resolve_rate(
+                    fx_conn, ccy,
+                    r['OppTenantID'] if r['OppTenantID'] is not None else tenant_id,
+                    r['ExpectedCloseDateKey'] if closed else None,
+                    stored_rate=stored, default_currency=None, cache=fx_cache,
+                )
+                std_cost = float(r['StandardCost']) if r['StandardCost'] is not None else 0.0
+                std_cost_irr = convert_amount(std_cost, rate)
 
-            out.append({
-                'OpportunityID': r['OpportunityID'],
-                'OpportunityName': r['OpportunityName'],
-                'Stage': r['Stage'],
-                'Probability': prob,
-                'ExpectedCloseDateKey': r['ExpectedCloseDateKey'],
-                'ProductID': r['ProductID'],
-                'ProductName': r['ProductName'],
-                'ProductNameLocal': r['ProductNameLocal'],
-                'StandardCost': float(r['StandardCost']) if r['StandardCost'] is not None else 0,
-                'RawQuantity': qty,
-                'WeightedQuantity': weighted,
-                'HasCloseDate': r['ExpectedCloseDateKey'] is not None,
-            })
+                out.append({
+                    'OpportunityID': r['OpportunityID'],
+                    'OpportunityName': r['OpportunityName'],
+                    'Stage': r['Stage'],
+                    'Probability': prob,
+                    'ExpectedCloseDateKey': r['ExpectedCloseDateKey'],
+                    'ProductID': r['ProductID'],
+                    'ProductName': r['ProductName'],
+                    'ProductNameLocal': r['ProductNameLocal'],
+                    'StandardCost': std_cost,
+                    'Currency': ccy,
+                    'FXRate': float(rate) if rate is not None else None,
+                    'StandardCostIrr': round(std_cost_irr, 2) if std_cost_irr is not None else None,
+                    'RawQuantity': qty,
+                    'WeightedQuantity': weighted,
+                    'HasCloseDate': r['ExpectedCloseDateKey'] is not None,
+                })
 
         return jsonify({
             'success': True,
@@ -586,16 +631,28 @@ def get_purchase_forecast_stats():
                 text(f"SELECT COUNT(*) FROM t_PurchaseForecastHeader WHERE {_industry_filter()} AND Status = 'Draft'"),
                 {'industry': industry}
             ).scalar() or 0
-            total_value = conn.execute(
+            tenant_id = _fc_tenant()
+            value_rows = conn.execute(
                 text(f"""
-                    SELECT COALESCE(SUM(CAST(pfl.TotalPurchaseAmount AS DECIMAL(18,4))), 0)
+                    SELECT pfh.CurrencyCode AS CurrencyCode,
+                           COALESCE(SUM(CAST(pfl.TotalPurchaseAmount AS DECIMAL(18,4))), 0) AS amount
                     FROM t_PurchaseForecastHeader pfh
                     JOIN t_PurchaseForecastLine pfl ON pfh.ForecastID = pfl.ForecastID
                     WHERE {_industry_filter('pfh.DemoIndustryCode')}
                       AND pfh.Status = 'Approved'
+                    GROUP BY pfh.CurrencyCode
                 """),
                 {'industry': industry}
-            ).scalar() or 0
+            ).fetchall()
+            fx_cache = {}
+            total_value_irr = 0.0
+            for vr in value_rows:
+                vm = vr._mapping
+                ccy = normalize_currency(vm['CurrencyCode'], None)
+                rate = get_irr_rate(conn, ccy, tenant_id, None, fx_cache) if ccy else None
+                conv = convert_amount(vm['amount'], rate)
+                if conv is not None:
+                    total_value_irr += conv
 
             return jsonify({
                 'success': True,
@@ -603,7 +660,7 @@ def get_purchase_forecast_stats():
                     'total': total,
                     'approved': approved,
                     'draft': draft,
-                    'total_value': _float(total_value)
+                    'total_value': round(total_value_irr, 2)
                 }
             })
     except Exception as e:
@@ -627,7 +684,7 @@ def get_purchase_forecasts():
             SELECT 
                 pfh.ForecastID, pfh.ForecastCode, pfh.ForecastName, pfh.ForecastNameLocal,
                 pfh.PeriodPersianYear, pfh.PeriodPersianSeason,
-                pfh.Status, pfh.CreatedBy, pfh.CreatedDateKey,
+                pfh.Status, pfh.CreatedBy, pfh.CreatedDateKey, pfh.CurrencyCode,
                 u.FullName AS CreatedByName,
                 COALESCE((SELECT SUM(CAST(TotalPurchaseAmount AS DECIMAL(18,4))) FROM t_PurchaseForecastLine WHERE ForecastID = pfh.ForecastID), 0) AS TotalAmount,
                 COALESCE((SELECT SUM(CAST(ExpectedConsumption AS DECIMAL(18,4))) FROM t_PurchaseForecastLine WHERE ForecastID = pfh.ForecastID), 0) AS TotalConsumption
@@ -650,24 +707,31 @@ def get_purchase_forecasts():
         with engine.connect() as conn:
             rows = conn.execute(text(query), params).fetchall()
 
+        tenant_id = _fc_tenant()
         result = []
-        for r in rows:
-            m = r._mapping
-            forecast_name = m['ForecastName']
-            if lang == 'fa' and m['ForecastNameLocal'] and str(m['ForecastNameLocal']).strip():
-                forecast_name = m['ForecastNameLocal']
-            result.append({
-                'ForecastID': m['ForecastID'],
-                'ForecastCode': m['ForecastCode'],
-                'ForecastName': forecast_name,
-                'ForecastNameLocal': m['ForecastNameLocal'],
-                'PeriodPersianYear': m['PeriodPersianYear'],
-                'PeriodPersianSeason': m['PeriodPersianSeason'],
-                'Status': m['Status'],
-                'TotalAmount': _float(m['TotalAmount']),
-                'TotalConsumption': _float(m['TotalConsumption']),
-                'CreatedByName': m['CreatedByName'] or 'Unknown'
-            })
+        fx_cache = {}
+        with engine.connect() as fx_conn:
+            for r in rows:
+                m = r._mapping
+                forecast_name = m['ForecastName']
+                if lang == 'fa' and m['ForecastNameLocal'] and str(m['ForecastNameLocal']).strip():
+                    forecast_name = m['ForecastNameLocal']
+                ccy = normalize_currency(m['CurrencyCode'], None)
+                rate = get_irr_rate(fx_conn, ccy, tenant_id, None, fx_cache) if ccy else None
+                total_amount = convert_amount(m['TotalAmount'], rate)
+                result.append({
+                    'ForecastID': m['ForecastID'],
+                    'ForecastCode': m['ForecastCode'],
+                    'ForecastName': forecast_name,
+                    'ForecastNameLocal': m['ForecastNameLocal'],
+                    'PeriodPersianYear': m['PeriodPersianYear'],
+                    'PeriodPersianSeason': m['PeriodPersianSeason'],
+                    'Status': m['Status'],
+                    'TotalAmount': round(total_amount, 2) if total_amount is not None else None,
+                    'TotalConsumption': _float(m['TotalConsumption']),
+                    'CurrencyCode': ccy or (m['CurrencyCode'] or ''),
+                    'CreatedByName': m['CreatedByName'] or 'Unknown'
+                })
         return jsonify({'success': True, 'forecasts': result})
     except Exception as e:
         logging.error(f"Error getting purchase forecasts: {e}")
@@ -952,28 +1016,36 @@ def get_cash_flow_list():
                 ORDER BY cfp.CreatedDateKey DESC, cfp.ProjectionID DESC
             """), {'industry': industry}).fetchall()
 
+        tenant_id = _fc_tenant()
         result = []
-        for row in rows:
-            m = row._mapping
-            result.append({
-                'ProjectionID': m['ProjectionID'],
-                'ProjectionCode': m['ProjectionCode'],
-                'ProjectionName': m['ProjectionName'] or 'Unnamed Projection',
-                'PeriodPersianYear': m['PeriodPersianYear'],
-                'PeriodPersianSeason': m['PeriodPersianSeason'],
-                'PeriodType': m['PeriodType'] or 'season',
-                'Status': m['Status'] or 'Draft',
-                'CreatedByName': m['CreatedByName'] or 'Unknown',
-                'SalesForecastCode': m['SalesForecastCode'] or '-',
-                'PurchaseForecastCode': m['PurchaseForecastCode'] or '-',
-                'OpeningBalanceInitial': _float(m['OpeningBalanceInitial']),
-                'TotalReceipts': _float(m['TotalReceipts']),
-                'TotalPayments': _float(m['TotalPayments']),
-                'TotalNetCash': _float(m['TotalNetCash']),
-                'ClosingBalance': _float(m['ClosingBalance']),
-                'CurrencyCode': m['CurrencyCode'] or 'IRR',
-                'Description': m['Description'] or ''
-            })
+        fx_cache = {}
+        with engine.connect() as fx_conn:
+            for row in rows:
+                m = row._mapping
+                ccy = normalize_currency(m['CurrencyCode'], None)
+                rate = get_irr_rate(fx_conn, ccy, tenant_id, None, fx_cache) if ccy else None
+                def _irr(v):
+                    conv = convert_amount(v, rate)
+                    return round(conv, 2) if conv is not None else None
+                result.append({
+                    'ProjectionID': m['ProjectionID'],
+                    'ProjectionCode': m['ProjectionCode'],
+                    'ProjectionName': m['ProjectionName'] or 'Unnamed Projection',
+                    'PeriodPersianYear': m['PeriodPersianYear'],
+                    'PeriodPersianSeason': m['PeriodPersianSeason'],
+                    'PeriodType': m['PeriodType'] or 'season',
+                    'Status': m['Status'] or 'Draft',
+                    'CreatedByName': m['CreatedByName'] or 'Unknown',
+                    'SalesForecastCode': m['SalesForecastCode'] or '-',
+                    'PurchaseForecastCode': m['PurchaseForecastCode'] or '-',
+                    'OpeningBalanceInitial': _irr(_float(m['OpeningBalanceInitial'])),
+                    'TotalReceipts': _irr(_float(m['TotalReceipts'])),
+                    'TotalPayments': _irr(_float(m['TotalPayments'])),
+                    'TotalNetCash': _irr(_float(m['TotalNetCash'])),
+                    'ClosingBalance': _irr(_float(m['ClosingBalance'])),
+                    'CurrencyCode': ccy or (m['CurrencyCode'] or ''),
+                    'Description': m['Description'] or ''
+                })
         return jsonify({'success': True, 'projections': result})
     except Exception as e:
         logging.error(f"Error getting cash flow list: {e}")

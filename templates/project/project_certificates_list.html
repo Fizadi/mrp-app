@@ -1,9 +1,16 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('certificate.list_title', 'Progress Certificates') }}{% endblock %}
 {% block content %}
 <div class="container-fluid px-3 py-3">
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('project.projects', 'Projects'), '/project/project_portfolio'),
+            (project_id, '/project/dashboard/' ~ project_id),
+            (get_translation('certificate.list_title', 'Progress Certificates'), None)
+        ]) }}
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2>{{ get_translation('certificate.list_title', 'Progress Certificates') }}</h2>
+        <h2 class="page-title mb-0"><i class="fas fa-tasks me-2"></i>{{ get_translation('certificate.list_title', 'Progress Certificates') }}</h2>
         <div>
             <button class="btn btn-primary" id="createCertBtn">{{ get_translation('certificate.create', '+ Create Certificate') }}</button>
             <a href="/project/dashboard/{{ project_id }}" class="btn btn-secondary ms-2">{{ get_translation('certificate.back_to_dashboard', '← Back to Dashboard') }}</a>
@@ -11,8 +18,8 @@
     </div>
 
     <div class="row g-2 mb-4">
-        <div class="col-md-4"><div class="card text-center p-2 bg-primary text-white"><h6>{{ get_translation('certificate.total_certified', 'Total Certified') }}</h6><h3 id="kpi-total">0</h3></div></div>
-        <div class="col-md-4"><div class="card text-center p-2 bg-warning text-white"><h6>{{ get_translation('certificate.pending_approval', 'Pending Approval') }}</h6><h3 id="kpi-pending">0</h3></div></div>
+        <div class="col-md-4"><div class="card border-primary h-100"><div class="card-body text-center"><h5 class="card-title text-primary">{{ get_translation('certificate.total_certified', 'Total Certified') }}</h5><p class="card-text display-6" id="kpi-total">0</p></div></div></div>
+        <div class="col-md-4"><div class="card border-warning h-100"><div class="card-body text-center"><h5 class="card-title text-warning">{{ get_translation('certificate.pending_approval', 'Pending Approval') }}</h5><p class="card-text display-6" id="kpi-pending">0</p></div></div></div>
     </div>
 
     <div class="table-responsive">

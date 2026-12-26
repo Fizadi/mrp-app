@@ -1,19 +1,22 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 
 {% block title %}{{ get_translation('manufacturing.material_planning.title', 'Material Planning') }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid mt-4">
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ url_for('manufacturing.production_orders') }}">{{ get_translation('nav.manufacturing', 'Manufacturing') }}</a></li>
-            <li class="breadcrumb-item active">{{ get_translation('manufacturing.material_planning.breadcrumb', 'Material Planning') }}</li>
-        </ol>
-    </nav>
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('nav.manufacturing', 'Manufacturing'), url_for('manufacturing.production_orders')),
+            (get_translation('manufacturing.material_planning.breadcrumb', 'Material Planning'), None)
+        ]) }}
 
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h2 class="page-title mb-0"><i class="fas fa-boxes me-2"></i>{{ get_translation('manufacturing.material_planning.title', 'Material Planning') }}</h2>
         <div>
+            <button class="btn btn-outline-info me-2" id="changesSinceLastRunBtn" type="button">
+                <i class="fas fa-exchange-alt"></i> {{ get_translation('manufacturing.material_planning.changes_since_last_run', 'Changes Since Last Run') }}
+            </button>
             <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#runMRPModal">
                 <i class="fas fa-play"></i> {{ get_translation('manufacturing.material_planning.run_mrp', 'Run MRP') }}
             </button>
@@ -22,16 +25,16 @@
 
     <div class="row mb-4 g-3">
         <div class="col-md-3">
-            <div class="card text-white bg-primary"><div class="card-body"><h6>{{ get_translation('manufacturing.material_planning.kpi.requirements', 'Requirements') }}</h6><h3 id="kpiRequirements">0</h3></div></div>
+            <div class="card border-primary h-100"><div class="card-body text-center"><h5 class="card-title text-primary">{{ get_translation('manufacturing.material_planning.kpi.requirements', 'Requirements') }}</h5><p class="card-text display-6" id="kpiRequirements">0</p></div></div>
         </div>
         <div class="col-md-3">
-            <div class="card text-white bg-success"><div class="card-body"><h6>{{ get_translation('manufacturing.material_planning.kpi.planned_orders', 'Planned Orders') }}</h6><h3 id="kpiPlannedOrders">0</h3></div></div>
+            <div class="card border-success h-100"><div class="card-body text-center"><h5 class="card-title text-success">{{ get_translation('manufacturing.material_planning.kpi.planned_orders', 'Planned Orders') }}</h5><p class="card-text display-6" id="kpiPlannedOrders">0</p></div></div>
         </div>
         <div class="col-md-3">
-            <div class="card text-white bg-warning"><div class="card-body"><h6>{{ get_translation('manufacturing.material_planning.kpi.exceptions', 'Exceptions') }}</h6><h3 id="kpiExceptions">0</h3></div></div>
+            <div class="card border-warning h-100"><div class="card-body text-center"><h5 class="card-title text-warning">{{ get_translation('manufacturing.material_planning.kpi.exceptions', 'Exceptions') }}</h5><p class="card-text display-6" id="kpiExceptions">0</p></div></div>
         </div>
         <div class="col-md-3">
-            <div class="card text-white bg-danger"><div class="card-body"><h6>{{ get_translation('manufacturing.material_planning.kpi.shortages', 'Shortages') }}</h6><h3 id="kpiShortages">0</h3></div></div>
+            <div class="card border-danger h-100"><div class="card-body text-center"><h5 class="card-title text-danger">{{ get_translation('manufacturing.material_planning.kpi.shortages', 'Shortages') }}</h5><p class="card-text display-6" id="kpiShortages">0</p></div></div>
         </div>
     </div>
 
@@ -229,6 +232,32 @@
     </div>
 </div>
 
+<!-- Changes Since Last Run Modal -->
+<div class="modal fade" id="changesSinceLastRunModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-exchange-alt me-2"></i>
+                    {{ get_translation('manufacturing.material_planning.changes.title', 'Changes Since Last Run') }}
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="changesSinceLastRunBody">
+                <div class="text-center text-muted py-4">
+                    <div class="spinner-border mb-2"></div>
+                    <div>{{ get_translation('global.loading', 'Loading...') }}</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    {{ get_translation('global.close', 'Close') }}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
 // ============================================================================
 // MATERIAL PLANNING - JAVASCRIPT
@@ -390,7 +419,11 @@ document.addEventListener('DOMContentLoaded', function() {
         var html = '';
         results.forEach(function(r) {
             var statusBadge = getStatusBadge(r.status);
-            var firmBadge = r.isFirm ? '<span class="badge bg-primary">' + t('global.firmed', 'Firmed') + '</span>' : '';
+            var promotedPONumber = r.promotedPONumber ? String(r.promotedPONumber).trim() : '';
+            var promotedMONumber = r.promotedMONumber ? String(r.promotedMONumber).trim() : '';
+            // Firmed only when a real PO/MO has been created and linked.
+            var isFirmed = !!(promotedPONumber || promotedMONumber);
+            var firmBadge = isFirmed ? '<span class="badge bg-primary">' + t('global.firmed', 'Firmed') + '</span>' : '';
             var poBadge = (r.poActionCount > 0)
                 ? ' <span class="badge bg-info" title="' + escapeHtml(t('manufacturing.material_planning.why.po_actions_title', 'Recommended PO Actions')) + '">📌 ' + r.poActionCount + ' PO</span>'
                 : '';
@@ -398,6 +431,22 @@ document.addEventListener('DOMContentLoaded', function() {
             var typeDisplay = r.orderType === 'Manufacturing' ?
                 t('manufacturing.material_planning.type.manufacturing', 'Manufacturing') :
                 t('manufacturing.material_planning.type.purchase', 'Purchase');
+
+            // Promoted-to-order trace: link to the created PO/MO instead of Firm
+            var promotedLink = '';
+            if (promotedPONumber) {
+                promotedLink = '<a class="btn btn-sm btn-outline-success promoted-po-link" href="/supply-chain/purchase-orders/' + encodeURIComponent(promotedPONumber) + '" title="' + escapeHtml(promotedPONumber) + '">' +
+                    '<i class="fas fa-file-invoice me-1"></i>' + escapeHtml(t('manufacturing.material_planning.promoted_po', 'Purchase Order')) +
+                '</a>';
+            } else if (promotedMONumber) {
+                promotedLink = '<a class="btn btn-sm btn-outline-success promoted-mo-link" href="/manufacturing/job-order/' + encodeURIComponent(promotedMONumber) + '" title="' + escapeHtml(promotedMONumber) + '">' +
+                    '<i class="fas fa-industry me-1"></i>' + escapeHtml(t('manufacturing.material_planning.promoted_mo', 'Production Order')) +
+                '</a>';
+            }
+            var firmAction = promotedLink || (isFirmed ?
+                '<button class="btn btn-sm btn-secondary" disabled>' + t('manufacturing.material_planning.firmed', 'Firmed') + '</button>' :
+                '<button class="btn btn-sm btn-primary firm-order" data-result-id="' + r.rowid + '"><i class="fas fa-thumbtack"></i> ' + t('manufacturing.material_planning.firm.title', 'Firm') + '</button>'
+            );
 
             html += '<tr>' +
                 '<td>' + window.productIdentity((window.i18n && window.i18n.currentLang === 'fa' && r.productNameLocal) ? r.productNameLocal : r.productName, r.productId) + '</td>' +
@@ -417,10 +466,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     '<button class="btn btn-sm btn-outline-info why-btn me-1" data-rowid="' + r.rowid + '" title="Why this order?">' +
                         '<i class="fas fa-search"></i>' +
                     '</button>' +
-                    (r.netRequirements > 0 && !r.isFirm ?
-                        '<button class="btn btn-sm btn-primary firm-order" data-result-id="' + r.rowid + '"><i class="fas fa-thumbtack"></i> ' + t('manufacturing.material_planning.firm.title', 'Firm') + '</button>' :
-                        '<button class="btn btn-sm btn-secondary" disabled>' + t('manufacturing.material_planning.firmed', 'Firmed') + '</button>'
-                    ) +
+                    firmAction +
                 '</td>' +
             '</tr>';
         });
@@ -575,11 +621,223 @@ document.addEventListener('DOMContentLoaded', function() {
     var saveOvrBtn = getEl('saveOverrideBtn');
     if (saveOvrBtn) saveOvrBtn.addEventListener('click', window.saveOverride);
 
+    var changesBtn = getEl('changesSinceLastRunBtn');
+    if (changesBtn) changesBtn.addEventListener('click', window.openChangesModal);
+
     loadRuns();
     loadForecastScenariosDropdown();
     refreshAll();
     setInterval(refreshAll, 30000);
 });
+
+// ============================================================================
+// "CHANGES SINCE LAST RUN" MODAL
+// ============================================================================
+
+function changesFmtDates(keys) {
+    if (!keys || !keys.length) return '—';
+    return keys.map(function(k) { return fmtDateKey(k); }).join(', ');
+}
+
+function changesRunLabel(run) {
+    if (!run) return '—';
+    var id = run.planning_number || run.run_id || run.id || '';
+    var parts = [escapeHtml(id)];
+    if (run.run_date) parts.push(escapeHtml(run.run_date));
+    if (run.mode) parts.push(escapeHtml(run.mode));
+    return parts.join(' · ');
+}
+
+function changesCategoryTable(title, badgeClass, items, totalQty, columns, rowBuilder) {
+    var html = '<h6 class="mt-3 mb-2"><span class="badge ' + badgeClass + '">' + escapeHtml(title) + '</span> ' +
+        '<span class="text-muted small">' + items.length + ' ' +
+        escapeHtml(window.t('manufacturing.material_planning.changes.items', 'items')) +
+        ' · ' + escapeHtml(window.t('manufacturing.material_planning.changes.total_qty', 'Total qty')) +
+        ': <strong>' + fmtQty(totalQty) + '</strong></span></h6>';
+    if (!items.length) {
+        html += '<div class="text-muted small mb-2">' +
+            escapeHtml(window.t('manufacturing.material_planning.changes.none', 'No changes in this category.')) +
+            '</div>';
+        return html;
+    }
+    html += '<div class="table-responsive mb-2"><table class="table table-sm table-bordered align-middle mb-0">' +
+        '<thead class="table-light"><tr>';
+    columns.forEach(function(col) {
+        html += '<th' + (col.align ? ' class="text-' + col.align + '"' : '') + '>' + escapeHtml(col.label) + '</th>';
+    });
+    html += '</tr></thead><tbody>';
+    items.forEach(function(item) {
+        html += '<tr>' + rowBuilder(item) + '</tr>';
+    });
+    html += '</tbody></table></div>';
+    return html;
+}
+
+function changesProductCell(item) {
+    var lang = (window.i18n && window.i18n.currentLang) || '{{ session.get("lang", "en") }}';
+    var name = (lang === 'fa' && item.product_name_local) ? item.product_name_local
+               : (item.product_name || item.product_id);
+    return '<td>' + escapeHtml(name) +
+        (item.product_id && item.product_id !== name
+            ? ' <span class="text-muted small d-block">' + escapeHtml(item.product_id) + '</span>'
+            : '') +
+        (item.order_type ? ' <span class="badge bg-light text-dark border">' + escapeHtml(item.order_type) + '</span>' : '') +
+        '</td>';
+}
+
+function renderChangesModal(data) {
+    var body = document.getElementById('changesSinceLastRunBody');
+    if (!body) return;
+
+    if (data.no_previous_run) {
+        body.innerHTML =
+            '<div class="alert alert-info mb-3">' +
+                '<i class="fas fa-info-circle me-1"></i>' +
+                escapeHtml(window.t('manufacturing.material_planning.changes.no_previous',
+                    'At least two completed live MRP runs are required to compare changes.')) +
+            '</div>' +
+            (data.current_run
+                ? '<div class="small text-muted"><strong>' +
+                  escapeHtml(window.t('manufacturing.material_planning.changes.current_run', 'Current run')) +
+                  ':</strong> ' + changesRunLabel(data.current_run) + '</div>'
+                : '');
+        return;
+    }
+
+    var counts = data.counts || {};
+    var totals = data.totals || {};
+    var added = data.added || [];
+    var removed = data.removed || [];
+    var changed = data.changed || [];
+    var unchanged = data.unchanged || [];
+
+    var html = '<div class="alert alert-light border mb-3"><div class="row g-2 small">' +
+        '<div class="col-md-6"><strong>' +
+            escapeHtml(window.t('manufacturing.material_planning.changes.current_run', 'Current run')) +
+        ':</strong> ' + changesRunLabel(data.current_run) + '</div>' +
+        '<div class="col-md-6"><strong>' +
+            escapeHtml(window.t('manufacturing.material_planning.changes.previous_run', 'Previous run')) +
+        ':</strong> ' + changesRunLabel(data.previous_run) + '</div>' +
+    '</div></div>';
+
+    // Category counts + qty totals
+    html += '<div class="table-responsive mb-3"><table class="table table-sm table-bordered mb-0">' +
+        '<thead class="table-light"><tr>' +
+            '<th>' + escapeHtml(window.t('manufacturing.material_planning.changes.category', 'Category')) + '</th>' +
+            '<th class="text-end">' + escapeHtml(window.t('manufacturing.material_planning.changes.count', 'Items')) + '</th>' +
+            '<th class="text-end">' + escapeHtml(window.t('manufacturing.material_planning.changes.total_qty', 'Total qty')) + '</th>' +
+        '</tr></thead><tbody>' +
+        '<tr><td><span class="badge bg-success">Added</span></td>' +
+            '<td class="text-end">' + (counts.added || 0) + '</td>' +
+            '<td class="text-end">' + fmtQty(totals.total_added_qty || 0) + '</td></tr>' +
+        '<tr><td><span class="badge bg-danger">Removed</span></td>' +
+            '<td class="text-end">' + (counts.removed || 0) + '</td>' +
+            '<td class="text-end">' + fmtQty(totals.total_removed_qty || 0) + '</td></tr>' +
+        '<tr><td><span class="badge bg-warning text-dark">Changed</span></td>' +
+            '<td class="text-end">' + (counts.changed || 0) + '</td>' +
+            '<td class="text-end">' + fmtQty(totals.total_changed_qty || 0) + '</td></tr>' +
+        '<tr><td><span class="badge bg-secondary">Unchanged</span></td>' +
+            '<td class="text-end">' + (counts.unchanged || 0) + '</td>' +
+            '<td class="text-end">—</td></tr>' +
+    '</tbody></table></div>';
+
+    var dateCols = [
+        {label: window.t('manufacturing.material_planning.changes.receipt_date', 'Receipt Date')},
+        {label: window.t('manufacturing.material_planning.changes.release_date', 'Release Date')}
+    ];
+    var addedCols = [
+        {label: window.t('manufacturing.material_planning.changes.product', 'Product')},
+        {label: window.t('manufacturing.material_planning.changes.qty', 'Qty'), align: 'end'}
+    ].concat(dateCols);
+    var removedCols = addedCols.slice();
+    var changedCols = [
+        {label: window.t('manufacturing.material_planning.changes.product', 'Product')},
+        {label: window.t('manufacturing.material_planning.changes.previous_qty', 'Old Qty'), align: 'end'},
+        {label: window.t('manufacturing.material_planning.changes.current_qty', 'New Qty'), align: 'end'},
+        {label: window.t('manufacturing.material_planning.changes.delta', 'Delta'), align: 'end'},
+        {label: window.t('manufacturing.material_planning.changes.previous_receipt', 'Old Receipt')},
+        {label: window.t('manufacturing.material_planning.changes.current_receipt', 'New Receipt')},
+        {label: window.t('manufacturing.material_planning.changes.previous_release', 'Old Release')},
+        {label: window.t('manufacturing.material_planning.changes.current_release', 'New Release')}
+    ];
+
+    html += changesCategoryTable(
+        window.t('manufacturing.material_planning.changes.added', 'Added'),
+        'bg-success', added, totals.total_added_qty || 0, addedCols,
+        function(item) {
+            return changesProductCell(item) +
+                '<td class="text-end">' + fmtQty(item.qty) + '</td>' +
+                '<td>' + escapeHtml(changesFmtDates(item.date_keys || (item.date_key ? [item.date_key] : []))) + '</td>' +
+                '<td>' + escapeHtml(changesFmtDates(item.release_date_keys || (item.release_date_key ? [item.release_date_key] : []))) + '</td>';
+        }
+    );
+
+    html += changesCategoryTable(
+        window.t('manufacturing.material_planning.changes.removed', 'Removed'),
+        'bg-danger', removed, totals.total_removed_qty || 0, removedCols,
+        function(item) {
+            return changesProductCell(item) +
+                '<td class="text-end">' + fmtQty(item.qty) + '</td>' +
+                '<td>' + escapeHtml(changesFmtDates(item.date_keys || (item.date_key ? [item.date_key] : []))) + '</td>' +
+                '<td>' + escapeHtml(changesFmtDates(item.release_date_keys || (item.release_date_key ? [item.release_date_key] : []))) + '</td>';
+        }
+    );
+
+    html += changesCategoryTable(
+        window.t('manufacturing.material_planning.changes.changed', 'Changed'),
+        'bg-warning text-dark', changed, totals.total_changed_qty || 0, changedCols,
+        function(item) {
+            var delta = Number(item.qty_delta || 0);
+            var deltaText = (delta > 0 ? '+' : '') + fmtQty(delta);
+            var deltaClass = delta > 0 ? 'text-success' : (delta < 0 ? 'text-danger' : 'text-muted');
+            return changesProductCell(item) +
+                '<td class="text-end">' + fmtQty(item.previous_qty) + '</td>' +
+                '<td class="text-end fw-semibold">' + fmtQty(item.qty) + '</td>' +
+                '<td class="text-end ' + deltaClass + '">' + deltaText + '</td>' +
+                '<td>' + escapeHtml(changesFmtDates(item.previous_date_keys || (item.previous_date_key ? [item.previous_date_key] : []))) + '</td>' +
+                '<td>' + escapeHtml(changesFmtDates(item.date_keys || (item.date_key ? [item.date_key] : []))) + '</td>' +
+                '<td>' + escapeHtml(changesFmtDates(item.previous_release_date_keys || (item.previous_release_date_key ? [item.previous_release_date_key] : []))) + '</td>' +
+                '<td>' + escapeHtml(changesFmtDates(item.release_date_keys || (item.release_date_key ? [item.release_date_key] : []))) + '</td>';
+        }
+    );
+
+    if (unchanged.length) {
+        html += '<div class="small text-muted mt-3">' +
+            escapeHtml((counts.unchanged || 0) + ' ' +
+                window.t('manufacturing.material_planning.changes.unchanged_count',
+                    'unchanged product(s) — no differences in qty or dates.')) +
+            '</div>';
+    }
+
+    body.innerHTML = html;
+}
+
+window.openChangesModal = function() {
+    var body = document.getElementById('changesSinceLastRunBody');
+    if (!body) return;
+    var modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('changesSinceLastRunModal'));
+    modal.show();
+
+    body.innerHTML = '<div class="text-center text-muted py-4">' +
+        '<div class="spinner-border mb-2"></div>' +
+        '<div>' + escapeHtml(window.t('global.loading', 'Loading...')) + '</div></div>';
+
+    fetch('/api/manufacturing/mrp/changes', {credentials: 'same-origin'})
+        .then(function(r) {
+            return r.json().then(function(data) {
+                if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
+                return data;
+            });
+        })
+        .then(function(data) {
+            renderChangesModal(data);
+        })
+        .catch(function(err) {
+            body.innerHTML = '<div class="alert alert-danger mb-0">' +
+                escapeHtml(err.message || window.t('global.error', 'Error loading changes')) +
+                '</div>';
+        });
+};
 
 // ============================================================================
 // DRILL-DOWN ("WHY") MODAL — TOP-LEVEL FUNCTIONS
@@ -680,7 +938,7 @@ function renderWhyModal(d) {
         lang === 'fa' ? 'روند موجودی پیش‌بینی‌شده' : 'Projected On-Hand Timeline');
     html += '<div class="card mb-3">' +
         '<div class="card-header small"><strong>' + escapeHtml(pohTitle) + '</strong></div>' +
-        '<div class="card-body p-2">' +
+        '<div class="card-body text-center">' +
             '<svg id="pohChart" width="100%" height="160"></svg>' +
         '</div>' +
     '</div>';
@@ -876,7 +1134,7 @@ function renderWhyModal(d) {
                 : '—';
 
             html += '<div class="card border-' + cfg.color + ' mb-2"' + (lang === 'fa' ? ' dir="rtl"' : '') + '>' +
-                '<div class="card-body p-2 small">' +
+                '<div class="card-body text-center small">' +
                     '<div class="d-flex justify-content-between align-items-start">' +
                         '<div>' +
                             '<span class="badge bg-' + cfg.color + '"><i class="fas ' + cfg.icon + ' me-1"></i>' + escapeHtml(label) + '</span> ' +

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 
 {% block title %}{{ get_translation('quality.audit_management.title', 'Audit Management') }}{% endblock %}
 
@@ -8,6 +9,11 @@
 
 {% block content %}
 <div class="container-fluid px-2 px-md-3">
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('sidebar.quality.title', 'Quality'), None),
+            (get_translation('quality.audit_management.title', 'Audit Management'), None)
+        ]) }}
 <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 mb-3">
 <h2 class="page-title mb-0"><i class="fas fa-clipboard-list me-2"></i>{{ get_translation('auto.d04815f1', 'Audit Management') }}</h2>
 <div>
@@ -21,24 +27,24 @@
 <div class="col-md-4 mb-2">
 <div class="card border-info h-100">
 <div class="card-body text-center">
-<h5 class="text-info">{{ get_translation('auto.d9481aac', 'Planned') }}</h5>
-<p class="display-6" id="kpiPlanned">{{ get_translation('auto.e95a1014', '-') }}</p>
+<h5 class="card-title text-info">{{ get_translation('auto.d9481aac', 'Planned') }}</h5>
+<p class="card-text display-6" id="kpiPlanned">{{ get_translation('auto.e95a1014', '-') }}</p>
 </div>
 </div>
 </div>
 <div class="col-md-4 mb-2">
 <div class="card border-warning h-100">
 <div class="card-body text-center">
-<h5 class="text-warning">{{ get_translation('auto.69c16c22', 'In Progress') }}</h5>
-<p class="display-6" id="kpiInProgress">{{ get_translation('auto.3fb70733', '-') }}</p>
+<h5 class="card-title text-warning">{{ get_translation('auto.69c16c22', 'In Progress') }}</h5>
+<p class="card-text display-6" id="kpiInProgress">{{ get_translation('auto.3fb70733', '-') }}</p>
 </div>
 </div>
 </div>
 <div class="col-md-4 mb-2">
 <div class="card border-success h-100">
 <div class="card-body text-center">
-<h5 class="text-success">{{ get_translation('auto.42bd8c8e', 'Completed') }}</h5>
-<p class="display-6" id="kpiCompleted">{{ get_translation('auto.b09eabd7', '-') }}</p>
+<h5 class="card-title text-success">{{ get_translation('auto.42bd8c8e', 'Completed') }}</h5>
+<p class="card-text display-6" id="kpiCompleted">{{ get_translation('auto.b09eabd7', '-') }}</p>
 </div>
 </div>
 </div>

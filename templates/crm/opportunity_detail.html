@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 
 {% block title %}{{ get_translation('crm.opportunity.detail.title', 'Opportunity Detail') }}{% endblock %}
 
@@ -12,11 +13,17 @@
 
 {% block content %}
 <div class="container-fluid px-2 px-md-3">
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('sidebar.crm.title', 'Sales & CRM'), None),
+            (get_translation('crm.opportunities.title', 'Opportunities Pipeline'), '/crm/opportunities'),
+            (get_translation('crm.opportunity.detail.title', 'Opportunity Detail'), None)
+        ]) }}
 
     <!-- Header -->
     <div class="d-flex flex-column flex-md-row justify-content-md-between align-items-md-start mt-3 mb-3 gap-2">
         <div>
-            <h2 id="pageTitle" class="mb-1">
+            <h2 id="pageTitle" class="mb-1"><i class="fas fa-users me-2"></i>
                 {{ get_translation('crm.opportunity.detail.title', 'Opportunity Detail') }}:
                 <span id="oppNameSpan">{{ get_translation('global.loading', 'Loading...') }}</span>
             </h2>
@@ -1129,6 +1136,69 @@ function roleLabel(raw) {
             });
     }
 
+    function renderOpportunitySummary(opp) {
+        // IRR is canonical everywhere in the app (the API stores Value in IRR).
+        // Foreign currency, when present, is only a secondary reference line.
+        var irrValue = Math.trunc(Number(opp.amount_irr || opp.value || 0)).toLocaleString('en-US') + ' IRR';
+        var valueCardValue = irrValue;
+        var valueCardSub = '';
+        var hasForeign = !!(opp.currency && opp.currency !== 'IRR' &&
+            opp.amount_foreign !== null && opp.amount_foreign !== undefined);
+        if (hasForeign) {
+            var foreignValue = Math.trunc(Number(opp.amount_foreign || 0)).toLocaleString('en-US') + ' ' + opp.currency;
+            var rateValue = Math.trunc(Number(opp.exchange_rate || 0)).toLocaleString('en-US');
+            valueCardSub = foreignValue + ' @ ' + rateValue;
+        }
+
+        var cards = [
+            { label: t('crm.opportunity.value', 'Value'),       value: valueCardValue, sub: valueCardSub, color: 'primary' },
+            { label: t('crm.opportunity.probability', 'Probability'), value: (opp.probability || 0) + '%',             color: 'info' },
+            { label: t('crm.opportunities.table.stage', 'Stage'),       value: stageLabel(opp.stage),                    color: 'warning' },
+            { label: t('global.status', 'Status'),      value: statusLabel(opp.status),                  color: 'success' }
+        ];
+        var cardsEl = document.getElementById('summaryCards');
+        if (cardsEl) {
+            cardsEl.innerHTML = cards.map(function (c) {
+                return '<div class="col-6 col-md-3"><div class="card border-' + c.color + ' h-100">' +
+                    '<div class="card-body text-center"><h6 class="text-' + c.color + '">' + esc(c.label) +
+                    '</h6><p class="h4 mb-0">' + esc(c.value) + '</p>' +
+                    (c.sub ? '<div class="small text-muted mt-1">' + esc(c.sub) + '</div>' : '') +
+                    '</div></div></div>';
+            }).join('');
+        }
+
+        var valueRow = irrValue;
+        if (hasForeign) {
+            var foreignValue2 = Math.trunc(Number(opp.amount_foreign || 0)).toLocaleString('en-US') + ' ' + opp.currency;
+            var rateValue2 = Math.trunc(Number(opp.exchange_rate || 0)).toLocaleString('en-US');
+            valueRow = foreignValue2 + '  →  ' + irrValue + ' (rate ' + rateValue2 + ')';
+        }
+
+        var rows = [
+            [t('crm.opportunity.field.name', 'Name'), opp.name],
+            [t('crm.opportunity.field.customer', 'Customer'), opp.customer_name || '—'],
+            [t('crm.opportunity.value', 'Value'), valueRow],
+            [t('crm.opportunity.probability', 'Probability'), (opp.probability || 0) + '%'],
+            [t('crm.opportunities.table.stage', 'Stage'), stageLabel(opp.stage) || '—'],
+            [t('global.status', 'Status'), statusLabel(opp.status) || '—'],
+            [t('crm.opportunity.field.expected_close', 'Expected Close'), opp.expected_close_date_formatted || '—'],
+            [t('crm.opportunity.field.contact_person', 'Contact Person'), opp.contact_person || '—'],
+            [t('crm.opportunity.field.contact_email', 'Contact Email'), opp.contact_email || '—'],
+            [t('crm.opportunity.field.contact_phone', 'Contact Phone'), opp.contact_phone || '—'],
+            [t('crm.opportunity.field.win_loss_reason', 'Win/Loss Reason'), opp.win_loss_reason || '—'],
+            [t('crm.opportunity.field.notes', 'Notes'), opp.notes || '—']
+        ];
+        var tbl = document.getElementById('summaryTable');
+        if (tbl) {
+            tbl.innerHTML = rows.map(function (r) {
+                return '<tr>' +
+                    '<th style="min-width:180px; white-space:normal;" dir="auto">' + esc(r[0]) + '</th>' +
+                    '<td style="word-break:break-word;">' + esc(r[1]) + '</td>' +
+                '</tr>';
+            }).join('');
+        }
+    }
+
     function loadOpportunity() {
         api('/api/crm/opportunities/' + opportunityId).then(function (opp) {
             currentOpp = opp;
@@ -1138,66 +1208,7 @@ function roleLabel(raw) {
             var subEl = document.getElementById('oppSubline');
             if (subEl) subEl.textContent = (opp.customer_name || '') + ' · Created ' + (fmtKey(opp.created_date_key) || '—');
 
-            // IRR is canonical everywhere in the app (the API stores Value in IRR).
-            // Foreign currency, when present, is only a secondary reference line.
-            var irrValue = Math.trunc(Number(opp.amount_irr || opp.value || 0)).toLocaleString('en-US') + ' IRR';
-            var valueCardValue = irrValue;
-            var valueCardSub = '';
-            var hasForeign = !!(opp.currency && opp.currency !== 'IRR' &&
-                opp.amount_foreign !== null && opp.amount_foreign !== undefined);
-            if (hasForeign) {
-                var foreignValue = Math.trunc(Number(opp.amount_foreign || 0)).toLocaleString('en-US') + ' ' + opp.currency;
-                var rateValue = Math.trunc(Number(opp.exchange_rate || 0)).toLocaleString('en-US');
-                valueCardSub = foreignValue + ' @ ' + rateValue;
-            }
-
-            var cards = [
-                { label: t('crm.opportunity.value', 'Value'),       value: valueCardValue, sub: valueCardSub, color: 'primary' },
-                { label: t('crm.opportunity.probability', 'Probability'), value: (opp.probability || 0) + '%',             color: 'info' },
-                { label: t('crm.opportunities.table.stage', 'Stage'),       value: stageLabel(opp.stage),                    color: 'warning' },
-                { label: t('global.status', 'Status'),      value: statusLabel(opp.status),                  color: 'success' }
-            ];
-            var cardsEl = document.getElementById('summaryCards');
-            if (cardsEl) {
-                cardsEl.innerHTML = cards.map(function (c) {
-                    return '<div class="col-6 col-md-3"><div class="card border-' + c.color + ' h-100">' +
-                        '<div class="card-body text-center"><h6 class="text-' + c.color + '">' + esc(c.label) +
-                        '</h6><p class="h4 mb-0">' + esc(c.value) + '</p>' +
-                        (c.sub ? '<div class="small text-muted mt-1">' + esc(c.sub) + '</div>' : '') +
-                        '</div></div></div>';
-                }).join('');
-            }
-
-            var valueRow = irrValue;
-            if (hasForeign) {
-                var foreignValue = Math.trunc(Number(opp.amount_foreign || 0)).toLocaleString('en-US') + ' ' + opp.currency;
-                var rateValue = Math.trunc(Number(opp.exchange_rate || 0)).toLocaleString('en-US');
-                valueRow = foreignValue + '  →  ' + irrValue + ' (rate ' + rateValue + ')';
-            }
-
-            var rows = [
-                [t('crm.opportunity.field.name', 'Name'), opp.name],
-                [t('crm.opportunity.field.customer', 'Customer'), opp.customer_name || '—'],
-                [t('crm.opportunity.value', 'Value'), valueRow],
-                [t('crm.opportunity.probability', 'Probability'), (opp.probability || 0) + '%'],
-                [t('crm.opportunities.table.stage', 'Stage'), stageLabel(opp.stage) || '—'],
-                [t('global.status', 'Status'), statusLabel(opp.status) || '—'],
-                [t('crm.opportunity.field.expected_close', 'Expected Close'), opp.expected_close_date_formatted || '—'],
-                [t('crm.opportunity.field.contact_person', 'Contact Person'), opp.contact_person || '—'],
-                [t('crm.opportunity.field.contact_email', 'Contact Email'), opp.contact_email || '—'],
-                [t('crm.opportunity.field.contact_phone', 'Contact Phone'), opp.contact_phone || '—'],
-                [t('crm.opportunity.field.win_loss_reason', 'Win/Loss Reason'), opp.win_loss_reason || '—'],
-                [t('crm.opportunity.field.notes', 'Notes'), opp.notes || '—']
-            ];
-            var tbl = document.getElementById('summaryTable');
-            if (tbl) {
-                tbl.innerHTML = rows.map(function (r) {
-                    return '<tr>' +
-                        '<th style="min-width:180px; white-space:normal;" dir="auto">' + esc(r[0]) + '</th>' +
-                        '<td style="word-break:break-word;">' + esc(r[1]) + '</td>' +
-                    '</tr>';
-                }).join('');
-            }
+            renderOpportunitySummary(opp);
 
             loadCompanyPhones();
             loadProducts();
@@ -1205,6 +1216,16 @@ function roleLabel(raw) {
             console.error('opp load failed:', err);
             var tbl = document.getElementById('summaryTable');
             if (tbl) tbl.innerHTML = '<tr><td class="text-danger">Error: ' + esc(err.message) + '</td></tr>';
+        });
+    }
+
+    function refreshOpportunityValue() {
+        return api('/api/crm/opportunities/' + opportunityId).then(function (opp) {
+            currentOpp = opp;
+            renderOpportunitySummary(opp);
+            return opp;
+        }).catch(function (err) {
+            console.error('opportunity value refresh failed:', err);
         });
     }
 
@@ -1676,6 +1697,10 @@ function roleLabel(raw) {
                 grandByCurrency[cur] = (grandByCurrency[cur] || 0) + lineTotal;
                 if (curIsIrr) {
                     grandIrr += lineTotal;
+                } else if (p.line_total_irr != null) {
+                    grandIrr += Number(p.line_total_irr);
+                } else if (p.exchange_rate) {
+                    grandIrr += lineTotal * Number(p.exchange_rate);
                 } else if (currentOpp && currentOpp.exchange_rate) {
                     grandIrr += lineTotal * Number(currentOpp.exchange_rate);
                 }
@@ -1689,9 +1714,18 @@ function roleLabel(raw) {
                     : '<span class="text-muted">—</span>';
 
                 var lineTotalTxt = lineTotal.toLocaleString('en-US') + ' ' + cur;
-                if (!curIsIrr && currentOpp && currentOpp.exchange_rate) {
-                    var lineTotalIrr = Math.trunc(lineTotal * Number(currentOpp.exchange_rate || 0)).toLocaleString('en-US');
-                    lineTotalTxt += '<br><small class="text-muted">' + lineTotalIrr + ' IRR</small>';
+                if (!curIsIrr) {
+                    var lineIrrVal = null;
+                    if (p.line_total_irr != null) {
+                        lineIrrVal = Number(p.line_total_irr);
+                    } else if (p.exchange_rate) {
+                        lineIrrVal = lineTotal * Number(p.exchange_rate);
+                    } else if (currentOpp && currentOpp.exchange_rate) {
+                        lineIrrVal = lineTotal * Number(currentOpp.exchange_rate);
+                    }
+                    if (lineIrrVal != null) {
+                        lineTotalTxt += '<br><small class="text-muted">' + Math.trunc(lineIrrVal).toLocaleString('en-US') + ' IRR</small>';
+                    }
                 }
                 var badge = '';
                 if (p.override_price != null) badge = '<span class="badge bg-warning text-dark ms-1">' + t('crm.product.source.override', 'Override') + '</span>';
@@ -1735,7 +1769,11 @@ function roleLabel(raw) {
                     if (!confirm(t('crm.product.confirm_delete', 'Remove this product?'))) return;
                     fetch('/api/crm/opportunities/' + opportunityId + '/products/' + btn.getAttribute('data-link'), {
                         method: 'DELETE', credentials: 'same-origin'
-                    }).then(function () { loadProducts(); });
+                    }).then(function (r) {
+                        if (!r.ok) throw new Error('HTTP ' + r.status);
+                        loadProducts();
+                        refreshOpportunityValue();
+                    }).catch(function (err) { alert('Error: ' + err.message); });
                 });
             });
         }).catch(function (err) {
@@ -1841,11 +1879,15 @@ function roleLabel(raw) {
             credentials: 'same-origin',
             body: JSON.stringify(payload),
         })
-        .then(function (r) { return r.json(); })
+        .then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+        })
         .then(function () {
             var m = bootstrap.Modal.getInstance(document.getElementById('productModal'));
             if (m) m.hide();
             loadProducts();
+            refreshOpportunityValue();
         })
         .catch(function (err) { alert('Error: ' + err.message); });
     }

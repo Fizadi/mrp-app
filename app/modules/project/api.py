@@ -15,6 +15,7 @@ from . import api_bp
 from app.modules.auth import verify_password  # noqa: F401 — Playbook G5
 from app.core.permissions import require_permission, require_module
 from app.core.date_helpers import format_date
+from app.core.fx import convert_amount, get_irr_rate, is_closed_status, normalize_currency
 
 
 def get_engine():
@@ -109,12 +110,14 @@ def portfolio_data():
                     p.ProjectName,
                     '' as CustomerName,
                     p.Status,
+                    p.EndDateKey,
+                    p.TenantID as ProjectTenantID,
                     p.WinLossReason,
                     p.PercentComplete,
                     p.ProjectManager,
                     p.ProjectType,
                     ISNULL(CAST(fin.CommittedCost AS DECIMAL(18,4)), 0) as Value,
-                    ISNULL(NULLIF(LTRIM(RTRIM(fin.Currency)), ''), 'IRR') as Currency,
+                    NULLIF(LTRIM(RTRIM(fin.Currency)), '') as Currency,
                     u.FullName as CreatedByName
                 FROM t_Project p
                 LEFT JOIN t_Users u ON p.CreatedByUserID = u.UserID
@@ -143,13 +146,14 @@ def portfolio_data():
                 lost_count = conn.execute(text(
                     f"SELECT COUNT(*) FROM t_Project WHERE Status = 'Lost' AND {scoped_project}"
                 ), kpi_params).scalar() or 0
-                total_value = conn.execute(text("""
-                    SELECT ISNULL(SUM(CAST(pf.CommittedCost AS DECIMAL(18,4))), 0)
+                total_rows = conn.execute(text("""
+                    SELECT pf.CommittedCost, pf.Currency, p.TenantID,
+                           p.Status, p.EndDateKey
                     FROM t_ProjectFinancials pf
                     JOIN t_Project p ON pf.ProjectID = p.ProjectID
                     WHERE p.ProjectID = :pid
                       AND (p.TenantID = :tenant_id OR :tenant_id = 0)
-                """), kpi_params).scalar() or 0
+                """), kpi_params).fetchall()
             else:
                 tenant_filter = "(TenantID = :tenant_id OR :tenant_id = 0)"
                 active = conn.execute(text(
@@ -164,17 +168,45 @@ def portfolio_data():
                 lost_count = conn.execute(text(
                     f"SELECT COUNT(*) FROM t_Project WHERE Status = 'Lost' AND {_industry_filter()} AND {tenant_filter}"
                 ), params).scalar() or 0
-                total_value = conn.execute(text(f"""
-                    SELECT ISNULL(SUM(CAST(pf.CommittedCost AS DECIMAL(18,4))), 0)
+                total_rows = conn.execute(text(f"""
+                    SELECT pf.CommittedCost, pf.Currency, p.TenantID,
+                           p.Status, p.EndDateKey
                     FROM t_ProjectFinancials pf
                     JOIN t_Project p ON pf.ProjectID = p.ProjectID
                     WHERE {_industry_filter('p.DemoIndustryCode')}
                       AND (p.TenantID = :tenant_id OR :tenant_id = 0)
-                """), params).scalar() or 0
+                """), params).fetchall()
+
+            fx_cache = {}
+            total_value = 0.0
+            for tr in total_rows:
+                tm = tr._mapping
+                ccy = normalize_currency(tm['Currency'], None)
+                closed = is_closed_status(tm['Status'])
+                rate = get_irr_rate(
+                    conn, ccy,
+                    tm['TenantID'] if tm['TenantID'] is not None else tenant_id,
+                    tm['EndDateKey'] if closed else None,
+                    fx_cache,
+                ) if ccy else None
+                conv = convert_amount(tm['CommittedCost'], rate)
+                if conv is not None:
+                    total_value += conv
+            total_value = round(total_value, 2)
 
             projects = []
+            row_fx_cache = {}
             for row in rows:
                 m = row._mapping
+                ccy = normalize_currency(m['Currency'], None)
+                closed = is_closed_status(m['Status'])
+                rate = get_irr_rate(
+                    conn, ccy,
+                    m['ProjectTenantID'] if m['ProjectTenantID'] is not None else tenant_id,
+                    m['EndDateKey'] if closed else None,
+                    row_fx_cache,
+                ) if ccy else None
+                value_irr = convert_amount(m['Value'], rate)
                 projects.append({
                     'project_id': m['ProjectID'],
                     'project_name': m['ProjectName'],
@@ -185,6 +217,7 @@ def portfolio_data():
                     'project_manager': m['ProjectManager'] or '',
                     'project_type': m['ProjectType'] or '',
                     'value': float(m['Value'] or 0),
+                    'value_irr': round(value_irr, 2) if value_irr is not None else None,
                     'currency': m['Currency'] or 'IRR',
                     'created_by': m['CreatedByName'] or ''
                 })

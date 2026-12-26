@@ -1,28 +1,27 @@
 {% extends "base.html" %}
+{% from "_breadcrumb.html" import breadcrumb %}
 {% block title %}{{ get_translation('project.dashboard.title', 'Project Dashboard') }}{% endblock %}
 {% block content %}
 <div class="container-fluid px-3 py-3">
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ url_for('dashboard.dashboard') }}">{{ get_translation('global.home', 'Home') }}</a></li>
-            <li class="breadcrumb-item"><a href="/project/project_portfolio">{{ get_translation('project.projects', 'Projects') }}</a></li>
-            <li class="breadcrumb-item active">{{ project_id }} {{ get_translation('project.dashboard.breadcrumb', 'Dashboard') }}</li>
-        </ol>
-    </nav>
+    {{ breadcrumb([
+            (get_translation('global.home', 'Home'), url_for('dashboard.dashboard')),
+            (get_translation('project.projects', 'Projects'), '/project/project_portfolio'),
+            (project_id ~ ' ' ~ get_translation('project.dashboard.breadcrumb', 'Dashboard'), None)
+        ]) }}
 
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2>{{ get_translation('project.dashboard.title', 'Project Dashboard') }}: {{ project_id }}</h2>
+        <h2><i class="fas fa-tasks me-2"></i>{{ get_translation('project.dashboard.title', 'Project Dashboard') }}: {{ project_id }}</h2>
         <a class="btn btn-secondary" href="/project/project_portfolio">{{ get_translation('project.dashboard.btn.back', '← Back to Portfolio') }}</a>
     </div>
 
     <!-- KPI Cards Row -->
     <div class="row g-2 mb-4">
-        <div class="col-6 col-md-2"><div class="card text-center p-2 bg-primary text-white"><h6>{{ get_translation('project.dashboard.kpi.percent', '% Complete') }}</h6><h3 id="kpi-complete">0%</h3></div></div>
-        <div class="col-6 col-md-2"><div class="card text-center p-2 bg-info text-white"><h6>{{ get_translation('project.dashboard.kpi.budget_util', 'Budget Util.') }}</h6><h3 id="kpi-budget">0%</h3></div></div>
-        <div class="col-6 col-md-2"><div class="card text-center p-2 bg-success text-white"><h6>{{ get_translation('project.dashboard.kpi.milestone', 'Milestone Prog.') }}</h6><h3 id="kpi-milestone">0%</h3></div></div>
-        <div class="col-6 col-md-2"><div class="card text-center p-2 bg-warning text-white"><h6>{{ get_translation('project.dashboard.kpi.service_orders', 'Service Orders') }}</h6><h3 id="kpi-service">0</h3></div></div>
-        <div class="col-6 col-md-2"><div class="card text-center p-2 bg-danger text-white"><h6>{{ get_translation('project.dashboard.kpi.reminders', 'Pending Reminders') }}</h6><h3 id="kpi-reminder">0</h3></div></div>
-        <div class="col-6 col-md-2"><div class="card text-center p-2 bg-secondary text-white" id="warranty-card"><h6>{{ get_translation('project.dashboard.kpi.warranty', 'Warranty') }}</h6><h3 id="kpi-warranty">{{ get_translation('project.dashboard.warranty_ok', 'OK') }}</h3></div></div>
+        <div class="col-6 col-md-2"><div class="card border-primary h-100"><div class="card-body text-center"><h5 class="card-title text-primary">{{ get_translation('project.dashboard.kpi.percent', '% Complete') }}</h5><p class="card-text display-6" id="kpi-complete">0%</p></div></div></div>
+        <div class="col-6 col-md-2"><div class="card border-info h-100"><div class="card-body text-center"><h5 class="card-title text-info">{{ get_translation('project.dashboard.kpi.budget_util', 'Budget Util.') }}</h5><p class="card-text display-6" id="kpi-budget">0%</p></div></div></div>
+        <div class="col-6 col-md-2"><div class="card border-success h-100"><div class="card-body text-center"><h5 class="card-title text-success">{{ get_translation('project.dashboard.kpi.milestone', 'Milestone Prog.') }}</h5><p class="card-text display-6" id="kpi-milestone">0%</p></div></div></div>
+        <div class="col-6 col-md-2"><div class="card border-warning h-100"><div class="card-body text-center"><h5 class="card-title text-warning">{{ get_translation('project.dashboard.kpi.service_orders', 'Service Orders') }}</h5><p class="card-text display-6" id="kpi-service">0</p></div></div></div>
+        <div class="col-6 col-md-2"><div class="card border-danger h-100"><div class="card-body text-center"><h5 class="card-title text-danger">{{ get_translation('project.dashboard.kpi.reminders', 'Pending Reminders') }}</h5><p class="card-text display-6" id="kpi-reminder">0</p></div></div></div>
+        <div class="col-6 col-md-2"><div class="card border-secondary h-100" id="warranty-card"><div class="card-body text-center"><h5 class="card-title text-secondary">{{ get_translation('project.dashboard.kpi.warranty', 'Warranty') }}</h5><p class="card-text display-6" id="kpi-warranty">{{ get_translation('project.dashboard.warranty_ok', 'OK') }}</p></div></div></div>
     </div>
 
     <!-- Tab Buttons -->
